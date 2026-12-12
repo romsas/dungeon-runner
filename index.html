@@ -125,10 +125,65 @@ function makeEnemy(type,x,y,room){
           dmg:t.dmg,score:t.score,ai:t.ai,hitT:0,angle:0,shootT:rnd(1.2,2.8),anim:rnd(0,10)};
 }
 
+/* ---------- Kambario šablonai ---------- */
+function getRoomTemplate(n){
+  const walls=[], waters=[];
+  const wallT=18;
+  const cx0=W/2, cy0=H*0.45;
+  const safeY=H*0.78;
+  
+  if(n<=3){
+    if(Math.random()<0.5){
+      // arena
+    } else {
+      walls.push({type:'wall',x:cx0-80,y:cy0-100,w:wallT,h:80});
+      walls.push({type:'wall',x:cx0+80-wallT,y:cy0-100,w:wallT,h:80});
+      walls.push({type:'wall',x:cx0-100,y:cy0+20,w:80,h:wallT});
+      walls.push({type:'wall',x:cx0+20,y:cy0+20,w:80,h:wallT});
+    }
+  } else if(n<=6){
+    const pick=Math.random();
+    if(pick<0.4){
+      walls.push({type:'wall',x:cx0-120,y:cy0-80,w:wallT,h:60});
+      walls.push({type:'wall',x:cx0+120-wallT,y:cy0-80,w:wallT,h:60});
+      walls.push({type:'wall',x:cx0-80,y:cy0+40,w:60,h:wallT});
+      walls.push({type:'wall',x:cx0+20,y:cy0+40,w:60,h:wallT});
+    } else if(pick<0.7){
+      walls.push({type:'wall',x:40,y:cy0-120,w:wallT,h:100});
+      walls.push({type:'wall',x:W-40-wallT,y:cy0-120,w:wallT,h:100});
+      if(Math.random()<0.5) walls.push({type:'wall',x:cx0-60,y:cy0+60,w:120,h:wallT});
+    } else {
+      waters.push({type:'water',x:cx0-100,y:cy0-60,w:80,h:80});
+      waters.push({type:'water',x:cx0+20,y:cy0-60,w:80,h:80});
+      walls.push({type:'wall',x:cx0-20,y:cy0-80,w:wallT,h:120});
+    }
+  } else {
+    const pick=Math.random();
+    if(pick<0.5){
+      walls.push({type:'wall',x:60,y:cy0-140,w:wallT,h:120});
+      walls.push({type:'wall',x:W-60-wallT,y:cy0-140,w:wallT,h:120});
+      walls.push({type:'wall',x:cx0-100,y:cy0-40,w:80,h:wallT});
+      walls.push({type:'wall',x:cx0+20,y:cy0-40,w:80,h:wallT});
+      walls.push({type:'wall',x:cx0-60,y:cy0+60,w:120,h:wallT});
+      if(Math.random()<0.6) walls.push({type:'wall',x:cx0-140,y:cy0+20,w:wallT,h:80});
+    } else {
+      waters.push({type:'water',x:60,y:cy0-20,w:W-120,h:60});
+      walls.push({type:'wall',x:cx0-80,y:cy0-100,w:wallT,h:60});
+      walls.push({type:'wall',x:cx0+80-wallT,y:cy0-100,w:wallT,h:60});
+      walls.push({type:'wall',x:cx0-80,y:cy0+60,w:wallT,h:60});
+      walls.push({type:'wall',x:cx0+80-wallT,y:cy0+60,w:wallT,h:60});
+    }
+  }
+  
+  const px=W/2, py=safeY;
+  return walls.filter(w=>!(px>w.x-50 && px<w.x+w.w+50 && py>w.y-50 && py<w.y+w.h+50));
+}
+
 /* ---------- Kambario generavimas ---------- */
+let waterZones=[];
 function startRoom(n){
   run.room=n;
-  enemies=[]; bullets=[]; ebullets=[]; obstacles=[]; particles=[]; texts=[]; boss=null;
+  enemies=[]; bullets=[]; ebullets=[]; obstacles=[]; waterZones=[]; particles=[]; texts=[]; boss=null;
   spawnPlayer();
   const m=44;
   const isBossRoom = (n===biome.rooms);
@@ -142,31 +197,11 @@ function startRoom(n){
       enemies.push(makeEnemy(t, rnd(m,W-m), rnd(m,H*0.45), n));
     }
     if(n>=3){
-      // maze tipo sienos: stačiakampiai akmenų mūrai
-      const nWalls=rndi(3,4+Math.floor(n/5));
-      const wallT=18; // sienos storis
-      let attempts=0;
-      while(obstacles.length<nWalls && attempts<80){
-        attempts++;
-        const horiz=Math.random()<0.5;
-        const len=rnd(70,150);
-        let x,y,w,h;
-        if(horiz){
-          w=len; h=wallT;
-          x=rnd(30,W-30-w); y=rnd(H*0.2,H*0.65);
-        } else {
-          w=wallT; h=len;
-          x=rnd(30,W-30-w); y=rnd(H*0.18,H*0.65-h);
-        }
-        // ne ant žaidėjo pradžios vietos (apačios centras)
-        const px=W/2, py=H*0.78;
-        if(px>x-60 && px<x+w+60 && py>y-60 && py<y+h+60) continue;
-        // ne persidengia su kitomis sienomis (su atstumu eigimams)
-        let ok=true;
-        for(const o of obstacles){
-          if(x<o.x+o.w+40 && x+w>o.x-40 && y<o.y+o.h+40 && y+h>o.y-40){ ok=false; break; }
-        }
-        if(ok) obstacles.push({x,y,w,h,rect:true});
+      // kambario šablonai: sienos + vanduo
+      const templates=getRoomTemplate(n);
+      for(const t of templates){
+        if(t.type==='wall') obstacles.push({x:t.x,y:t.y,w:t.w,h:t.h,rect:true});
+        else if(t.type==='water') waterZones.push({x:t.x,y:t.y,w:t.w,h:t.h});
       }
     }
   }
@@ -380,6 +415,13 @@ function update(dt){
     if(!isFinite(player.y)) player.y=H*0.78;
     player.x=clamp(player.x,player.r,W-player.r);
     player.y=clamp(player.y,player.r,H-player.r);
+    // vandens zonos
+    for(const wz of waterZones){
+      const cx0=clamp(player.x,wz.x,wz.x+wz.w), cy0=clamp(player.y,wz.y,wz.y+wz.h);
+      const dx=player.x-cx0, dy=player.y-cy0, d=Math.hypot(dx,dy);
+      if(d<player.r && d>0){ player.x=cx0+dx/d*player.r; player.y=cy0+dy/d*player.r; }
+      else if(d===0){ player.y=wz.y-player.r; }
+    }
     for(const o of obstacles){
       if(o.rect){
         // stačiakampė siena — išstūmimas iš artimiausio krašto
@@ -421,6 +463,13 @@ function update(dt){
       }
     }
     e.x=clamp(e.x,e.r,W-e.r); e.y=clamp(e.y,e.r,H-e.r);
+    // vandens zonos
+    for(const wz of waterZones){
+      const cx0=clamp(e.x,wz.x,wz.x+wz.w), cy0=clamp(e.y,wz.y,wz.y+wz.h);
+      const dx=e.x-cx0, dy=e.y-cy0, d=Math.hypot(dx,dy);
+      if(d<e.r && d>0){ e.x=cx0+dx/d*e.r; e.y=cy0+dy/d*e.r; }
+      else if(d===0){ e.y=wz.y-e.r; }
+    }
     for(const o of obstacles){
       if(o.rect){
         const cx0=clamp(e.x,o.x,o.x+o.w), cy0=clamp(e.y,o.y,o.y+o.h);
@@ -977,6 +1026,30 @@ function drawObstacles(){
       cx.strokeStyle='rgba(160,180,220,0.4)'; cx.lineWidth=2;
       cx.beginPath(); cx.arc(o.x,o.y,o.r,0,Math.PI*2); cx.stroke();
     }
+  }
+  // vandens zonos
+  for(const wz of waterZones){
+    const wg=cx.createLinearGradient(wz.x,wz.y,wz.x,wz.y+wz.h);
+    wg.addColorStop(0,'rgba(30,136,229,0.6)');
+    wg.addColorStop(0.5,'rgba(25,118,210,0.7)');
+    wg.addColorStop(1,'rgba(21,101,192,0.8)');
+    cx.fillStyle=wg;
+    cx.fillRect(wz.x,wz.y,wz.w,wz.h);
+    cx.strokeStyle='rgba(255,255,255,0.3)'; cx.lineWidth=2;
+    const t=Date.now()*0.002;
+    for(let i=0;i<3;i++){
+      const y=wz.y+10+i*15;
+      cx.beginPath();
+      for(let x=wz.x;x<wz.x+wz.w;x+=10){
+        const yy=y+Math.sin(x*0.05+t+i)*3;
+        if(x===wz.x) cx.moveTo(x,yy); else cx.lineTo(x,yy);
+      }
+      cx.stroke();
+    }
+    cx.fillStyle='rgba(255,255,255,0.4)';
+    cx.fillRect(wz.x,wz.y,wz.w,3);
+    cx.fillRect(wz.x,wz.y+wz.h-3,wz.w,3);
+    glow(wz.x+wz.w/2,wz.y+wz.h/2,Math.max(wz.w,wz.h)*0.8,'rgba(33,150,243,0.2)');
   }
 }
 
