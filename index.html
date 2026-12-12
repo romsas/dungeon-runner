@@ -346,7 +346,7 @@ function update(dt){
     // kryptis iš jungštiko
     const ang=Math.atan2(stick.dy,stick.dx);
     // greitis didėja kryptimi (pritempus)
-    const speedMul=0.5+stick.power*1.5; // 0.5x..2x greitis
+    const speedMul=0.4+stick.power*0.8; // 0.4x..1.2x greitis
     const s=run.speed*speedMul;
     player.x+=Math.cos(ang)*s*dt;
     player.y+=Math.sin(ang)*s*dt;
@@ -1062,40 +1062,29 @@ function drawEnd(){
 function drawStick(){
   const c=stickCenter();
   // bazė
-  cx.fillStyle='rgba(255,255,255,0.08)';
+  cx.fillStyle='rgba(255,255,255,0.04)';
   cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.fill();
-  cx.strokeStyle='rgba(255,255,255,0.15)'; cx.lineWidth=2;
+  cx.strokeStyle='rgba(255,255,255,0.08)'; cx.lineWidth=1.5;
   cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.stroke();
-  // krypties rodyklė (jei aktyvus)
+  // krypties rodyklė (balta, ne spalvinga)
   if(stick.active && stick.power>0.05){
     const ang=Math.atan2(stick.dy,stick.dx);
-    // spalva pagal power: žalia -> geltona -> raudona
-    const r=Math.floor(255*Math.min(1,stick.power*2));
-    const g=Math.floor(255*Math.max(0,1-stick.power*1.5));
-    cx.strokeStyle=`rgb(${r},${g},80)`;
-    cx.lineWidth=4; cx.lineCap='round';
+    cx.strokeStyle='rgba(255,255,255,0.35)';
+    cx.lineWidth=3; cx.lineCap='round';
     cx.beginPath();
     cx.moveTo(c.x,c.y);
-    cx.lineTo(c.x+Math.cos(ang)*STICK_R*0.8, c.y+Math.sin(ang)*STICK_R*0.8);
+    cx.lineTo(c.x+Math.cos(ang)*STICK_R*0.7, c.y+Math.sin(ang)*STICK_R*0.7);
     cx.stroke();
-    // rodyklės antgalis
-    cx.fillStyle=`rgb(${r},${g},80)`;
-    const tipX=c.x+Math.cos(ang)*STICK_R*0.85, tipY=c.y+Math.sin(ang)*STICK_R*0.85;
-    cx.beginPath();
-    cx.moveTo(tipX+Math.cos(ang)*8, tipY+Math.sin(ang)*8);
-    cx.lineTo(tipX+Math.cos(ang+2.5)*6, tipY+Math.sin(ang+2.5)*6);
-    cx.lineTo(tipX+Math.cos(ang-2.5)*6, tipY+Math.sin(ang-2.5)*6);
-    cx.closePath(); cx.fill();
   }
   // mygtukas (knob)
   const kx=stick.active?stick.knobX:c.x;
   const ky=stick.active?stick.knobY:c.y;
   const kg=cx.createRadialGradient(kx-5,ky-5,0,kx,ky,KNOB_R);
-  kg.addColorStop(0,'rgba(255,255,255,0.9)');
-  kg.addColorStop(1,'rgba(200,200,220,0.6)');
+  kg.addColorStop(0,'rgba(255,255,255,0.5)');
+  kg.addColorStop(1,'rgba(200,200,220,0.3)');
   cx.fillStyle=kg;
   cx.beginPath(); cx.arc(kx,ky,KNOB_R,0,Math.PI*2); cx.fill();
-  cx.strokeStyle='rgba(255,255,255,0.4)'; cx.lineWidth=1.5;
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=1;
   cx.beginPath(); cx.arc(kx,ky,KNOB_R,0,Math.PI*2); cx.stroke();
 }
 
@@ -1121,7 +1110,7 @@ function draw(){
 
 /* ---------- Input: virtualus jungštikas ---------- */
 const stick={active:false, baseX:0, baseY:0, knobX:0, knobY:0, dx:0, dy:0, power:0};
-const STICK_R=55, KNOB_R=24;
+const STICK_R=110, KNOB_R=36;
 function ptFromEvent(e){
   const t=e.touches?e.touches[0]:e;
   return {x:t.clientX,y:t.clientY};
