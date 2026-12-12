@@ -678,7 +678,7 @@ function drawEnemy(e){
     // 3D galva su stipriu gradientu
     const hgd=cx.createRadialGradient(-e.r*0.25,-e.r*0.55,0,0,-e.r*0.4,e.r*0.75);
     hgd.addColorStop(0,flash?'#fff':'#8a6060');
-    head.addColorStop(0.6,flash?'#eee':'#6a4848');
+    hgd.addColorStop(0.6,flash?'#eee':'#6a4848');
     hgd.addColorStop(1,flash?'#ddd':'#4a2828');
     cx.fillStyle=hgd;
     cx.beginPath(); cx.arc(0,-e.r*0.4,e.r*0.6,0,Math.PI*2); cx.fill();
