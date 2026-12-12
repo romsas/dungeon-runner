@@ -142,22 +142,31 @@ function startRoom(n){
       enemies.push(makeEnemy(t, rnd(m,W-m), rnd(m,H*0.45), n));
     }
     if(n>=3){
-      const nObs=rndi(1,2+Math.floor(n/4));
-      // stulpai generuojami be persidengimo ir ne ant žaidėjo
-      const minGap=90; // minimalus atstumas tarp stulpų centrų
+      // maze tipo sienos: stačiakampiai akmenų mūrai
+      const nWalls=rndi(3,4+Math.floor(n/5));
+      const wallT=18; // sienos storis
       let attempts=0;
-      while(obstacles.length<nObs && attempts<60){
+      while(obstacles.length<nWalls && attempts<80){
         attempts++;
-        const r=rnd(20,32);
-        const x=rnd(W*0.15+r,W*0.85-r), y=rnd(H*0.22,H*0.62);
-        // ne per arti žaidėjo pradžios vietos
-        if(Math.hypot(x-W/2,y-H*0.78)<r+70) continue;
-        // ne persidengia su kitais
+        const horiz=Math.random()<0.5;
+        const len=rnd(70,150);
+        let x,y,w,h;
+        if(horiz){
+          w=len; h=wallT;
+          x=rnd(30,W-30-w); y=rnd(H*0.2,H*0.65);
+        } else {
+          w=wallT; h=len;
+          x=rnd(30,W-30-w); y=rnd(H*0.18,H*0.65-h);
+        }
+        // ne ant žaidėjo pradžios vietos (apačios centras)
+        const px=W/2, py=H*0.78;
+        if(px>x-60 && px<x+w+60 && py>y-60 && py<y+h+60) continue;
+        // ne persidengia su kitomis sienomis (su atstumu eigimams)
         let ok=true;
         for(const o of obstacles){
-          if(Math.hypot(x-o.x,y-o.y)<r+o.r+minGap){ ok=false; break; }
+          if(x<o.x+o.w+40 && x+w>o.x-40 && y<o.y+o.h+40 && y+h>o.y-40){ ok=false; break; }
         }
-        if(ok) obstacles.push({x,y,r});
+        if(ok) obstacles.push({x,y,w,h,rect:true});
       }
     }
   }
@@ -372,8 +381,16 @@ function update(dt){
     player.x=clamp(player.x,player.r,W-player.r);
     player.y=clamp(player.y,player.r,H-player.r);
     for(const o of obstacles){
-      const d=dist(player,o), min=player.r+o.r;
-      if(d<min && d>0){ const dx=(player.x-o.x)/d, dy=(player.y-o.y)/d; player.x=o.x+dx*min; player.y=o.y+dy*min; }
+      if(o.rect){
+        // stačiakampė siena — išstūmimas iš artimiausio krašto
+        const cx0=clamp(player.x,o.x,o.x+o.w), cy0=clamp(player.y,o.y,o.y+o.h);
+        const dx=player.x-cx0, dy=player.y-cy0, d=Math.hypot(dx,dy);
+        if(d<player.r && d>0){ player.x=cx0+dx/d*player.r; player.y=cy0+dy/d*player.r; }
+        else if(d===0){ player.y=o.y-player.r; }
+      } else {
+        const d=dist(player,o), min=player.r+o.r;
+        if(d<min && d>0){ const dx=(player.x-o.x)/d, dy=(player.y-o.y)/d; player.x=o.x+dx*min; player.y=o.y+dy*min; }
+      }
     }
     if(player.hitT>0) player.hitT-=dt;
     playerShoot(dt);
@@ -405,8 +422,15 @@ function update(dt){
     }
     e.x=clamp(e.x,e.r,W-e.r); e.y=clamp(e.y,e.r,H-e.r);
     for(const o of obstacles){
-      const d=dist(e,o), min=e.r+o.r;
-      if(d<min && d>0){ const dx=(e.x-o.x)/d, dy=(e.y-o.y)/d; e.x=o.x+dx*min; e.y=o.y+dy*min; }
+      if(o.rect){
+        const cx0=clamp(e.x,o.x,o.x+o.w), cy0=clamp(e.y,o.y,o.y+o.h);
+        const dx=e.x-cx0, dy=e.y-cy0, d=Math.hypot(dx,dy);
+        if(d<e.r && d>0){ e.x=cx0+dx/d*e.r; e.y=cy0+dy/d*e.r; }
+        else if(d===0){ e.y=o.y-e.r; }
+      } else {
+        const d=dist(e,o), min=e.r+o.r;
+        if(d<min && d>0){ const dx=(e.x-o.x)/d, dy=(e.y-o.y)/d; e.x=o.x+dx*min; e.y=o.y+dy*min; }
+      }
     }
   }
 
@@ -415,7 +439,12 @@ function update(dt){
   // žaidėjo kulos
   for(const b of bullets){
     b.x+=b.vx*dt; b.y+=b.vy*dt;
-    for(const o of obstacles){ if(dist(b,o)<o.r+b.r){ b.dead=true; burst(b.x,b.y,'#8899ff',5,90); } }
+    for(const o of obstacles){
+      if(o.rect){
+        const cx0=clamp(b.x,o.x,o.x+o.w), cy0=clamp(b.y,o.y,o.y+o.h);
+        if(Math.hypot(b.x-cx0,b.y-cy0)<b.r){ b.dead=true; burst(b.x,b.y,'#8899ff',5,90); }
+      } else if(dist(b,o)<o.r+b.r){ b.dead=true; burst(b.x,b.y,'#8899ff',5,90); }
+    }
     if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) b.dead=true;
     for(const e of enemies){
       if(e.dead || b.hit.has(e)) continue;
@@ -466,7 +495,12 @@ function update(dt){
       continue;
     }
     b.x+=b.vx*dt; b.y+=b.vy*dt;
-    for(const o of obstacles){ if(dist(b,o)<o.r+b.r) b.dead=true; }
+    for(const o of obstacles){
+      if(o.rect){
+        const cx0=clamp(b.x,o.x,o.x+o.w), cy0=clamp(b.y,o.y,o.y+o.h);
+        if(Math.hypot(b.x-cx0,b.y-cy0)<b.r) b.dead=true;
+      } else if(dist(b,o)<o.r+b.r) b.dead=true;
+    }
     if(b.x<-30||b.x>W+30||b.y<-30||b.y>H+30) b.dead=true;
     if(player && !b.dead && dist(b,player)<b.r+player.r && player.hitT<=0){
       b.dead=true; hurtPlayer(b.dmg);
@@ -907,13 +941,42 @@ function drawBullets(){
 
 function drawObstacles(){
   for(const o of obstacles){
-    glow(o.x,o.y,o.r*2,'rgba(100,120,160,0.15)');
-    const g=cx.createRadialGradient(o.x-o.r*0.3,o.y-o.r*0.3,0,o.x,o.y,o.r);
-    g.addColorStop(0,'#5c6b8a'); g.addColorStop(1,'#39435c');
-    cx.fillStyle=g;
-    cx.beginPath(); cx.arc(o.x,o.y,o.r,0,Math.PI*2); cx.fill();
-    cx.strokeStyle='rgba(160,180,220,0.4)'; cx.lineWidth=2;
-    cx.beginPath(); cx.arc(o.x,o.y,o.r,0,Math.PI*2); cx.stroke();
+    if(o.rect){
+      // 3D akmenų mūras
+      const g=cx.createLinearGradient(o.x,o.y,o.x,o.y+o.h);
+      g.addColorStop(0,'#5c6b8a'); g.addColorStop(0.5,'#4a5670'); g.addColorStop(1,'#39435c');
+      cx.fillStyle=g;
+      cx.fillRect(o.x,o.y,o.w,o.h);
+      // šviesus viršutinis kraštas (3D šviesa)
+      cx.fillStyle='rgba(180,200,230,0.35)';
+      cx.fillRect(o.x,o.y,o.w,3);
+      // tamsus apatinis kraštas (šešėlis)
+      cx.fillStyle='rgba(0,0,0,0.4)';
+      cx.fillRect(o.x,o.y+o.h-3,o.w,3);
+      // akmenų linijos
+      cx.strokeStyle='rgba(0,0,0,0.25)'; cx.lineWidth=1;
+      if(o.w>o.h){
+        for(let x=o.x+20;x<o.x+o.w;x+=25){
+          cx.beginPath(); cx.moveTo(x,o.y); cx.lineTo(x,o.y+o.h); cx.stroke();
+        }
+      } else {
+        for(let y=o.y+20;y<o.y+o.h;y+=25){
+          cx.beginPath(); cx.moveTo(o.x,y); cx.lineTo(o.x+o.w,y); cx.stroke();
+        }
+      }
+      // rėmelis
+      cx.strokeStyle='rgba(160,180,220,0.3)'; cx.lineWidth=1.5;
+      cx.strokeRect(o.x,o.y,o.w,o.h);
+    } else {
+      // senasis stulpas (atsarginis)
+      glow(o.x,o.y,o.r*2,'rgba(100,120,160,0.15)');
+      const g=cx.createRadialGradient(o.x-o.r*0.3,o.y-o.r*0.3,0,o.x,o.y,o.r);
+      g.addColorStop(0,'#5c6b8a'); g.addColorStop(1,'#39435c');
+      cx.fillStyle=g;
+      cx.beginPath(); cx.arc(o.x,o.y,o.r,0,Math.PI*2); cx.fill();
+      cx.strokeStyle='rgba(160,180,220,0.4)'; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(o.x,o.y,o.r,0,Math.PI*2); cx.stroke();
+    }
   }
 }
 
