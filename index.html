@@ -552,59 +552,82 @@ function drawEnemy(e){
   cx.scale(breathe*squash, breathe*(2-squash));
 
   if(e.type==='skeleton'){
-    // šešėlis
-    cx.fillStyle='rgba(0,0,0,0.4)';
-    cx.beginPath(); cx.ellipse(0,e.r*1.1,e.r*0.9,e.r*0.3,0,0,Math.PI*2); cx.fill();
-    glow(0,0,40,'rgba(100,255,100,0.15)');
-    // trūnijanti oda (žalios dėmės)
-    const bg=cx.createRadialGradient(-e.r*0.3,-e.r*0.3,0,0,0,e.r*1.2);
-    bg.addColorStop(0,flash?'#d4e8c8':'#a8b898');
-    bg.addColorStop(0.7,flash?'#c8d8b8':'#8a9878');
-    bg.addColorStop(1,flash?'#b8c8a8':'#6a7858');
+    // 3D šešėlis po monsteru
+    cx.fillStyle='rgba(0,0,0,0.5)';
+    cx.beginPath(); cx.ellipse(0,e.r*1.2,e.r*1.0,e.r*0.35,0,0,Math.PI*2); cx.fill();
+    // glow
+    glow(0,0,42,'rgba(100,255,100,0.2)');
+    // 3D kaukolė su stipriu šviesos gradientu
+    const bg=cx.createRadialGradient(-e.r*0.4,-e.r*0.5,0,0,0,e.r*1.3);
+    bg.addColorStop(0,flash?'#ffffff':'#f0ead8');
+    bg.addColorStop(0.4,flash?'#e8e0d0':'#d8d0c0');
+    bg.addColorStop(0.8,flash?'#d0c8b8':'#a89880');
+    bg.addColorStop(1,flash?'#b8b0a0':'#786850');
     cx.fillStyle=bg;
     cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
-    // sąvaržėlės ant kaukolės
-    cx.strokeStyle='rgba(60,50,40,0.7)'; cx.lineWidth=2;
+    // 3D kraštas (šešėlis apačioje)
+    const shade=cx.createLinearGradient(0,0,0,e.r);
+    shade.addColorStop(0,'rgba(0,0,0,0)');
+    shade.addColorStop(1,'rgba(0,0,0,0.4)');
+    cx.fillStyle=shade;
+    cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
+    // sąvaržėlės (3D įtrūkimai su šešėliu)
+    cx.strokeStyle='rgba(40,30,25,0.8)'; cx.lineWidth=2.5;
     cx.beginPath(); cx.moveTo(-e.r*0.6,-e.r*0.8); cx.lineTo(-e.r*0.3,-e.r*0.5); cx.lineTo(-e.r*0.45,-e.r*0.2); cx.stroke();
     cx.beginPath(); cx.moveTo(e.r*0.5,-e.r*0.6); cx.lineTo(e.r*0.3,-e.r*0.3); cx.stroke();
-    cx.beginPath(); cx.moveTo(0,-e.r*0.9); cx.lineTo(0.1*e.r,-e.r*0.6); cx.stroke();
-    // žandikaulis su dantimis
-    cx.fillStyle=flash?'#e8e0d0':'#c8c0b0';
+    // žandikaulis su 3D dantimis
+    const jaw=cx.createLinearGradient(0,e.r*0.4,0,e.r*0.9);
+    jaw.addColorStop(0,flash?'#e8e0d0':'#c8c0b0');
+    jaw.addColorStop(1,flash?'#c8c0b0':'#988878');
+    cx.fillStyle=jaw;
     cx.beginPath(); cx.arc(0,e.r*0.55,e.r*0.62,0,Math.PI); cx.fill();
-    cx.fillStyle='#3a3230';
+    // 3D dantys su šešėliu
+    cx.fillStyle='#2a2220';
     for(let i=-2;i<=2;i++){
-      cx.beginPath(); cx.arc(i*e.r*0.22, e.r*0.78, e.r*0.08, 0, Math.PI*2); cx.fill();
+      cx.beginPath(); cx.arc(i*e.r*0.22, e.r*0.78, e.r*0.09, 0, Math.PI*2); cx.fill();
+      cx.fillStyle='rgba(255,255,255,0.3)';
+      cx.beginPath(); cx.arc(i*e.r*0.22-1, e.r*0.76, e.r*0.04, 0, Math.PI*2); cx.fill();
+      cx.fillStyle='#2a2220';
     }
-    // išsikišę kaulai per odą (šonai)
-    cx.fillStyle='#e8e0d0';
-    cx.beginPath(); cx.moveTo(-e.r*0.9,-e.r*0.2); cx.lineTo(-e.r*1.15,-e.r*0.35); cx.lineTo(-e.r*0.95,-e.r*0.05); cx.closePath(); cx.fill();
-    cx.beginPath(); cx.moveTo(e.r*0.9,-e.r*0.2); cx.lineTo(e.r*1.15,-e.r*0.35); cx.lineTo(e.r*0.95,-e.r*0.05); cx.closePath(); cx.fill();
-    // akys su žaliu „lavu" lašais
+    // 3D akys su stipriu švytėjimu
     for(const sx of [-1,1]){
       const ex=sx*e.r*0.4, ey=-e.r*0.15;
-      glow(ex,ey,e.r*0.55,'rgba(100,255,100,0.6)');
-      cx.fillStyle='#0a0a0a';
-      cx.beginPath(); cx.arc(ex,ey,e.r*0.32,0,Math.PI*2); cx.fill();
+      glow(ex,ey,e.r*0.6,'rgba(100,255,100,0.8)');
+      // akių duobė (3D)
+      const eyeShade=cx.createRadialGradient(ex,ey,0,ex,ey,e.r*0.35);
+      eyeShade.addColorStop(0,'#0a0a0a');
+      eyeShade.addColorStop(0.7,'#1a1a1a');
+      eyeShade.addColorStop(1,'#2a2a2a');
+      cx.fillStyle=eyeShade;
+      cx.beginPath(); cx.arc(ex,ey,e.r*0.35,0,Math.PI*2); cx.fill();
+      // žalias švytėjimas
       cx.fillStyle='#4caf50';
-      cx.beginPath(); cx.arc(ex,ey,e.r*0.16,0,Math.PI*2); cx.fill();
-      // lašas žemiau
-      cx.fillStyle='rgba(76,175,80,0.7)';
-      cx.beginPath(); cx.ellipse(ex,ey+e.r*0.35,e.r*0.08,e.r*0.15,0,0,Math.PI*2); cx.fill();
+      cx.beginPath(); cx.arc(ex,ey,e.r*0.18,0,Math.PI*2); cx.fill();
+      cx.fillStyle='rgba(150,255,150,0.8)';
+      cx.beginPath(); cx.arc(ex-e.r*0.06,ey-e.r*0.06,e.r*0.07,0,Math.PI*2); cx.fill();
+      // „lavas" lašas su 3D
+      const drip=cx.createLinearGradient(ex,ey+e.r*0.3,ex,ey+e.r*0.5);
+      drip.addColorStop(0,'rgba(76,175,80,0.9)');
+      drip.addColorStop(1,'rgba(76,175,80,0.3)');
+      cx.fillStyle=drip;
+      cx.beginPath(); cx.ellipse(ex,ey+e.r*0.4,e.r*0.09,e.r*0.18,0,0,Math.PI*2); cx.fill();
     }
-    // nosies skylutė (trūnijanti)
-    cx.fillStyle='#2a2220';
+    // 3D nosies skylutė
+    const nose=cx.createRadialGradient(0,e.r*0.2,0,0,e.r*0.25,e.r*0.15);
+    nose.addColorStop(0,'#1a1210');
+    nose.addColorStop(1,'#3a3230');
+    cx.fillStyle=nose;
     cx.beginPath();
     cx.moveTo(0,e.r*0.1);
     cx.quadraticCurveTo(-e.r*0.15,e.r*0.28,0,e.r*0.4);
     cx.quadraticCurveTo(e.r*0.15,e.r*0.28,0,e.r*0.1);
     cx.fill();
   } else if(e.type==='spider'){
-    // šešėlis
-    cx.fillStyle='rgba(0,0,0,0.4)';
-    cx.beginPath(); cx.ellipse(0,e.r*1.2,e.r*1.1,e.r*0.3,0,0,Math.PI*2); cx.fill();
-    glow(0,0,36,'rgba(180,50,50,0.2)');
-    // 8 pūkuotos kojos
-    cx.strokeStyle=flash?'#fff':'#2a1818'; cx.lineWidth=3.2; cx.lineCap='round';
+    // 3D šešėlis
+    cx.fillStyle='rgba(0,0,0,0.5)';
+    cx.beginPath(); cx.ellipse(0,e.r*1.3,e.r*1.2,e.r*0.35,0,0,Math.PI*2); cx.fill();
+    glow(0,0,38,'rgba(180,50,50,0.25)');
+    // 8 3D kojos su storesniu šviesos gradientu
     for(let i=0;i<8;i++){
       const side=i<4?-1:1;
       const idx=i%4;
@@ -612,70 +635,97 @@ function drawEnemy(e){
       const wig=Math.sin(e.anim*10+i*1.3)*0.2;
       const kx=Math.cos(baseA+wig)*(e.r+10), ky=Math.sin(baseA+wig)*(e.r+10)*0.7+4;
       const midX=kx*0.55, midY=ky*0.55-8;
+      // 3D kojos gradientas
+      const legGrad=cx.createLinearGradient(0,0,kx,ky);
+      legGrad.addColorStop(0,flash?'#fff':'#4a2828');
+      legGrad.addColorStop(0.5,flash?'#eee':'#2a1818');
+      legGrad.addColorStop(1,flash?'#ddd':'#1a0808');
+      cx.strokeStyle=legGrad; cx.lineWidth=3.5; cx.lineCap='round';
       cx.beginPath();
       cx.moveTo(0,0);
       cx.quadraticCurveTo(midX*0.5,midY*0.5-5,midX,midY);
       cx.quadraticCurveTo(kx*0.85,ky*0.85,midX,midY);
       cx.stroke();
-      // pūkeliai ant kojų
-      cx.strokeStyle='rgba(60,30,30,0.5)'; cx.lineWidth=1;
-      for(let p=0;p<3;p++){
-        const px=midX*(0.3+p*0.25), py=midY*(0.3+p*0.25)-3;
-        cx.beginPath(); cx.moveTo(px,py); cx.lineTo(px+2,py-3); cx.stroke();
-      }
-      cx.strokeStyle=flash?'#fff':'#2a1818'; cx.lineWidth=3.2;
+      // 3D sąnarys su šviesos tašku
+      const joint=cx.createRadialGradient(midX-1,midY-1,0,midX,midY,3);
+      joint.addColorStop(0,flash?'#fff':'#6a4848');
+      joint.addColorStop(1,flash?'#ddd':'#3a2020');
+      cx.fillStyle=joint;
+      cx.beginPath(); cx.arc(midX,midY,3,0,Math.PI*2); cx.fill();
     }
-    // pilvas su „vėžiu" (gumbai)
-    const abg=cx.createRadialGradient(0,e.r*0.3,0,0,e.r*0.3,e.r*1.1);
-    abg.addColorStop(0,flash?'#fff':'#5a3838');
-    abg.addColorStop(1,flash?'#eee':'#3a2020');
+    // 3D pilvas su stipriu 3D gradientu
+    const abg=cx.createRadialGradient(-e.r*0.3,e.r*0.1,0,0,e.r*0.35,e.r*1.2);
+    abg.addColorStop(0,flash?'#fff':'#7a5050');
+    abg.addColorStop(0.5,flash?'#eee':'#5a3838');
+    abg.addColorStop(1,flash?'#ddd':'#3a2020');
     cx.fillStyle=abg;
     cx.beginPath(); cx.ellipse(0,e.r*0.35,e.r*0.95,e.r*0.85,0,0,Math.PI*2); cx.fill();
-    // gumbai ant pilvo
-    cx.fillStyle='rgba(100,50,50,0.6)';
+    // 3D šešėlis apačioje
+    const bellyShade=cx.createLinearGradient(0,e.r*0.2,0,e.r*0.8);
+    bellyShade.addColorStop(0,'rgba(0,0,0,0)');
+    bellyShade.addColorStop(1,'rgba(0,0,0,0.5)');
+    cx.fillStyle=bellyShade;
+    cx.beginPath(); cx.ellipse(0,e.r*0.35,e.r*0.95,e.r*0.85,0,0,Math.PI*2); cx.fill();
+    // 3D „vėžys" su iškilimais
     for(let i=0;i<5;i++){
       const a=i*1.2, r=e.r*0.4;
-      cx.beginPath(); cx.arc(Math.cos(a)*r, e.r*0.35+Math.sin(a)*r*0.7, e.r*0.15, 0, Math.PI*2); cx.fill();
+      const bump=cx.createRadialGradient(Math.cos(a)*r-2,e.r*0.35+Math.sin(a)*r*0.7-2,0,Math.cos(a)*r,e.r*0.35+Math.sin(a)*r*0.7,e.r*0.18);
+      bump.addColorStop(0,flash?'#fff':'#8a6060');
+      bump.addColorStop(1,flash?'#ddd':'#4a3030');
+      cx.fillStyle=bump;
+      cx.beginPath(); cx.arc(Math.cos(a)*r, e.r*0.35+Math.sin(a)*r*0.7, e.r*0.18, 0, Math.PI*2); cx.fill();
     }
-    // raudonos gyslos
-    cx.strokeStyle='rgba(200,50,50,0.5)'; cx.lineWidth=1.2;
-    cx.beginPath(); cx.moveTo(-e.r*0.3,e.r*0.1); cx.quadraticCurveTo(0,e.r*0.4,e.r*0.3,e.r*0.2); cx.stroke();
-    cx.beginPath(); cx.moveTo(-e.r*0.2,e.r*0.5); cx.quadraticCurveTo(e.r*0.1,e.r*0.6,e.r*0.25,e.r*0.45); cx.stroke();
-    // galva
-    const hgd=cx.createRadialGradient(-e.r*0.2,-e.r*0.5,0,0,-e.r*0.4,e.r*0.7);
-    hgd.addColorStop(0,flash?'#fff':'#6a4848');
-    hgd.addColorStop(1,flash?'#eee':'#4a2828');
+    // 3D galva su stipriu gradientu
+    const hgd=cx.createRadialGradient(-e.r*0.25,-e.r*0.55,0,0,-e.r*0.4,e.r*0.75);
+    hgd.addColorStop(0,flash?'#fff':'#8a6060');
+    head.addColorStop(0.6,flash?'#eee':'#6a4848');
+    hgd.addColorStop(1,flash?'#ddd':'#4a2828');
     cx.fillStyle=hgd;
     cx.beginPath(); cx.arc(0,-e.r*0.4,e.r*0.6,0,Math.PI*2); cx.fill();
-    // fangos su seilėmis
+    // 3D fangos su šešėliu
     cx.fillStyle=flash?'#fff':'#2a1818';
     cx.beginPath(); cx.moveTo(-e.r*0.2,-e.r*0.05); cx.lineTo(-e.r*0.35,e.r*0.3); cx.lineTo(-e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
     cx.beginPath(); cx.moveTo(e.r*0.2,-e.r*0.05); cx.lineTo(e.r*0.35,e.r*0.3); cx.lineTo(e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
-    // seilės nuo fangų
-    cx.fillStyle='rgba(150,200,255,0.6)';
-    cx.beginPath(); cx.ellipse(-e.r*0.3,e.r*0.35,e.r*0.06,e.r*0.12,0,0,Math.PI*2); cx.fill();
-    cx.beginPath(); cx.ellipse(e.r*0.3,e.r*0.35,e.r*0.06,e.r*0.12,0,0,Math.PI*2); cx.fill();
-    // 6 raudonos akys
+    // 3D seilės su šviesos atspindžiu
+    for(const sx of [-1,1]){
+      const drip=cx.createLinearGradient(sx*e.r*0.3,e.r*0.3,sx*e.r*0.3,e.r*0.5);
+      drip.addColorStop(0,'rgba(150,200,255,0.8)');
+      drip.addColorStop(1,'rgba(150,200,255,0.2)');
+      cx.fillStyle=drip;
+      cx.beginPath(); cx.ellipse(sx*e.r*0.3,e.r*0.4,e.r*0.07,e.r*0.15,0,0,Math.PI*2); cx.fill();
+      cx.fillStyle='rgba(255,255,255,0.6)';
+      cx.beginPath(); cx.arc(sx*e.r*0.28,e.r*0.35,e.r*0.03,0,Math.PI*2); cx.fill();
+    }
+    // 6 3D raudonos akys su stipriu švytėjimu
     for(const [ax,ay,ar] of [[-0.28,-0.5,0.16],[0.28,-0.5,0.16],[-0.45,-0.3,0.09],[0.45,-0.3,0.09],[-0.15,-0.68,0.08],[0.15,-0.68,0.08]]){
-      glow(e.r*ax,e.r*ay,e.r*ar*2,'rgba(255,50,50,0.4)');
-      cx.fillStyle='#ff1744';
+      glow(e.r*ax,e.r*ay,e.r*ar*2.5,'rgba(255,50,50,0.5)');
+      const eye=cx.createRadialGradient(e.r*ax,e.r*ay,0,e.r*ax,e.r*ay,e.r*ar);
+      eye.addColorStop(0,'#ff5252');
+      eye.addColorStop(0.6,'#ff1744');
+      eye.addColorStop(1,'#c4001d');
+      cx.fillStyle=eye;
       cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*ar,0,Math.PI*2); cx.fill();
       cx.fillStyle='#000';
       cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*ar*0.4,0,Math.PI*2); cx.fill();
+      cx.fillStyle='rgba(255,255,255,0.7)';
+      cx.beginPath(); cx.arc(e.r*ax-e.r*ar*0.3,e.r*ay-e.r*ar*0.3,e.r*ar*0.2,0,Math.PI*2); cx.fill();
     }
   } else if(e.type==='imp'){
-    // šešėlis
-    cx.fillStyle='rgba(0,0,0,0.4)';
-    cx.beginPath(); cx.ellipse(0,e.r*1.15,e.r*0.8,e.r*0.25,0,0,Math.PI*2); cx.fill();
-    glow(0,0,32,'rgba(255,80,50,0.3)');
-    // dūmai aplink
-    cx.fillStyle='rgba(80,80,80,0.3)';
+    // 3D šešėlis
+    cx.fillStyle='rgba(0,0,0,0.5)';
+    cx.beginPath(); cx.ellipse(0,e.r*1.2,e.r*0.9,e.r*0.3,0,0,Math.PI*2); cx.fill();
+    glow(0,0,35,'rgba(255,80,50,0.35)');
+    // 3D dūmai su gradientu
     for(let i=0;i<3;i++){
       const a=e.anim*2+i*2.1, r=e.r*1.3;
-      cx.beginPath(); cx.arc(Math.cos(a)*r,Math.sin(a)*r*0.5-e.r*0.5,e.r*0.3,0,Math.PI*2); cx.fill();
+      const smoke=cx.createRadialGradient(Math.cos(a)*r,Math.sin(a)*r*0.5-e.r*0.5,0,Math.cos(a)*r,Math.sin(a)*r*0.5-e.r*0.5,e.r*0.35);
+      smoke.addColorStop(0,'rgba(100,100,100,0.4)');
+      smoke.addColorStop(1,'rgba(60,60,60,0)');
+      cx.fillStyle=smoke;
+      cx.beginPath(); cx.arc(Math.cos(a)*r,Math.sin(a)*r*0.5-e.r*0.5,e.r*0.35,0,Math.PI*2); cx.fill();
     }
-    // uodega su antgaliu (drožianti)
-    cx.strokeStyle=flash?'#fff':'#8b0000'; cx.lineWidth=3.5; cx.lineCap='round';
+    // 3D uodega su storesniu gradientu
+    cx.strokeStyle=flash?'#fff':'#6b0000'; cx.lineWidth=4; cx.lineCap='round';
     const tw=Math.sin(e.anim*8)*0.4;
     cx.beginPath();
     cx.moveTo(e.r*0.6,e.r*0.5);
@@ -685,49 +735,69 @@ function drawEnemy(e){
     const tx=e.r*1.6, ty=e.r*0.2+tw*12;
     cx.beginPath();
     cx.moveTo(tx,ty-5); cx.lineTo(tx+7,ty); cx.lineTo(tx,ty+5); cx.closePath(); cx.fill();
-    // aštrūs ragai
+    // 3D ragai su stipriu gradientu
     for(const sx of [-1,1]){
       const hg=cx.createLinearGradient(sx*e.r*0.5,-e.r*1.5,sx*e.r*0.5,-e.r*0.6);
-      hg.addColorStop(0,'#ff6e40'); hg.addColorStop(0.5,'#d32f2f'); hg.addColorStop(1,'#4a0000');
+      hg.addColorStop(0,'#ff8a65'); hg.addColorStop(0.4,'#ff5722'); hg.addColorStop(0.8,'#d32f2f'); hg.addColorStop(1,'#3a0000');
       cx.fillStyle=flash?'#fff':hg;
       cx.beginPath();
       cx.moveTo(sx*e.r*0.4,-e.r*0.5);
       cx.quadraticCurveTo(sx*e.r*0.9,-e.r*1.2,sx*e.r*0.75,-e.r*1.5);
       cx.quadraticCurveTo(sx*e.r*0.5,-e.r*1.1,sx*e.r*0.1,-e.r*0.65);
       cx.closePath(); cx.fill();
+      // 3D šviesos kraštas rago
+      cx.strokeStyle='rgba(255,200,150,0.5)'; cx.lineWidth=1.5;
+      cx.beginPath();
+      cx.moveTo(sx*e.r*0.45,-e.r*0.55);
+      cx.quadraticCurveTo(sx*e.r*0.85,-e.r*1.15,sx*e.r*0.72,-e.r*1.4);
+      cx.stroke();
     }
-    // kūnas su gradientu (ugnies)
-    const ig=cx.createRadialGradient(-e.r*0.3,-e.r*0.3,0,0,0,e.r*1.2);
-    ig.addColorStop(0,flash?'#fff':'#ff5722');
-    ig.addColorStop(0.6,flash?'#eee':'#e64a19');
-    ig.addColorStop(1,flash?'#ddd':'#bf360c');
+    // 3D kūnas su stipriu ugnies gradientu
+    const ig=cx.createRadialGradient(-e.r*0.35,-e.r*0.35,0,0,0,e.r*1.3);
+    ig.addColorStop(0,flash?'#fff':'#ff8a65');
+    ig.addColorStop(0.3,flash?'#ffe0b2':'#ff5722');
+    ig.addColorStop(0.7,flash?'#ffcc80':'#e64a19');
+    ig.addColorStop(1,flash?'#ffb74d':'#8b0000');
     cx.fillStyle=ig;
     cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
-    // ugnies liepsnos kraštuose
-    cx.fillStyle='rgba(255,152,0,0.4)';
-    for(let i=0;i<6;i++){
-      const a=e.anim*3+i*1.05, r=e.r*0.9;
-      cx.beginPath(); cx.arc(Math.cos(a)*r,Math.sin(a)*r,e.r*0.15,0,Math.PI*2); cx.fill();
-    }
-    // ugnies akys
+    // 3D šešėlis apačioje
+    const bodyShade=cx.createLinearGradient(0,0,0,e.r);
+    bodyShade.addColorStop(0,'rgba(0,0,0,0)');
+    bodyShade.addColorStop(1,'rgba(0,0,0,0.4)');
+    cx.fillStyle=bodyShade;
+    cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
+    // 3D ugnies akys su stipriu švytėjimu
     for(const sx of [-1,1]){
-      glow(sx*e.r*0.35,-e.r*0.1,e.r*0.4,'rgba(255,200,0,0.7)');
-      cx.fillStyle='#ffeb3b';
-      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.25,0,Math.PI*2); cx.fill();
+      glow(sx*e.r*0.35,-e.r*0.1,e.r*0.5,'rgba(255,200,0,0.8)');
+      const eye=cx.createRadialGradient(sx*e.r*0.35,-e.r*0.1,0,sx*e.r*0.35,-e.r*0.1,e.r*0.28);
+      eye.addColorStop(0,'#ffeb3b');
+      eye.addColorStop(0.5,'#ffc107');
+      eye.addColorStop(1,'#ff6f00');
+      cx.fillStyle=eye;
+      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.28,0,Math.PI*2); cx.fill();
       cx.fillStyle='#ff6f00';
-      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.12,0,Math.PI*2); cx.fill();
+      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.13,0,Math.PI*2); cx.fill();
+      cx.fillStyle='rgba(255,255,255,0.8)';
+      cx.beginPath(); cx.arc(sx*e.r*0.32,-e.r*0.14,e.r*0.06,0,Math.PI*2); cx.fill();
     }
-    // dantų eilė
+    // 3D dantų eilė su šešėliu
     cx.fillStyle='#fff';
     for(let i=-2;i<=2;i++){
       cx.beginPath();
       cx.moveTo(i*e.r*0.15,e.r*0.35);
-      cx.lineTo(i*e.r*0.15+e.r*0.06,e.r*0.55);
-      cx.lineTo(i*e.r*0.15-e.r*0.06,e.r*0.55);
+      cx.lineTo(i*e.r*0.15+e.r*0.07,e.r*0.58);
+      cx.lineTo(i*e.r*0.15-e.r*0.07,e.r*0.58);
       cx.closePath(); cx.fill();
+      cx.fillStyle='rgba(0,0,0,0.3)';
+      cx.beginPath();
+      cx.moveTo(i*e.r*0.15,e.r*0.35);
+      cx.lineTo(i*e.r*0.15+e.r*0.03,e.r*0.5);
+      cx.lineTo(i*e.r*0.15-e.r*0.03,e.r*0.5);
+      cx.closePath(); cx.fill();
+      cx.fillStyle='#fff';
     }
-    cx.strokeStyle='#4a0000'; cx.lineWidth=2;
-    cx.beginPath(); cx.arc(0,e.r*0.3,e.r*0.4,0.2,Math.PI-0.2); cx.stroke();
+    cx.strokeStyle='#3a0000'; cx.lineWidth=2.5;
+    cx.beginPath(); cx.arc(0,e.r*0.3,e.r*0.42,0.2,Math.PI-0.2); cx.stroke();
   }
   cx.restore();
   // HP juostelė
