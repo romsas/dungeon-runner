@@ -341,14 +341,16 @@ function update(dt){
   }
   if(state!==ST.PLAY) return;
 
-  // žaidėjas
-  if(touch.active && player){
-    const dx=touch.x-player.x, dy=touch.y-player.y, d=Math.hypot(dx,dy);
-    if(d>6){
-      const s=Math.min(run.speed, d*6);
-      player.x+=dx/d*s*dt; player.y+=dy/d*s*dt;
-      player.angle=Math.atan2(dy,dx);
-    }
+  // žaidėjas — virtualus jungštikas su krašto pritempimo mechanika
+  if(stick.active && player && stick.power>0.05){
+    // kryptis iš jungštiko
+    const ang=Math.atan2(stick.dy,stick.dx);
+    // greitis didėja kryptimi (pritempus)
+    const speedMul=0.5+stick.power*1.5; // 0.5x..2x greitis
+    const s=run.speed*speedMul;
+    player.x+=Math.cos(ang)*s*dt;
+    player.y+=Math.sin(ang)*s*dt;
+    player.angle=ang;
   }
   if(player){
     if(!isFinite(player.x)) player.x=W/2;
@@ -544,159 +546,188 @@ function drawPlayer(){
 function drawEnemy(e){
   const flash=e.hitT>0;
   const bob=Math.sin(e.anim*6)*2;
-  const breathe=1+Math.sin(e.anim*3)*0.04; // kvėpavimas
-  const squash=e.hitT>0?0.85:1; // susispaudimas pataikytas
+  const breathe=1+Math.sin(e.anim*3)*0.04;
+  const squash=e.hitT>0?0.85:1;
   cx.save(); cx.translate(e.x,e.y+bob);
   cx.scale(breathe*squash, breathe*(2-squash));
 
   if(e.type==='skeleton'){
-    // šešėlis po monsteru
-    cx.fillStyle='rgba(0,0,0,0.3)';
+    // šešėlis
+    cx.fillStyle='rgba(0,0,0,0.4)';
     cx.beginPath(); cx.ellipse(0,e.r*1.1,e.r*0.9,e.r*0.3,0,0,Math.PI*2); cx.fill();
-    glow(0,0,38,'rgba(240,240,230,0.18)');
-    // kaukolės gradientas
+    glow(0,0,40,'rgba(100,255,100,0.15)');
+    // trūnijanti oda (žalios dėmės)
     const bg=cx.createRadialGradient(-e.r*0.3,-e.r*0.3,0,0,0,e.r*1.2);
-    bg.addColorStop(0,flash?'#ffffff':'#f5f2e8');
-    bg.addColorStop(1,flash?'#eeeeee':'#c9c4b4');
+    bg.addColorStop(0,flash?'#d4e8c8':'#a8b898');
+    bg.addColorStop(0.7,flash?'#c8d8b8':'#8a9878');
+    bg.addColorStop(1,flash?'#b8c8a8':'#6a7858');
     cx.fillStyle=bg;
     cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
-    // plyšiai ant kaukolės
-    cx.strokeStyle='rgba(90,80,70,0.5)'; cx.lineWidth=1.2;
-    cx.beginPath(); cx.moveTo(-e.r*0.5,-e.r*0.7); cx.lineTo(-e.r*0.2,-e.r*0.4); cx.lineTo(-e.r*0.35,-e.r*0.1); cx.stroke();
-    cx.beginPath(); cx.moveTo(e.r*0.6,-e.r*0.5); cx.lineTo(e.r*0.35,-e.r*0.25); cx.stroke();
-    // žandikaulis su dantų skylutėmis
-    cx.fillStyle=flash?'#fff':'#ddd8c8';
+    // sąvaržėlės ant kaukolės
+    cx.strokeStyle='rgba(60,50,40,0.7)'; cx.lineWidth=2;
+    cx.beginPath(); cx.moveTo(-e.r*0.6,-e.r*0.8); cx.lineTo(-e.r*0.3,-e.r*0.5); cx.lineTo(-e.r*0.45,-e.r*0.2); cx.stroke();
+    cx.beginPath(); cx.moveTo(e.r*0.5,-e.r*0.6); cx.lineTo(e.r*0.3,-e.r*0.3); cx.stroke();
+    cx.beginPath(); cx.moveTo(0,-e.r*0.9); cx.lineTo(0.1*e.r,-e.r*0.6); cx.stroke();
+    // žandikaulis su dantimis
+    cx.fillStyle=flash?'#e8e0d0':'#c8c0b0';
     cx.beginPath(); cx.arc(0,e.r*0.55,e.r*0.62,0,Math.PI); cx.fill();
-    cx.fillStyle='rgba(60,50,45,0.6)';
+    cx.fillStyle='#3a3230';
     for(let i=-2;i<=2;i++){
-      cx.beginPath(); cx.arc(i*e.r*0.22, e.r*0.75, e.r*0.07, 0, Math.PI*2); cx.fill();
+      cx.beginPath(); cx.arc(i*e.r*0.22, e.r*0.78, e.r*0.08, 0, Math.PI*2); cx.fill();
     }
-    // šonų kaulai (iškyšos)
-    cx.fillStyle=flash?'#fff':'#e8e3d3';
-    cx.beginPath(); cx.arc(-e.r*0.95,e.r*0.1,e.r*0.18,0,Math.PI*2); cx.fill();
-    cx.beginPath(); cx.arc(e.r*0.95,e.r*0.1,e.r*0.18,0,Math.PI*2); cx.fill();
-    // akys su fellu švytėjimu
+    // išsikišę kaulai per odą (šonai)
+    cx.fillStyle='#e8e0d0';
+    cx.beginPath(); cx.moveTo(-e.r*0.9,-e.r*0.2); cx.lineTo(-e.r*1.15,-e.r*0.35); cx.lineTo(-e.r*0.95,-e.r*0.05); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(e.r*0.9,-e.r*0.2); cx.lineTo(e.r*1.15,-e.r*0.35); cx.lineTo(e.r*0.95,-e.r*0.05); cx.closePath(); cx.fill();
+    // akys su žaliu „lavu" lašais
     for(const sx of [-1,1]){
       const ex=sx*e.r*0.4, ey=-e.r*0.15;
-      glow(ex,ey,e.r*0.5,'rgba(255,60,50,0.5)');
-      cx.fillStyle='#1a1a1a';
-      cx.beginPath(); cx.arc(ex,ey,e.r*0.3,0,Math.PI*2); cx.fill();
-      cx.fillStyle='#ff3d3d';
-      cx.beginPath(); cx.arc(ex,ey,e.r*0.14,0,Math.PI*2); cx.fill();
-      cx.fillStyle='rgba(255,200,180,0.9)';
-      cx.beginPath(); cx.arc(ex-e.r*0.05,ey-e.r*0.05,e.r*0.05,0,Math.PI*2); cx.fill();
+      glow(ex,ey,e.r*0.55,'rgba(100,255,100,0.6)');
+      cx.fillStyle='#0a0a0a';
+      cx.beginPath(); cx.arc(ex,ey,e.r*0.32,0,Math.PI*2); cx.fill();
+      cx.fillStyle='#4caf50';
+      cx.beginPath(); cx.arc(ex,ey,e.r*0.16,0,Math.PI*2); cx.fill();
+      // lašas žemiau
+      cx.fillStyle='rgba(76,175,80,0.7)';
+      cx.beginPath(); cx.ellipse(ex,ey+e.r*0.35,e.r*0.08,e.r*0.15,0,0,Math.PI*2); cx.fill();
     }
-    // nosies skylutė (širdelės formos)
-    cx.fillStyle='#3a3230';
+    // nosies skylutė (trūnijanti)
+    cx.fillStyle='#2a2220';
     cx.beginPath();
-    cx.moveTo(0,e.r*0.12);
-    cx.quadraticCurveTo(-e.r*0.14,e.r*0.3,0,e.r*0.38);
-    cx.quadraticCurveTo(e.r*0.14,e.r*0.3,0,e.r*0.12);
+    cx.moveTo(0,e.r*0.1);
+    cx.quadraticCurveTo(-e.r*0.15,e.r*0.28,0,e.r*0.4);
+    cx.quadraticCurveTo(e.r*0.15,e.r*0.28,0,e.r*0.1);
     cx.fill();
   } else if(e.type==='spider'){
     // šešėlis
-    cx.fillStyle='rgba(0,0,0,0.3)';
+    cx.fillStyle='rgba(0,0,0,0.4)';
     cx.beginPath(); cx.ellipse(0,e.r*1.2,e.r*1.1,e.r*0.3,0,0,Math.PI*2); cx.fill();
-    glow(0,0,34,'rgba(150,100,200,0.2)');
-    // 8 kojos su sąnariais
-    cx.strokeStyle=flash?'#fff':'#3d3050'; cx.lineWidth=2.8; cx.lineCap='round';
+    glow(0,0,36,'rgba(180,50,50,0.2)');
+    // 8 pūkuotos kojos
+    cx.strokeStyle=flash?'#fff':'#2a1818'; cx.lineWidth=3.2; cx.lineCap='round';
     for(let i=0;i<8;i++){
       const side=i<4?-1:1;
       const idx=i%4;
       const baseA=side*(0.45+idx*0.5);
       const wig=Math.sin(e.anim*10+i*1.3)*0.2;
-      const kx=Math.cos(baseA+wig)*(e.r+8), ky=Math.sin(baseA+wig)*(e.r+8)*0.7+4;
-      // sąnarys (lūžta)
-      const midX=kx*0.55, midY=ky*0.55-7;
+      const kx=Math.cos(baseA+wig)*(e.r+10), ky=Math.sin(baseA+wig)*(e.r+10)*0.7+4;
+      const midX=kx*0.55, midY=ky*0.55-8;
       cx.beginPath();
       cx.moveTo(0,0);
-      cx.quadraticCurveTo(midX*0.5,midY*0.5-4,midX,midY);
+      cx.quadraticCurveTo(midX*0.5,midY*0.5-5,midX,midY);
       cx.quadraticCurveTo(kx*0.85,ky*0.85,midX,midY);
       cx.stroke();
-      // sąnario taškas
-      cx.fillStyle=flash?'#fff':'#5a4878';
-      cx.beginPath(); cx.arc(midX,midY,2,0,Math.PI*2); cx.fill();
+      // pūkeliai ant kojų
+      cx.strokeStyle='rgba(60,30,30,0.5)'; cx.lineWidth=1;
+      for(let p=0;p<3;p++){
+        const px=midX*(0.3+p*0.25), py=midY*(0.3+p*0.25)-3;
+        cx.beginPath(); cx.moveTo(px,py); cx.lineTo(px+2,py-3); cx.stroke();
+      }
+      cx.strokeStyle=flash?'#fff':'#2a1818'; cx.lineWidth=3.2;
     }
-    // pilvas (galinė dalis, didesnė)
+    // pilvas su „vėžiu" (gumbai)
     const abg=cx.createRadialGradient(0,e.r*0.3,0,0,e.r*0.3,e.r*1.1);
-    abg.addColorStop(0,flash?'#fff':'#6e5a90');
-    abg.addColorStop(1,flash?'#eee':'#463660');
+    abg.addColorStop(0,flash?'#fff':'#5a3838');
+    abg.addColorStop(1,flash?'#eee':'#3a2020');
     cx.fillStyle=abg;
     cx.beginPath(); cx.ellipse(0,e.r*0.35,e.r*0.95,e.r*0.85,0,0,Math.PI*2); cx.fill();
-    // voro raštas ant nugaros
-    cx.strokeStyle='rgba(255,213,79,0.7)'; cx.lineWidth=1.5;
-    cx.beginPath();
-    cx.moveTo(0,e.r*0.05); cx.lineTo(0,e.r*0.7);
-    cx.moveTo(-e.r*0.25,e.r*0.2); cx.lineTo(e.r*0.25,e.r*0.2);
-    cx.moveTo(-e.r*0.2,e.r*0.45); cx.lineTo(e.r*0.2,e.r*0.45);
-    cx.stroke();
-    // galva (priekinė dalis)
+    // gumbai ant pilvo
+    cx.fillStyle='rgba(100,50,50,0.6)';
+    for(let i=0;i<5;i++){
+      const a=i*1.2, r=e.r*0.4;
+      cx.beginPath(); cx.arc(Math.cos(a)*r, e.r*0.35+Math.sin(a)*r*0.7, e.r*0.15, 0, Math.PI*2); cx.fill();
+    }
+    // raudonos gyslos
+    cx.strokeStyle='rgba(200,50,50,0.5)'; cx.lineWidth=1.2;
+    cx.beginPath(); cx.moveTo(-e.r*0.3,e.r*0.1); cx.quadraticCurveTo(0,e.r*0.4,e.r*0.3,e.r*0.2); cx.stroke();
+    cx.beginPath(); cx.moveTo(-e.r*0.2,e.r*0.5); cx.quadraticCurveTo(e.r*0.1,e.r*0.6,e.r*0.25,e.r*0.45); cx.stroke();
+    // galva
     const hgd=cx.createRadialGradient(-e.r*0.2,-e.r*0.5,0,0,-e.r*0.4,e.r*0.7);
-    hgd.addColorStop(0,flash?'#fff':'#8a74b0');
-    hgd.addColorStop(1,flash?'#eee':'#5e4a80');
+    hgd.addColorStop(0,flash?'#fff':'#6a4848');
+    hgd.addColorStop(1,flash?'#eee':'#4a2828');
     cx.fillStyle=hgd;
     cx.beginPath(); cx.arc(0,-e.r*0.4,e.r*0.6,0,Math.PI*2); cx.fill();
-    // fangos
-    cx.fillStyle=flash?'#fff':'#3d3050';
-    cx.beginPath(); cx.moveTo(-e.r*0.2,-e.r*0.05); cx.lineTo(-e.r*0.32,e.r*0.25); cx.lineTo(-e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
-    cx.beginPath(); cx.moveTo(e.r*0.2,-e.r*0.05); cx.lineTo(e.r*0.32,e.r*0.25); cx.lineTo(e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
-    // 6 akys (2 didelės priekyje + 4 mažos)
+    // fangos su seilėmis
+    cx.fillStyle=flash?'#fff':'#2a1818';
+    cx.beginPath(); cx.moveTo(-e.r*0.2,-e.r*0.05); cx.lineTo(-e.r*0.35,e.r*0.3); cx.lineTo(-e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(e.r*0.2,-e.r*0.05); cx.lineTo(e.r*0.35,e.r*0.3); cx.lineTo(e.r*0.08,e.r*0.05); cx.closePath(); cx.fill();
+    // seilės nuo fangų
+    cx.fillStyle='rgba(150,200,255,0.6)';
+    cx.beginPath(); cx.ellipse(-e.r*0.3,e.r*0.35,e.r*0.06,e.r*0.12,0,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.ellipse(e.r*0.3,e.r*0.35,e.r*0.06,e.r*0.12,0,0,Math.PI*2); cx.fill();
+    // 6 raudonos akys
     for(const [ax,ay,ar] of [[-0.28,-0.5,0.16],[0.28,-0.5,0.16],[-0.45,-0.3,0.09],[0.45,-0.3,0.09],[-0.15,-0.68,0.08],[0.15,-0.68,0.08]]){
-      cx.fillStyle='#ffd54a';
+      glow(e.r*ax,e.r*ay,e.r*ar*2,'rgba(255,50,50,0.4)');
+      cx.fillStyle='#ff1744';
       cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*ar,0,Math.PI*2); cx.fill();
-      cx.fillStyle='#1a1a1a';
-      cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*ar*0.45,0,Math.PI*2); cx.fill();
+      cx.fillStyle='#000';
+      cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*ar*0.4,0,Math.PI*2); cx.fill();
     }
   } else if(e.type==='imp'){
     // šešėlis
-    cx.fillStyle='rgba(0,0,0,0.3)';
+    cx.fillStyle='rgba(0,0,0,0.4)';
     cx.beginPath(); cx.ellipse(0,e.r*1.15,e.r*0.8,e.r*0.25,0,0,Math.PI*2); cx.fill();
-    glow(0,0,28,'rgba(255,110,90,0.25)');
-    // uodega su antgaliu
-    cx.strokeStyle=flash?'#fff':'#c62828'; cx.lineWidth=3; cx.lineCap='round';
-    const tw=Math.sin(e.anim*8)*0.3;
+    glow(0,0,32,'rgba(255,80,50,0.3)');
+    // dūmai aplink
+    cx.fillStyle='rgba(80,80,80,0.3)';
+    for(let i=0;i<3;i++){
+      const a=e.anim*2+i*2.1, r=e.r*1.3;
+      cx.beginPath(); cx.arc(Math.cos(a)*r,Math.sin(a)*r*0.5-e.r*0.5,e.r*0.3,0,Math.PI*2); cx.fill();
+    }
+    // uodega su antgaliu (drožianti)
+    cx.strokeStyle=flash?'#fff':'#8b0000'; cx.lineWidth=3.5; cx.lineCap='round';
+    const tw=Math.sin(e.anim*8)*0.4;
     cx.beginPath();
     cx.moveTo(e.r*0.6,e.r*0.5);
-    cx.quadraticCurveTo(e.r*1.3,e.r*0.8+tw*8,e.r*1.5,e.r*0.3+tw*10);
+    cx.quadraticCurveTo(e.r*1.4,e.r*0.9+tw*10,e.r*1.6,e.r*0.2+tw*12);
     cx.stroke();
-    cx.fillStyle='#ff7043';
+    cx.fillStyle='#ff3d00';
+    const tx=e.r*1.6, ty=e.r*0.2+tw*12;
     cx.beginPath();
-    const tx=e.r*1.5, ty=e.r*0.3+tw*10;
-    cx.moveTo(tx,ty-4); cx.lineTo(tx+6,ty); cx.lineTo(tx,ty+4); cx.closePath(); cx.fill();
-    // ragai su gradientu
+    cx.moveTo(tx,ty-5); cx.lineTo(tx+7,ty); cx.lineTo(tx,ty+5); cx.closePath(); cx.fill();
+    // aštrūs ragai
     for(const sx of [-1,1]){
-      const hg=cx.createLinearGradient(sx*e.r*0.5,-e.r*1.4,sx*e.r*0.5,-e.r*0.6);
-      hg.addColorStop(0,'#ff8a65'); hg.addColorStop(1,'#b71c1c');
+      const hg=cx.createLinearGradient(sx*e.r*0.5,-e.r*1.5,sx*e.r*0.5,-e.r*0.6);
+      hg.addColorStop(0,'#ff6e40'); hg.addColorStop(0.5,'#d32f2f'); hg.addColorStop(1,'#4a0000');
       cx.fillStyle=flash?'#fff':hg;
       cx.beginPath();
-      cx.moveTo(sx*e.r*0.45,-e.r*0.55);
-      cx.quadraticCurveTo(sx*e.r*0.85,-e.r*1.1,sx*e.r*0.7,-e.r*1.35);
-      cx.quadraticCurveTo(sx*e.r*0.55,-e.r*1.0,sx*e.r*0.15,-e.r*0.7);
+      cx.moveTo(sx*e.r*0.4,-e.r*0.5);
+      cx.quadraticCurveTo(sx*e.r*0.9,-e.r*1.2,sx*e.r*0.75,-e.r*1.5);
+      cx.quadraticCurveTo(sx*e.r*0.5,-e.r*1.1,sx*e.r*0.1,-e.r*0.65);
       cx.closePath(); cx.fill();
     }
-    // kūnas su gradientu
+    // kūnas su gradientu (ugnies)
     const ig=cx.createRadialGradient(-e.r*0.3,-e.r*0.3,0,0,0,e.r*1.2);
-    ig.addColorStop(0,flash?'#fff':'#ff7043');
-    ig.addColorStop(1,flash?'#eee':'#d32f2f');
+    ig.addColorStop(0,flash?'#fff':'#ff5722');
+    ig.addColorStop(0.6,flash?'#eee':'#e64a19');
+    ig.addColorStop(1,flash?'#ddd':'#bf360c');
     cx.fillStyle=ig;
     cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
-    // pilvukas (šviesesnis apačioje)
-    cx.fillStyle=flash?'#fff':'#ffab91';
-    cx.beginPath(); cx.ellipse(0,e.r*0.35,e.r*0.55,e.r*0.4,0,0,Math.PI*2); cx.fill();
-    // didelės mielos akys
-    for(const sx of [-1,1]){
-      cx.fillStyle='#fff';
-      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.32,0,Math.PI*2); cx.fill();
-      cx.fillStyle='#1a1a1a';
-      cx.beginPath(); cx.arc(sx*e.r*0.38,-e.r*0.08,e.r*0.15,0,Math.PI*2); cx.fill();
-      cx.fillStyle='rgba(255,255,255,0.9)';
-      cx.beginPath(); cx.arc(sx*e.r*0.33,-e.r*0.14,e.r*0.06,0,Math.PI*2); cx.fill();
+    // ugnies liepsnos kraštuose
+    cx.fillStyle='rgba(255,152,0,0.4)';
+    for(let i=0;i<6;i++){
+      const a=e.anim*3+i*1.05, r=e.r*0.9;
+      cx.beginPath(); cx.arc(Math.cos(a)*r,Math.sin(a)*r,e.r*0.15,0,Math.PI*2); cx.fill();
     }
-    // šypsenėlė su dantuku
-    cx.strokeStyle='#7f1616'; cx.lineWidth=1.8; cx.lineCap='round';
-    cx.beginPath(); cx.arc(0,e.r*0.2,e.r*0.38,0.25,Math.PI-0.25); cx.stroke();
+    // ugnies akys
+    for(const sx of [-1,1]){
+      glow(sx*e.r*0.35,-e.r*0.1,e.r*0.4,'rgba(255,200,0,0.7)');
+      cx.fillStyle='#ffeb3b';
+      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.25,0,Math.PI*2); cx.fill();
+      cx.fillStyle='#ff6f00';
+      cx.beginPath(); cx.arc(sx*e.r*0.35,-e.r*0.1,e.r*0.12,0,Math.PI*2); cx.fill();
+    }
+    // dantų eilė
     cx.fillStyle='#fff';
-    cx.beginPath(); cx.moveTo(-e.r*0.12,e.r*0.42); cx.lineTo(-e.r*0.04,e.r*0.58); cx.lineTo(e.r*0.04,e.r*0.42); cx.closePath(); cx.fill();
+    for(let i=-2;i<=2;i++){
+      cx.beginPath();
+      cx.moveTo(i*e.r*0.15,e.r*0.35);
+      cx.lineTo(i*e.r*0.15+e.r*0.06,e.r*0.55);
+      cx.lineTo(i*e.r*0.15-e.r*0.06,e.r*0.55);
+      cx.closePath(); cx.fill();
+    }
+    cx.strokeStyle='#4a0000'; cx.lineWidth=2;
+    cx.beginPath(); cx.arc(0,e.r*0.3,e.r*0.4,0.2,Math.PI-0.2); cx.stroke();
   }
   cx.restore();
   // HP juostelė
@@ -713,31 +744,48 @@ function drawBoss(){
   const flash=b.hitT>0;
   const bob=Math.sin(b.anim*3)*4;
   cx.save(); cx.translate(b.x,b.y+bob);
-  glow(0,0,110,b.phase===2?'rgba(255,80,60,0.25)':'rgba(255,213,79,0.2)');
-  // karūna
-  cx.fillStyle='#ffd54a';
+  glow(0,0,120,b.phase===2?'rgba(255,50,30,0.3)':'rgba(100,255,100,0.2)');
+  // karūna iš kaulų
+  cx.fillStyle='#e8e0d0';
   cx.beginPath();
   cx.moveTo(-b.r*0.7,-b.r*0.75);
-  cx.lineTo(-b.r*0.7,-b.r*1.15); cx.lineTo(-b.r*0.4,-b.r*0.9);
-  cx.lineTo(-b.r*0.1,-b.r*1.3); cx.lineTo(b.r*0.2,-b.r*0.9);
-  cx.lineTo(b.r*0.5,-b.r*1.15); cx.lineTo(b.r*0.5,-b.r*0.75);
+  cx.lineTo(-b.r*0.75,-b.r*1.2); cx.lineTo(-b.r*0.45,-b.r*0.95);
+  cx.lineTo(-b.r*0.15,-b.r*1.35); cx.lineTo(b.r*0.15,-b.r*0.95);
+  cx.lineTo(b.r*0.45,-b.r*1.2); cx.lineTo(b.r*0.5,-b.r*0.75);
   cx.closePath(); cx.fill();
-  // kaukolė
-  cx.fillStyle=flash?'#fff':'#eceff1';
+  // kaukolė su trūnijančia oda
+  const bg=cx.createRadialGradient(-b.r*0.3,-b.r*0.3,0,0,0,b.r*1.2);
+  bg.addColorStop(0,flash?'#d4e8c8':'#a8b898');
+  bg.addColorStop(0.7,flash?'#c8d8b8':'#8a9878');
+  bg.addColorStop(1,flash?'#b8c8a8':'#6a7858');
+  cx.fillStyle=bg;
   cx.beginPath(); cx.arc(0,0,b.r,0,Math.PI*2); cx.fill();
-  cx.beginPath(); cx.arc(0,b.r*0.6,b.r*0.62,0,Math.PI); cx.fill();
-  // akys
-  cx.fillStyle='#111';
-  cx.beginPath(); cx.arc(-b.r*0.38,-b.r*0.12,b.r*0.26,0,Math.PI*2); cx.fill();
-  cx.beginPath(); cx.arc(b.r*0.38,-b.r*0.12,b.r*0.26,0,Math.PI*2); cx.fill();
-  const eyeC=b.phase===2?'#ff1744':'#ffd54a';
-  cx.fillStyle=eyeC;
-  cx.beginPath(); cx.arc(-b.r*0.38,-b.r*0.12,b.r*0.11,0,Math.PI*2); cx.fill();
-  cx.beginPath(); cx.arc(b.r*0.38,-b.r*0.12,b.r*0.11,0,Math.PI*2); cx.fill();
+  // sąvaržėlės
+  cx.strokeStyle='rgba(60,50,40,0.7)'; cx.lineWidth=2.5;
+  cx.beginPath(); cx.moveTo(-b.r*0.6,-b.r*0.8); cx.lineTo(-b.r*0.3,-b.r*0.5); cx.lineTo(-b.r*0.45,-b.r*0.2); cx.stroke();
+  cx.beginPath(); cx.moveTo(b.r*0.5,-b.r*0.6); cx.lineTo(b.r*0.3,-b.r*0.3); cx.stroke();
+  cx.beginPath(); cx.moveTo(0,-b.r*0.9); cx.lineTo(0.1*b.r,-b.r*0.6); cx.stroke();
+  // akių tuštumos su žaliu švytėjimu
+  for(const sx of [-1,1]){
+    const ex=sx*b.r*0.38, ey=-b.r*0.12;
+    glow(ex,ey,b.r*0.6,'rgba(100,255,100,0.7)');
+    cx.fillStyle='#0a0a0a';
+    cx.beginPath(); cx.arc(ex,ey,b.r*0.28,0,Math.PI*2); cx.fill();
+    cx.fillStyle=b.phase===2?'#ff1744':'#4caf50';
+    cx.beginPath(); cx.arc(ex,ey,b.r*0.13,0,Math.PI*2); cx.fill();
+    // „lavas" lašas
+    cx.fillStyle='rgba(76,175,80,0.7)';
+    cx.beginPath(); cx.ellipse(ex,ey+b.r*0.35,b.r*0.07,b.r*0.15,0,0,Math.PI*2); cx.fill();
+  }
+  // „seilės" iš burnos
+  cx.fillStyle='rgba(150,200,255,0.5)';
+  for(let i=-1;i<=1;i++){
+    cx.beginPath(); cx.ellipse(i*b.r*0.25,b.r*0.85,b.r*0.08,b.r*0.2,0,0,Math.PI*2); cx.fill();
+  }
   // dantys
-  cx.fillStyle='#cfd8dc';
+  cx.fillStyle='#c8c0b0';
   for(let i=-2;i<=2;i++){
-    cx.fillRect(i*b.r*0.22-3, b.r*0.62, 6, b.r*0.28);
+    cx.fillRect(i*b.r*0.22-3, b.r*0.62, 6, b.r*0.3);
   }
   cx.restore();
 }
@@ -1011,6 +1059,46 @@ function drawEnd(){
   }
 }
 
+function drawStick(){
+  const c=stickCenter();
+  // bazė
+  cx.fillStyle='rgba(255,255,255,0.08)';
+  cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.15)'; cx.lineWidth=2;
+  cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.stroke();
+  // krypties rodyklė (jei aktyvus)
+  if(stick.active && stick.power>0.05){
+    const ang=Math.atan2(stick.dy,stick.dx);
+    // spalva pagal power: žalia -> geltona -> raudona
+    const r=Math.floor(255*Math.min(1,stick.power*2));
+    const g=Math.floor(255*Math.max(0,1-stick.power*1.5));
+    cx.strokeStyle=`rgb(${r},${g},80)`;
+    cx.lineWidth=4; cx.lineCap='round';
+    cx.beginPath();
+    cx.moveTo(c.x,c.y);
+    cx.lineTo(c.x+Math.cos(ang)*STICK_R*0.8, c.y+Math.sin(ang)*STICK_R*0.8);
+    cx.stroke();
+    // rodyklės antgalis
+    cx.fillStyle=`rgb(${r},${g},80)`;
+    const tipX=c.x+Math.cos(ang)*STICK_R*0.85, tipY=c.y+Math.sin(ang)*STICK_R*0.85;
+    cx.beginPath();
+    cx.moveTo(tipX+Math.cos(ang)*8, tipY+Math.sin(ang)*8);
+    cx.lineTo(tipX+Math.cos(ang+2.5)*6, tipY+Math.sin(ang+2.5)*6);
+    cx.lineTo(tipX+Math.cos(ang-2.5)*6, tipY+Math.sin(ang-2.5)*6);
+    cx.closePath(); cx.fill();
+  }
+  // mygtukas (knob)
+  const kx=stick.active?stick.knobX:c.x;
+  const ky=stick.active?stick.knobY:c.y;
+  const kg=cx.createRadialGradient(kx-5,ky-5,0,kx,ky,KNOB_R);
+  kg.addColorStop(0,'rgba(255,255,255,0.9)');
+  kg.addColorStop(1,'rgba(200,200,220,0.6)');
+  cx.fillStyle=kg;
+  cx.beginPath(); cx.arc(kx,ky,KNOB_R,0,Math.PI*2); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.4)'; cx.lineWidth=1.5;
+  cx.beginPath(); cx.arc(kx,ky,KNOB_R,0,Math.PI*2); cx.stroke();
+}
+
 function draw(){
   cx.save();
   if(shake>0 && state===ST.PLAY) cx.translate(rnd(-shake,shake),rnd(-shake,shake));
@@ -1019,6 +1107,7 @@ function draw(){
     if(floorCanvas) cx.drawImage(floorCanvas,0,0,W,H);
     else drawBG();
     drawObstacles(); drawEnemies(); drawBoss(); drawBullets(); drawPlayer(); drawParticles(); drawHUD();
+    drawStick();
   }
   else if(state===ST.UPGRADE){ drawUpgrade(); }
   else if(state===ST.END){ drawEnd(); }
@@ -1030,13 +1119,16 @@ function draw(){
   cx.restore();
 }
 
-/* ---------- Input ---------- */
-const touch={active:false,x:0,y:0};
+/* ---------- Input: virtualus jungštikas ---------- */
+const stick={active:false, baseX:0, baseY:0, knobX:0, knobY:0, dx:0, dy:0, power:0};
+const STICK_R=55, KNOB_R=24;
 function ptFromEvent(e){
   const t=e.touches?e.touches[0]:e;
   return {x:t.clientX,y:t.clientY};
 }
 function inBtn(p,b){ return p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h; }
+
+function stickCenter(){ return {x:W/2, y:H-90}; }
 
 function onDown(e){
   const p=ptFromEvent(e);
@@ -1065,14 +1157,39 @@ function onDown(e){
     if(inBtn(p,cpBtn)){ goto(ST.MENU); return; }
     return;
   }
-  if(state===ST.PLAY){ touch.active=true; touch.x=p.x; touch.y=p.y; }
+  if(state===ST.PLAY){
+    const c=stickCenter();
+    const d=Math.hypot(p.x-c.x,p.y-c.y);
+    if(d<STICK_R*2.2){ // prisilietimas apie jungštiką
+      stick.active=true;
+      stick.baseX=c.x; stick.baseY=c.y;
+      stick.knobX=p.x; stick.knobY=p.y;
+      updateStick();
+    }
+  }
+}
+function updateStick(){
+  const dx=stick.knobX-stick.baseX, dy=stick.knobY-stick.baseY;
+  const d=Math.hypot(dx,dy);
+  if(d>STICK_R){
+    stick.knobX=stick.baseX+dx/d*STICK_R;
+    stick.knobY=stick.baseY+dy/d*STICK_R;
+  }
+  stick.dx=(stick.knobX-stick.baseX)/STICK_R;
+  stick.dy=(stick.knobY-stick.baseY)/STICK_R;
+  stick.power=Math.min(1,Math.hypot(stick.dx,stick.dy));
 }
 function onMove(e){
-  if(state!==ST.PLAY || !touch.active) return;
-  const p=ptFromEvent(e); touch.x=p.x; touch.y=p.y;
+  if(state!==ST.PLAY || !stick.active) return;
+  const p=ptFromEvent(e);
+  stick.knobX=p.x; stick.knobY=p.y;
+  updateStick();
   e.preventDefault();
 }
-function onUp(){ touch.active=false; }
+function onUp(){
+  stick.active=false;
+  stick.dx=0; stick.dy=0; stick.power=0;
+}
 
 cv.addEventListener('touchstart',onDown,{passive:false});
 cv.addEventListener('touchmove',onMove,{passive:false});
