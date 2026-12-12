@@ -1066,16 +1066,6 @@ function drawStick(){
   cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.fill();
   cx.strokeStyle='rgba(255,255,255,0.08)'; cx.lineWidth=1.5;
   cx.beginPath(); cx.arc(c.x,c.y,STICK_R,0,Math.PI*2); cx.stroke();
-  // krypties rodyklė (balta, ne spalvinga)
-  if(stick.active && stick.power>0.05){
-    const ang=Math.atan2(stick.dy,stick.dx);
-    cx.strokeStyle='rgba(255,255,255,0.35)';
-    cx.lineWidth=3; cx.lineCap='round';
-    cx.beginPath();
-    cx.moveTo(c.x,c.y);
-    cx.lineTo(c.x+Math.cos(ang)*STICK_R*0.7, c.y+Math.sin(ang)*STICK_R*0.7);
-    cx.stroke();
-  }
   // mygtukas (knob)
   const kx=stick.active?stick.knobX:c.x;
   const ky=stick.active?stick.knobY:c.y;
