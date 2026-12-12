@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="lt">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -40,23 +40,23 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- Biomai ---------- */
 const BIOMES=[
-  { id:'ruins', name:'Rūsiai', icon:'🏰', rooms:10,
+  { id:'ruins', name:'Ruins', icon:'🏰', rooms:10,
     floor:['#2b2e3d','#252836','#1f2230'], grout:'#171923',
     accent:'#c9a86a', detail:'candles',
     enemies:['skeleton','spider','imp'], boss:'boneking' },
-  { id:'fire', name:'Ugnies gelmės', icon:'🌋', rooms:12,
+  { id:'fire', name:'Fire Depths', icon:'🌋', rooms:12,
     floor:['#3a2320','#331e1b','#2a1815'], grout:'#1c0f0d',
     accent:'#ff7043', detail:'lava',
     enemies:['imp','skeleton','spider'], boss:'boneking' },
-  { id:'ice', name:'Ledo grotos', icon:'🧊', rooms:12,
+  { id:'ice', name:'Ice Caverns', icon:'🧊', rooms:12,
     floor:['#26343f','#202d37','#1a252e'], grout:'#131c24',
     accent:'#81d4fa', detail:'frost',
     enemies:['spider','skeleton','imp'], boss:'boneking' },
-  { id:'garden', name:'Pamišėjas sodas', icon:'🌿', rooms:14,
+  { id:'garden', name:'Mad Garden', icon:'🌿', rooms:14,
     floor:['#243326','#1e2c20','#18241a'], grout:'#101a12',
     accent:'#9ccc65', detail:'vines',
     enemies:['spider','imp','skeleton'], boss:'boneking' },
-  { id:'void', name:'Tamsusis šaltinis', icon:'🌑', rooms:15,
+  { id:'void', name:'The Void', icon:'🌑', rooms:15,
     floor:['#2a2338','#241e31','#1d1829'], grout:'#141020',
     accent:'#b39ddb', detail:'stars',
     enemies:['skeleton','spider','imp'], boss:'boneking' },
@@ -88,13 +88,13 @@ function resetRun(){
 
 /* ---------- Patobulinimai ---------- */
 const UPGRADES=[
-  {id:'rapid', icon:'⚡', name:'Greiti šūviai', desc:'Šūvio greitis +25%', apply:r=>{r.shootCd*=0.75;}},
-  {id:'crit',  icon:'🎯', name:'Kritinis smūgis', desc:'20% šansas 2x žalai', apply:r=>{r.critChance+=0.2;}},
-  {id:'hp',    icon:'💚', name:'Gyvybė', desc:'+30 max HP, pilnas gydymas', apply:r=>{r.maxHp+=30; r.hp=r.maxHp;}},
-  {id:'fire',  icon:'🔥', name:'Ugnies sferos', desc:'Didesnės ir stipresnės kulos', apply:r=>{r.dmg*=1.5; r.bulletSize+=3;}},
-  {id:'shield',icon:'🛡️', name:'Šarvas', desc:'Apsaugo nuo 1 smūgio (kroviasi kas kambarį)', apply:r=>{r.shieldMax++; r.shield++;}},
-  {id:'speed', icon:'💨', name:'Greitaeigis', desc:'Judėjimo greitis +20%', apply:r=>{r.speed*=1.2;}},
-  {id:'multi', icon:'🔱', name:'Dvigubas šūvis', desc:'Šauna 2 kulkas', apply:r=>{r.multishot++;}},
+  {id:'rapid', icon:'⚡', name:'Rapid Fire', desc:'Shoot speed +25%', apply:r=>{r.shootCd*=0.75;}},
+  {id:'crit',  icon:'🎯', name:'Critical Hit', desc:'20% chance for 2x damage', apply:r=>{r.critChance+=0.2;}},
+  {id:'hp',    icon:'💚', name:'Vitality', desc:'+30 max HP, full heal', apply:r=>{r.maxHp+=30; r.hp=r.maxHp;}},
+  {id:'fire',  icon:'🔥', name:'Fireballs', desc:'Bigger, stronger bullets', apply:r=>{r.dmg*=1.5; r.bulletSize+=3;}},
+  {id:'shield',icon:'🛡️', name:'Shield', desc:'Blocks 1 hit (recharges each room)', apply:r=>{r.shieldMax++; r.shield++;}},
+  {id:'speed', icon:'💨', name:'Swift', desc:'Move speed +20%', apply:r=>{r.speed*=1.2;}},
+  {id:'multi', icon:'🔱', name:'Double Shot', desc:'Fire 2 bullets', apply:r=>{r.multishot++;}},
 ];
 let offerCards=[];
 function rollUpgrades(){
@@ -163,7 +163,7 @@ function updateBoss(dt){
   const frac=boss.hp/boss.maxHp;
   if(frac<=0.5 && boss.phase===1){
     boss.phase=2;
-    floatText(boss.x,boss.y-60,'I II FAZĖ!','#ffd54a');
+    floatText(boss.x,boss.y-60,'PHASE II!','#ffd54a');
     burst(boss.x,boss.y,'#ffd54a',30,260);
     shake=Math.max(shake,12);
   }
@@ -196,7 +196,7 @@ function updateBoss(dt){
       boss.summonT=7;
       enemies.push(makeEnemy('imp', rnd(50,W-50), 60, run.room));
       enemies.push(makeEnemy('imp', rnd(50,W-50), 60, run.room));
-      floatText(boss.x,boss.y-50,'Šaukia pagalbininkus!','#ce93d8');
+      floatText(boss.x,boss.y-50,'Summoning minions!','#ce93d8');
     }
   }
   // susidūrimas su žaidėju
@@ -407,7 +407,7 @@ function update(dt){
         let dmg=b.dmg, crit=false;
         if(Math.random()<run.critChance){ dmg*=2; crit=true; }
         e.hp-=dmg; e.hitT=0.12;
-        floatText(e.x,e.y-e.r-6,(crit?'KRIT ':'')+Math.round(dmg),crit?'#ffd54a':'#ffffff');
+        floatText(e.x,e.y-e.r-6,(crit?'CRIT ':'')+Math.round(dmg),crit?'#ffd54a':'#ffffff');
         burst(b.x,b.y,'#ff8a65',6,120);
         b.hit.add(e);
         if(b.pierce>0) b.pierce--; else b.dead=true;
@@ -422,7 +422,7 @@ function update(dt){
       let dmg=b.dmg, crit=false;
       if(Math.random()<run.critChance){ dmg*=2; crit=true; }
       boss.hp-=dmg; boss.hitT=0.1;
-      floatText(boss.x+rnd(-30,30),boss.y-boss.r,(crit?'KRIT ':'')+Math.round(dmg),crit?'#ffd54a':'#ffffff');
+      floatText(boss.x+rnd(-30,30),boss.y-boss.r,(crit?'CRIT ':'')+Math.round(dmg),crit?'#ffd54a':'#ffffff');
       burst(b.x,b.y,'#ff8a65',6,120);
       b.hit.add(boss);
       if(b.pierce>0) b.pierce--; else b.dead=true;
@@ -478,7 +478,7 @@ function hurtPlayer(dmg){
   if(state!==ST.PLAY) return; // jau pereita į kitą ekraną
   if(run.shield>0){
     run.shield--;
-    floatText(player.x,player.y-30,'ŠARVAS!','#4fc3f7');
+    floatText(player.x,player.y-30,'SHIELD!','#4fc3f7');
     burst(player.x,player.y,'#4fc3f7',14,180);
     player.hitT=0.8; shake=Math.max(shake,8);
     return;
@@ -735,7 +735,7 @@ function drawHUD(){
     cx.fillStyle=bg;
     roundRect(bbx,bby,bbw*clamp(boss.hp/boss.maxHp,0,1),10,5); cx.fill();
     cx.fillStyle='#fff'; cx.font='bold 10px sans-serif'; cx.textAlign='center';
-    cx.fillText('KAULŲ KARALIUS'+(boss.phase===2?'  — II FAZĖ':''), W/2, bby-6);
+    cx.fillText('BONE KING'+(boss.phase===2?'  — PHASE II':''), W/2, bby-6);
   }
   // patobulinimų ikonos
   if(run.upgrades.length){
@@ -796,9 +796,9 @@ function drawMenu(){
     cx.fillText(bm.name, bx+56, y+26);
     cx.font='12px sans-serif';
     cx.fillStyle=unlocked?'#90a4ae':'#455a64';
-    if(!unlocked) cx.fillText('Užrakinta — įveik ankstesnį', bx+56, y+46);
-    else if(done) cx.fillText('✅ Įveiktas • geriausia: ★ '+done.score+'  (žaisk iš naujo)', bx+56, y+46);
-    else cx.fillText(bm.rooms+' kambariai • laukia tave', bx+56, y+46);
+    if(!unlocked) cx.fillText('Locked — clear the previous one', bx+56, y+46);
+    else if(done) cx.fillText('✅ Cleared • best: ★ '+done.score+'  (play again)', bx+56, y+46);
+    else cx.fillText(bm.rooms+' rooms • awaits you', bx+56, y+46);
     if(unlocked){
       cx.textAlign='right'; cx.font='bold 20px sans-serif'; cx.fillStyle='#40c4ff';
       cx.fillText('▶', bx+bw-16, y+bh/2+7);
@@ -807,7 +807,7 @@ function drawMenu(){
     y+=bh+gap;
   });
   cx.textAlign='center'; cx.fillStyle='#546e7a'; cx.font='12px sans-serif';
-  cx.fillText('liesti ir tempti — judėti', W/2, H-14);
+  cx.fillText('touch & drag to move', W/2, H-14);
 }
 
 /* ---------- Pasirinkimas ---------- */
@@ -816,9 +816,9 @@ function drawUpgrade(){
   drawBG();
   cx.textAlign='center';
   cx.fillStyle='#e3f2fd'; cx.font='bold 24px sans-serif';
-  cx.fillText('Kambaris '+run.room+' įveiktas!', W/2, H*0.14);
+  cx.fillText('Room '+run.room+' cleared!', W/2, H*0.14);
   cx.fillStyle='#90a4ae'; cx.font='15px sans-serif';
-  cx.fillText('Pasirink patobulinimą', W/2, H*0.14+26);
+  cx.fillText('Choose an upgrade', W/2, H*0.14+26);
   const cw=Math.min(W*0.28,110), ch=190, gap=14;
   const total=offerCards.length*cw+(offerCards.length-1)*gap;
   let x=(W-total)/2;
@@ -839,7 +839,7 @@ function drawUpgrade(){
     upgradeBtns.push({x:bx,y,w:cw,h:ch,u});
   });
   cx.fillStyle='#546e7a'; cx.font='12px sans-serif';
-  cx.fillText('liersti kortelę, kad pasirinktum', W/2, H*0.85);
+  cx.fillText('tap a card to choose', W/2, H*0.85);
 }
 
 function wrapText(str,x,y,maxW,lh){
@@ -866,26 +866,26 @@ function drawCheckpoint(){
   cx.textAlign='center';
   glow(W/2,H*0.25,150,'rgba(102,187,106,0.18)');
   cx.fillStyle='#a5d6a7'; cx.font='bold 28px sans-serif';
-  cx.fillText(biome.icon+' BIOMAS ĮVEIKTAS!', W/2, H*0.25);
+  cx.fillText(biome.icon+' BIOME CLEARED!', W/2, H*0.25);
   cx.fillStyle='#e3f2fd'; cx.font='bold 46px sans-serif';
   cx.fillText('★ '+run.score, W/2, H*0.38);
   cx.fillStyle='#90a4ae'; cx.font='14px sans-serif';
-  cx.fillText('nužudyta priešų: '+run.kills+'  •  kambarių: '+biome.rooms, W/2, H*0.38+30);
+  cx.fillText('enemies slain: '+run.kills+'  •  rooms: '+biome.rooms, W/2, H*0.38+30);
   const idx=BIOMES.indexOf(biome);
   if(idx+1<BIOMES.length){
     const nb=BIOMES[idx+1];
     cx.fillStyle='#ffd54a'; cx.font='bold 17px sans-serif';
-    cx.fillText('🔓 Atrakinta: '+nb.icon+' '+nb.name, W/2, H*0.5);
+    cx.fillText('🔓 Unlocked: '+nb.icon+' '+nb.name, W/2, H*0.5);
   } else {
     cx.fillStyle='#ffd54a'; cx.font='bold 17px sans-serif';
-    cx.fillText('👑 Tu įveikei visus biomus!', W/2, H*0.5);
+    cx.fillText('👑 You conquered every biome!', W/2, H*0.5);
   }
   const bw=200,bh=58,bx=(W-bw)/2,by=H*0.6;
   const g=cx.createLinearGradient(bx,by,bx,by+bh);
   g.addColorStop(0,'#66bb6a'); g.addColorStop(1,'#388e3c');
   cx.fillStyle=g; roundRect(bx,by,bw,bh,29); cx.fill();
   cx.fillStyle='#fff'; cx.font='bold 18px sans-serif';
-  cx.fillText('TOLIAU ▶', W/2, by+bh/2+6);
+  cx.fillText('CONTINUE ▶', W/2, by+bh/2+6);
   cpBtn={x:bx,y:by,w:bw,h:bh};
 }
 
@@ -896,16 +896,16 @@ function drawEnd(){
   cx.textAlign='center';
   glow(W/2,H*0.26,150,'rgba(239,83,80,0.15)');
   cx.fillStyle='#ef9a9a'; cx.font='bold 30px sans-serif';
-  cx.fillText('ŽUGIS...', W/2, H*0.26);
+  cx.fillText('DEFEAT...', W/2, H*0.26);
   cx.fillStyle='#e3f2fd'; cx.font='bold 20px sans-serif';
-  cx.fillText(biome.icon+' '+biome.name+'  •  '+run.room+'/'+biome.rooms+' kambaris', W/2, H*0.36);
+  cx.fillText(biome.icon+' '+biome.name+'  •  '+run.room+'/'+biome.rooms+' room', W/2, H*0.36);
   cx.fillStyle='#ffd54a'; cx.font='bold 44px sans-serif';
   cx.fillText('★ '+run.score, W/2, H*0.46);
   cx.fillStyle='#90a4ae'; cx.font='14px sans-serif';
-  cx.fillText('nužudyta priešų: '+run.kills, W/2, H*0.46+28);
+  cx.fillText('enemies slain: '+run.kills, W/2, H*0.46+28);
   const bw=200,bh=56;
   endBtns={
-    again:{x:(W-bw)/2,y:H*0.58,w:bw,h:bh,label:'↻ DAR KARTĄ'},
+    again:{x:(W-bw)/2,y:H*0.58,w:bw,h:bh,label:'↻ TRY AGAIN'},
     menu:{x:(W-bw)/2,y:H*0.58+70,w:bw,h:bh,label:'MENIU'}
   };
   for(const k of ['again','menu']){
