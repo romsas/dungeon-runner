@@ -1100,14 +1100,14 @@ function draw(){
 
 /* ---------- Input: virtualus jungštikas ---------- */
 const stick={active:false, baseX:0, baseY:0, knobX:0, knobY:0, dx:0, dy:0, power:0};
-const STICK_R=110, KNOB_R=36;
+const STICK_R=99, KNOB_R=32;
 function ptFromEvent(e){
   const t=e.touches?e.touches[0]:e;
   return {x:t.clientX,y:t.clientY};
 }
 function inBtn(p,b){ return p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h; }
 
-function stickCenter(){ return {x:W/2, y:H-90}; }
+function stickCenter(){ return {x:W/2, y:H-130}; }
 
 function onDown(e){
   const p=ptFromEvent(e);
