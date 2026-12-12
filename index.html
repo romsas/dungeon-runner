@@ -16,7 +16,10 @@
 <canvas id="game"></canvas>
 <script>
 'use strict';
-/* ============ Dungeon Runner — MVP ============ */
+/* ============================================================
+   DUNGEON RUNNER — 2 etapas
+   Biomo sistema + monsterai + boss'as
+   ============================================================ */
 const cv = document.getElementById('game');
 const cx = cv.getContext('2d');
 let W=0, H=0, DPR=1;
@@ -34,16 +37,45 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const rndi=(a,b)=>Math.floor(rnd(a,b+1));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Biomai ---------- */
+const BIOMES=[
+  { id:'ruins', name:'Rūsiai', icon:'🏰', rooms:10,
+    floor:['#2b2e3d','#252836','#1f2230'], grout:'#171923',
+    accent:'#c9a86a', detail:'candles',
+    enemies:['skeleton','spider','imp'], boss:'boneking' },
+  { id:'fire', name:'Ugnies gelmės', icon:'🌋', rooms:12,
+    floor:['#3a2320','#331e1b','#2a1815'], grout:'#1c0f0d',
+    accent:'#ff7043', detail:'lava',
+    enemies:['imp','skeleton','spider'], boss:'boneking' },
+  { id:'ice', name:'Ledo grotos', icon:'🧊', rooms:12,
+    floor:['#26343f','#202d37','#1a252e'], grout:'#131c24',
+    accent:'#81d4fa', detail:'frost',
+    enemies:['spider','skeleton','imp'], boss:'boneking' },
+  { id:'garden', name:'Pamišėjas sodas', icon:'🌿', rooms:14,
+    floor:['#243326','#1e2c20','#18241a'], grout:'#101a12',
+    accent:'#9ccc65', detail:'vines',
+    enemies:['spider','imp','skeleton'], boss:'boneking' },
+  { id:'void', name:'Tamsusis šaltinis', icon:'🌑', rooms:15,
+    floor:['#2a2338','#241e31','#1d1829'], grout:'#141020',
+    accent:'#b39ddb', detail:'stars',
+    enemies:['skeleton','spider','imp'], boss:'boneking' },
+];
+
+/* ---------- Išsaugojimas ---------- */
+let save={unlocked:1, best:{}};
+try{ const s=localStorage.getItem('dr_save'); if(s) save=JSON.parse(s); }catch(e){}
+function persist(){ try{ localStorage.setItem('dr_save', JSON.stringify(save)); }catch(e){} }
 
 /* ---------- Būsenos ---------- */
-const ST={MENU:0,PLAY:1,UPGRADE:2,END:3,TRANS:4};
+const ST={MENU:0,PLAY:1,UPGRADE:2,END:3,CHECKPOINT:4,TRANS:5};
 let state=ST.MENU;
 let transT=0, transDir=1, transNext=null;
 function goto(s){ transNext=s; transDir=1; transT=0; state=ST.TRANS; }
 
-/* ---------- Žaidėjo / run duomenys ---------- */
+/* ---------- Run duomenys ---------- */
 const run={};
+let biome=null; // dabartinis biomas
 function resetRun(){
   run.room=1; run.score=0; run.kills=0;
   run.maxHp=100; run.hp=100;
@@ -62,48 +94,212 @@ const UPGRADES=[
   {id:'fire',  icon:'🔥', name:'Ugnies sferos', desc:'Didesnės ir stipresnės kulos', apply:r=>{r.dmg*=1.5; r.bulletSize+=3;}},
   {id:'shield',icon:'🛡️', name:'Šarvas', desc:'Apsaugo nuo 1 smūgio (kroviasi kas kambarį)', apply:r=>{r.shieldMax++; r.shield++;}},
   {id:'speed', icon:'💨', name:'Greitaeigis', desc:'Judėjimo greitis +20%', apply:r=>{r.speed*=1.2;}},
-  {id:'multi', icon:'🔱', name:'Dvigubas šūvis', desc:'Šauna 2 kulkos', apply:r=>{r.multishot++;}},
+  {id:'multi', icon:'🔱', name:'Dvigubas šūvis', desc:'Šauna 2 kulkas', apply:r=>{r.multishot++;}},
 ];
 let offerCards=[];
 function rollUpgrades(){
   const pool=[...UPGRADES];
   offerCards=[];
-  for(let i=0;i<3 && pool.length;i++){
-    offerCards.push(pool.splice(rndi(0,pool.length-1),1)[0]);
-  }
+  for(let i=0;i<3 && pool.length;i++) offerCards.push(pool.splice(rndi(0,pool.length-1),1)[0]);
 }
 
 /* ---------- Entity pasaulis ---------- */
 let player=null, enemies=[], bullets=[], ebullets=[], obstacles=[], particles=[], texts=[], shake=0;
+let floorCanvas=null;
+let boss=null;
 
 function spawnPlayer(){
-  player={x:W/2, y:H*0.75, r:16, hitT:0, angle:-Math.PI/2};
+  player={x:W/2, y:H*0.78, r:16, hitT:0, angle:-Math.PI/2};
 }
 
-function makeEnemy(type,x,y){
-  if(type==='chaser') return {type,x,y,r:15,hp:30,maxHp:30,speed:rnd(55,80),dmg:12,hitT:0,angle:0};
-  return {type:'shooter',x,y,r:14,hp:22,maxHp:22,speed:rnd(40,60),dmg:8,hitT:0,angle:0,shootT:rnd(1,2.5)};
+/* ---------- Monsterų tipai ---------- */
+const ENEMY_TYPES={
+  skeleton:{ r:16, hp:35, speed:58, dmg:12, score:15, ai:'chase' },
+  spider:  { r:13, hp:22, speed:88, dmg:8,  score:20, ai:'shooter' },
+  imp:     { r:10, hp:12, speed:135,dmg:6,  score:10, ai:'chase' },
+};
+function makeEnemy(type,x,y,room){
+  const t=ENEMY_TYPES[type];
+  const hpMul=1+(room-1)*0.18, spMul=1+(room-1)*0.04;
+  return {type,x,y,r:t.r,hp:t.hp*hpMul,maxHp:t.hp*hpMul,speed:t.speed*spMul*rnd(0.9,1.1),
+          dmg:t.dmg,score:t.score,ai:t.ai,hitT:0,angle:0,shootT:rnd(1.2,2.8),anim:rnd(0,10)};
 }
 
+/* ---------- Kambario generavimas ---------- */
 function startRoom(n){
   run.room=n;
-  enemies=[]; bullets=[]; ebullets=[]; obstacles=[]; particles=[]; texts=[];
+  enemies=[]; bullets=[]; ebullets=[]; obstacles=[]; particles=[]; texts=[]; boss=null;
   spawnPlayer();
-  const m=40; // kraštų atstumas
-  if(n===1){
-    for(let i=0;i<4;i++){
-      enemies.push(makeEnemy('chaser', rnd(m,W-m), rnd(m,H*0.45)));
-    }
+  const m=44;
+  const isBossRoom = (n===biome.rooms);
+  if(isBossRoom){
+    spawnBoss();
   } else {
-    for(let i=0;i<6;i++) enemies.push(makeEnemy('chaser', rnd(m,W-m), rnd(m,H*0.4)));
-    for(let i=0;i<3;i++) enemies.push(makeEnemy('shooter', rnd(m,W-m), rnd(m,H*0.35)));
-    // kliūčių stulpai
-    const nObs=rndi(2,3);
-    for(let i=0;i<nObs;i++){
-      obstacles.push({x:rnd(W*0.2,W*0.8), y:rnd(H*0.25,H*0.6), r:rnd(22,34)});
+    const count=3+Math.floor(n*0.8);
+    const types=biome.enemies;
+    for(let i=0;i<count;i++){
+      const t=types[rndi(0,types.length-1)];
+      enemies.push(makeEnemy(t, rnd(m,W-m), rnd(m,H*0.45), n));
+    }
+    if(n>=3){
+      const nObs=rndi(1,2+Math.floor(n/4));
+      for(let i=0;i<nObs;i++)
+        obstacles.push({x:rnd(W*0.2,W*0.8), y:rnd(H*0.25,H*0.6), r:rnd(20,32)});
     }
   }
   if(run.shieldMax>0) run.shield=run.shieldMax;
+  floorCanvas=makeFloor(biome,n);
+}
+
+/* ---------- Boss'as: Kaulų Karalius ---------- */
+function spawnBoss(){
+  boss={x:W/2, y:H*0.2, r:44, hp:600, maxHp:600, phase:1, hitT:0,
+        moveT:0, dir:1, atkT:2.5, summonT:6, anim:0, dead:false};
+}
+function updateBoss(dt){
+  if(!boss || boss.dead) return;
+  boss.anim+=dt;
+  if(boss.hitT>0) boss.hitT-=dt;
+  const frac=boss.hp/boss.maxHp;
+  if(frac<=0.5 && boss.phase===1){
+    boss.phase=2;
+    floatText(boss.x,boss.y-60,'I II FAZĖ!','#ffd54a');
+    burst(boss.x,boss.y,'#ffd54a',30,260);
+    shake=Math.max(shake,12);
+  }
+  // judesys
+  boss.moveT+=dt;
+  const sp=(boss.phase===2?90:55);
+  boss.x+=Math.cos(boss.moveT*0.8)*sp*dt*boss.dir;
+  boss.y=H*0.2+Math.sin(boss.moveT*1.3)*30;
+  if(boss.x<70){boss.dir=1;} if(boss.x>W-70){boss.dir=-1;}
+  // atakos
+  boss.atkT-=dt;
+  if(boss.atkT<=0){
+    boss.atkT=boss.phase===2?1.6:2.6;
+    // kaulų lietis
+    const n=boss.phase===2?7:4;
+    for(let i=0;i<n;i++){
+      const tx=player?player.x:W/2;
+      const x=clamp(tx+rnd(-120,120),30,W-30);
+      ebullets.push({x:x,y:-10,vx:rnd(-20,20),vy:rnd(180,260),r:7,dmg:10,bone:true});
+    }
+    if(boss.phase===2){
+      // shockwave žiedas
+      ebullets.push({x:boss.x,y:boss.y,vx:0,vy:0,r:10,dmg:14,ring:true,ringR:0,ringMax:Math.max(W,H)});
+    }
+  }
+  // šaukti imp'us fazėje 2
+  if(boss.phase===2){
+    boss.summonT-=dt;
+    if(boss.summonT<=0 && enemies.length<4){
+      boss.summonT=7;
+      enemies.push(makeEnemy('imp', rnd(50,W-50), 60, run.room));
+      enemies.push(makeEnemy('imp', rnd(50,W-50), 60, run.room));
+      floatText(boss.x,boss.y-50,'Šaukia pagalbininkus!','#ce93d8');
+    }
+  }
+  // susidūrimas su žaidėju
+  if(player && dist(boss,player)<boss.r+player.r && player.hitT<=0){
+    hurtPlayer(15);
+  }
+}
+
+/* ---------- Procedūrinės grindys ---------- */
+function makeFloor(b,room){
+  const c=document.createElement('canvas');
+  c.width=Math.max(1,W*DPR); c.height=Math.max(1,H*DPR);
+  const g=c.getContext('2d');
+  g.setTransform(DPR,0,0,DPR,0,0);
+  // pagrindas
+  g.fillStyle=b.floor[0]; g.fillRect(0,0,W,H);
+  // akmenų plytelės
+  const s=52;
+  for(let y=0;y<H;y+=s){
+    for(let x=0;x<W;x+=s){
+      const shade=b.floor[rndi(0,b.floor.length-1)];
+      g.fillStyle=shade;
+      const off=(Math.floor(y/s)%2)*(s/2);
+      g.fillRect(x+off+2,y+2,s-4,s-4);
+      // atsitiktinis atspalvio pokytis
+      if(Math.random()<0.3){
+        g.fillStyle='rgba(255,255,255,0.03)';
+        g.fillRect(x+off+2,y+2,s-4,s-4);
+      }
+      if(Math.random()<0.15){
+        g.fillStyle='rgba(0,0,0,0.15)';
+        g.fillRect(x+off+2,y+2,s-4,s-4);
+      }
+    }
+  }
+  // plyšių linijos
+  g.strokeStyle='rgba(0,0,0,0.25)'; g.lineWidth=1.5;
+  for(let i=0;i<8;i++){
+    let x=rnd(0,W), y=rnd(0,H);
+    g.beginPath(); g.moveTo(x,y);
+    for(let j=0;j<4;j++){ x+=rnd(-40,40); y+=rnd(-40,40); g.lineTo(x,y); }
+    g.stroke();
+  }
+  // biomo detalės
+  if(b.detail==='candles'){
+    // žvakės palei sienas + voratinkliai kampuose
+    for(let i=0;i<5;i++){
+      const x=rnd(30,W-30), y=rnd(20,50);
+      glowOn(g,x,y,40,'rgba(255,190,90,0.18)');
+      g.fillStyle='#e8d5a3'; g.fillRect(x-2,y,4,10);
+      g.fillStyle='#ffb74d'; g.beginPath(); g.arc(x,y-3,3,0,Math.PI*2); g.fill();
+    }
+    drawWeb(g,0,0,1,1); drawWeb(g,W,0,-1,1); drawWeb(g,0,H,1,-1); drawWeb(g,W,H,-1,-1);
+  } else if(b.detail==='lava'){
+    for(let i=0;i<4;i++){
+      const x=rnd(40,W-40), y=rnd(60,H-60), r=rnd(18,34);
+      glowOn(g,x,y,r*2.4,'rgba(255,87,34,0.25)');
+      g.fillStyle='#ff5722'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+      g.fillStyle='#ffab40'; g.beginPath(); g.arc(x,y,r*0.5,0,Math.PI*2); g.fill();
+    }
+  } else if(b.detail==='frost'){
+    for(let i=0;i<30;i++){
+      g.fillStyle='rgba(200,235,255,'+rnd(0.05,0.2)+')';
+      g.beginPath(); g.arc(rnd(0,W),rnd(0,H),rnd(1,3),0,Math.PI*2); g.fill();
+    }
+  } else if(b.detail==='vines'){
+    g.strokeStyle='rgba(120,180,90,0.3)'; g.lineWidth=3;
+    for(let i=0;i<4;i++){
+      const x=rnd(20,W-20);
+      g.beginPath(); g.moveTo(x,0);
+      let y=0; while(y<H*0.4){ y+=rnd(20,40); g.lineTo(x+rnd(-15,15),y); }
+      g.stroke();
+    }
+  } else if(b.detail==='stars'){
+    for(let i=0;i<40;i++){
+      g.fillStyle='rgba(200,180,255,'+rnd(0.1,0.5)+')';
+      g.beginPath(); g.arc(rnd(0,W),rnd(0,H),rnd(0.5,2),0,Math.PI*2); g.fill();
+    }
+  }
+  // tamsus rėmelis (sienos)
+  g.strokeStyle='rgba(0,0,0,0.55)'; g.lineWidth=16;
+  g.strokeRect(0,0,W,H);
+  return c;
+}
+function glowOn(g,x,y,r,color){
+  const gr=g.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,color); gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+}
+function drawWeb(g,cx0,cy0,dx,dy){
+  g.strokeStyle='rgba(220,220,230,0.25)'; g.lineWidth=1;
+  const R=60;
+  for(let i=1;i<=4;i++){
+    g.beginPath();
+    g.moveTo(cx0+dx*i*R/4, cy0);
+    g.quadraticCurveTo(cx0+dx*i*R/5, cy0+dy*i*R/5, cx0, cy0+dy*i*R/4);
+    g.stroke();
+  }
+  for(let a=0;a<3;a++){
+    const ang=Math.atan2(dy,dx)+ (a-1)*0.4;
+    g.beginPath(); g.moveTo(cx0,cy0);
+    g.lineTo(cx0+Math.cos(ang)*R, cy0+Math.sin(ang)*R); g.stroke();
+  }
 }
 
 /* ---------- Partikulai / tekstai ---------- */
@@ -120,10 +316,10 @@ function floatText(x,y,str,color){
 /* ---------- Šovimas ---------- */
 function playerShoot(dt){
   run.shootT-=dt;
-  if(run.shootT>0 || enemies.length===0) return;
-  // artimiausias priešas
+  if(run.shootT>0) return;
   let best=null,bd=1e9;
   for(const e of enemies){ const d=dist(player,e); if(d<bd){bd=d;best=e;} }
+  if(boss && !boss.dead){ const d=dist(player,boss); if(d<bd){bd=d;best=boss;} }
   if(!best) return;
   run.shootT=run.shootCd;
   const base=Math.atan2(best.y-player.y,best.x-player.x);
@@ -157,7 +353,6 @@ function update(dt){
   if(player){
     player.x=clamp(player.x,player.r,W-player.r);
     player.y=clamp(player.y,player.r,H-player.r);
-    // atstumti nuo stulpų
     for(const o of obstacles){
       const d=dist(player,o), min=player.r+o.r;
       if(d<min && d>0){ const dx=(player.x-o.x)/d, dy=(player.y-o.y)/d; player.x=o.x+dx*min; player.y=o.y+dy*min; }
@@ -169,25 +364,24 @@ function update(dt){
   // priešai
   for(const e of enemies){
     if(e.hitT>0) e.hitT-=dt;
+    e.anim+=dt;
     if(player){
       const d=dist(e,player);
       e.angle=Math.atan2(player.y-e.y,player.x-e.x);
-      if(e.type==='chaser'){
+      if(e.ai==='chase'){
         if(d>e.r+player.r-4){ e.x+=Math.cos(e.angle)*e.speed*dt; e.y+=Math.sin(e.angle)*e.speed*dt; }
-      } else { // shooter: laiko distanciją
-        const want=220;
+      } else {
+        const want=210;
         if(d<want-30){ e.x-=Math.cos(e.angle)*e.speed*dt; e.y-=Math.sin(e.angle)*e.speed*dt; }
         else if(d>want+30){ e.x+=Math.cos(e.angle)*e.speed*dt; e.y+=Math.sin(e.angle)*e.speed*dt; }
         e.shootT-=dt;
         if(e.shootT<=0 && d<420){
-          e.shootT=rnd(1.6,2.6);
-          ebullets.push({x:e.x,y:e.y,vx:Math.cos(e.angle)*230,vy:Math.sin(e.angle)*230,r:6,dmg:e.dmg});
+          e.shootT=rnd(1.6,2.8);
+          ebullets.push({x:e.x,y:e.y,vx:Math.cos(e.angle)*220,vy:Math.sin(e.angle)*220,r:6,dmg:e.dmg});
         }
       }
-      // susidūrimas su žaidėju
       if(d<e.r+player.r && player.hitT<=0){
         hurtPlayer(e.dmg);
-        // atšokuoti priešą
         e.x-=Math.cos(e.angle)*30; e.y-=Math.sin(e.angle)*30;
       }
     }
@@ -198,13 +392,13 @@ function update(dt){
     }
   }
 
+  updateBoss(dt);
+
   // žaidėjo kulos
   for(const b of bullets){
     b.x+=b.vx*dt; b.y+=b.vy*dt;
-    // stulpai
     for(const o of obstacles){ if(dist(b,o)<o.r+b.r){ b.dead=true; burst(b.x,b.y,'#8899ff',5,90); } }
     if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) b.dead=true;
-    // priešai
     for(const e of enemies){
       if(e.dead || b.hit.has(e)) continue;
       if(dist(b,e)<b.r+e.r){
@@ -216,10 +410,26 @@ function update(dt){
         b.hit.add(e);
         if(b.pierce>0) b.pierce--; else b.dead=true;
         if(e.hp<=0){
-          e.dead=true; run.kills++; run.score+=e.type==='shooter'?25:15;
-          burst(e.x,e.y,e.type==='shooter'?'#ce93d8':'#ef5350',16,200);
+          e.dead=true; run.kills++; run.score+=e.score;
+          burst(e.x,e.y,'#ef5350',16,200);
           shake=Math.max(shake,6);
         }
+      }
+    }
+    if(boss && !boss.dead && !b.dead && !b.hit.has(boss) && dist(b,boss)<b.r+boss.r){
+      let dmg=b.dmg, crit=false;
+      if(Math.random()<run.critChance){ dmg*=2; crit=true; }
+      boss.hp-=dmg; boss.hitT=0.1;
+      floatText(boss.x+rnd(-30,30),boss.y-boss.r,(crit?'KRIT ':'')+Math.round(dmg),crit?'#ffd54a':'#ffffff');
+      burst(b.x,b.y,'#ff8a65',6,120);
+      b.hit.add(boss);
+      if(b.pierce>0) b.pierce--; else b.dead=true;
+      if(boss.hp<=0){
+        boss.dead=true; run.kills++; run.score+=200;
+        burst(boss.x,boss.y,'#ffd54a',50,320);
+        shake=Math.max(shake,16);
+        // po trumpo laiko — checkpoint
+        setTimeout(()=>{ if(state===ST.PLAY) finishBiome(); }, 900);
       }
     }
   }
@@ -227,9 +437,18 @@ function update(dt){
 
   // priešų kulos
   for(const b of ebullets){
+    if(b.ring){
+      b.ringR+=320*dt;
+      if(b.ringR>b.ringMax) b.dead=true;
+      if(player && !b.dead){
+        const d=dist(b,player);
+        if(Math.abs(d-b.ringR)<14 && player.hitT<=0){ b.dead=true; hurtPlayer(b.dmg); }
+      }
+      continue;
+    }
     b.x+=b.vx*dt; b.y+=b.vy*dt;
     for(const o of obstacles){ if(dist(b,o)<o.r+b.r) b.dead=true; }
-    if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) b.dead=true;
+    if(b.x<-30||b.x>W+30||b.y<-30||b.y>H+30) b.dead=true;
     if(player && !b.dead && dist(b,player)<b.r+player.r && player.hitT<=0){
       b.dead=true; hurtPlayer(b.dmg);
     }
@@ -238,11 +457,10 @@ function update(dt){
 
   enemies=enemies.filter(e=>!e.dead);
 
-  // kambario pabaiga
-  if(enemies.length===0){
+  // kambario pabaiga (ne boss)
+  if(enemies.length===0 && !boss){
     run.score+=50;
-    if(run.room===1){ rollUpgrades(); goto(ST.UPGRADE); }
-    else { goto(ST.END); }
+    if(run.room<biome.rooms){ rollUpgrades(); goto(ST.UPGRADE); }
   }
 
   // efektai
@@ -267,22 +485,29 @@ function hurtPlayer(dmg){
   if(run.hp<=0){ run.hp=0; goto(ST.END); }
 }
 
-/* ---------- Piešimas ---------- */
-function drawBG(){
-  const g=cx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,'#141a33'); g.addColorStop(0.6,'#0e1226'); g.addColorStop(1,'#0a0d1c');
-  cx.fillStyle=g; cx.fillRect(0,0,W,H);
-  // grindų tinklelis
-  cx.strokeStyle='rgba(120,140,255,0.05)'; cx.lineWidth=1;
-  const s=48;
-  for(let x=0;x<W;x+=s){ cx.beginPath(); cx.moveTo(x,0); cx.lineTo(x,H); cx.stroke(); }
-  for(let y=0;y<H;y+=s){ cx.beginPath(); cx.moveTo(0,y); cx.lineTo(W,y); cx.stroke(); }
+function finishBiome(){
+  // įveiktas biomas: rekordas + atrakinti kitą
+  const bid=biome.id;
+  const prev=save.best[bid];
+  if(!prev || run.score>prev.score) save.best[bid]={room:biome.rooms, score:run.score};
+  const idx=BIOMES.indexOf(biome);
+  if(idx+1<BIOMES.length && save.unlocked<idx+2) save.unlocked=idx+2;
+  persist();
+  goto(ST.CHECKPOINT);
 }
 
+/* ============================================================
+   PIEŠIMAS
+   ============================================================ */
 function glow(x,y,r,color){
   const g=cx.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color); g.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=g; cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
+}
+function roundRect(x,y,w,h,r){
+  cx.beginPath();
+  cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r);
+  cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath();
 }
 
 function drawPlayer(){
@@ -291,49 +516,131 @@ function drawPlayer(){
   const flash=p.hitT>0 && Math.floor(p.hitT*20)%2===0;
   glow(p.x,p.y,50,'rgba(64,196,255,0.25)');
   cx.save(); cx.translate(p.x,p.y);
-  // korpusas
   cx.fillStyle=flash?'#ffffff':'#40c4ff';
   cx.beginPath(); cx.arc(0,0,p.r,0,Math.PI*2); cx.fill();
   cx.fillStyle=flash?'#ffffff':'#81d4fa';
   cx.beginPath(); cx.arc(0,-3,p.r*0.55,0,Math.PI*2); cx.fill();
-  // krypties rodyklė
   cx.rotate(p.angle);
   cx.fillStyle='#e1f5fe';
   cx.beginPath(); cx.moveTo(p.r+8,0); cx.lineTo(p.r-2,-6); cx.lineTo(p.r-2,6); cx.closePath(); cx.fill();
   cx.restore();
-  // šarvo žiedas
   if(run.shield>0){
     cx.strokeStyle='rgba(79,195,247,0.8)'; cx.lineWidth=2.5;
     cx.beginPath(); cx.arc(p.x,p.y,p.r+7,0,Math.PI*2); cx.stroke();
   }
 }
 
-function drawEnemies(){
-  for(const e of enemies){
-    const flash=e.hitT>0;
-    if(e.type==='chaser'){
-      glow(e.x,e.y,36,'rgba(239,83,80,0.22)');
-      cx.fillStyle=flash?'#fff':'#ef5350';
-      cx.save(); cx.translate(e.x,e.y); cx.rotate(e.angle);
+/* ---------- Monsterių piešiniai (mielas baisus) ---------- */
+function drawEnemy(e){
+  const flash=e.hitT>0;
+  const bob=Math.sin(e.anim*6)*2;
+  cx.save(); cx.translate(e.x,e.y+bob);
+  if(e.type==='skeleton'){
+    glow(0,0,34,'rgba(240,240,230,0.15)');
+    // kaukolė
+    cx.fillStyle=flash?'#fff':'#eceff1';
+    cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(0,e.r*0.55,e.r*0.6,0,Math.PI); cx.fill(); // žandikaulis
+    // akys (didelės, šviečiančios)
+    cx.fillStyle='#111';
+    cx.beginPath(); cx.arc(-e.r*0.4,-e.r*0.15,e.r*0.28,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(e.r*0.4,-e.r*0.15,e.r*0.28,0,Math.PI*2); cx.fill();
+    cx.fillStyle='#ff5252';
+    cx.beginPath(); cx.arc(-e.r*0.4,-e.r*0.15,e.r*0.12,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(e.r*0.4,-e.r*0.15,e.r*0.12,0,Math.PI*2); cx.fill();
+    // nosies skylutė
+    cx.fillStyle='#37474f';
+    cx.beginPath(); cx.moveTo(0,e.r*0.15); cx.lineTo(-e.r*0.12,e.r*0.35); cx.lineTo(e.r*0.12,e.r*0.35); cx.closePath(); cx.fill();
+  } else if(e.type==='spider'){
+    glow(0,0,30,'rgba(150,100,200,0.18)');
+    // 8 kojos
+    cx.strokeStyle=flash?'#fff':'#4a3b5c'; cx.lineWidth=2.5;
+    for(let i=0;i<8;i++){
+      const side=i<4?-1:1;
+      const idx=i%4;
+      const baseA=side*(0.5+idx*0.45);
+      const wig=Math.sin(e.anim*10+i)*0.15;
       cx.beginPath();
-      cx.moveTo(e.r,0); cx.lineTo(-e.r*0.7,-e.r*0.8); cx.lineTo(-e.r*0.3,0); cx.lineTo(-e.r*0.7,e.r*0.8);
-      cx.closePath(); cx.fill();
-      cx.restore();
-    } else {
-      glow(e.x,e.y,36,'rgba(206,147,216,0.25)');
-      cx.fillStyle=flash?'#fff':'#ab47bc';
-      cx.beginPath(); cx.arc(e.x,e.y,e.r,0,Math.PI*2); cx.fill();
-      cx.fillStyle='#e1bee7';
-      cx.beginPath(); cx.arc(e.x,e.y,e.r*0.45,0,Math.PI*2); cx.fill();
+      cx.moveTo(0,0);
+      const kx=Math.cos(baseA+wig)*(e.r+6), ky=Math.sin(baseA+wig)*(e.r+6)*0.7+4;
+      cx.quadraticCurveTo(kx*0.6,ky*0.6-6,kx,ky);
+      cx.stroke();
     }
-    // HP juostelė
-    if(e.hp<e.maxHp){
-      const w=e.r*2;
-      cx.fillStyle='rgba(0,0,0,0.5)'; cx.fillRect(e.x-w/2,e.y-e.r-10,w,4);
-      cx.fillStyle='#ef5350'; cx.fillRect(e.x-w/2,e.y-e.r-10,w*e.hp/e.maxHp,4);
+    // kūnas
+    cx.fillStyle=flash?'#fff':'#5e4a78';
+    cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
+    cx.fillStyle=flash?'#fff':'#7e6a9e';
+    cx.beginPath(); cx.arc(0,-e.r*0.3,e.r*0.55,0,Math.PI*2); cx.fill();
+    // 4 akys
+    cx.fillStyle='#ffd54a';
+    for(const [ax,ay] of [[-0.35,-0.35],[0.35,-0.35],[-0.2,0.05],[0.2,0.05]]){
+      cx.beginPath(); cx.arc(e.r*ax,e.r*ay,e.r*0.14,0,Math.PI*2); cx.fill();
     }
+  } else if(e.type==='imp'){
+    glow(0,0,24,'rgba(255,110,90,0.2)');
+    // ragai
+    cx.fillStyle=flash?'#fff':'#c62828';
+    cx.beginPath(); cx.moveTo(-e.r*0.5,-e.r*0.6); cx.lineTo(-e.r*0.8,-e.r*1.3); cx.lineTo(-e.r*0.15,-e.r*0.75); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(e.r*0.5,-e.r*0.6); cx.lineTo(e.r*0.8,-e.r*1.3); cx.lineTo(e.r*0.15,-e.r*0.75); cx.closePath(); cx.fill();
+    // kūnas
+    cx.fillStyle=flash?'#fff':'#ef5350';
+    cx.beginPath(); cx.arc(0,0,e.r,0,Math.PI*2); cx.fill();
+    // didelės mielos akys
+    cx.fillStyle='#fff';
+    cx.beginPath(); cx.arc(-e.r*0.35,-e.r*0.1,e.r*0.3,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(e.r*0.35,-e.r*0.1,e.r*0.3,0,Math.PI*2); cx.fill();
+    cx.fillStyle='#111';
+    cx.beginPath(); cx.arc(-e.r*0.3,-e.r*0.1,e.r*0.14,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(e.r*0.4,-e.r*0.1,e.r*0.14,0,Math.PI*2); cx.fill();
+    // šypsenėlė
+    cx.strokeStyle='#7f1616'; cx.lineWidth=1.5;
+    cx.beginPath(); cx.arc(0,e.r*0.25,e.r*0.35,0.2,Math.PI-0.2); cx.stroke();
+  }
+  cx.restore();
+  // HP juostelė
+  if(e.hp<e.maxHp){
+    const w=e.r*2;
+    cx.fillStyle='rgba(0,0,0,0.5)'; cx.fillRect(e.x-w/2,e.y-e.r-12,w,4);
+    cx.fillStyle='#ef5350'; cx.fillRect(e.x-w/2,e.y-e.r-12,w*e.hp/e.maxHp,4);
   }
 }
+
+function drawBoss(){
+  if(!boss || boss.dead) return;
+  const b=boss;
+  const flash=b.hitT>0;
+  const bob=Math.sin(b.anim*3)*4;
+  cx.save(); cx.translate(b.x,b.y+bob);
+  glow(0,0,110,b.phase===2?'rgba(255,80,60,0.25)':'rgba(255,213,79,0.2)');
+  // karūna
+  cx.fillStyle='#ffd54a';
+  cx.beginPath();
+  cx.moveTo(-b.r*0.7,-b.r*0.75);
+  cx.lineTo(-b.r*0.7,-b.r*1.15); cx.lineTo(-b.r*0.4,-b.r*0.9);
+  cx.lineTo(-b.r*0.1,-b.r*1.3); cx.lineTo(b.r*0.2,-b.r*0.9);
+  cx.lineTo(b.r*0.5,-b.r*1.15); cx.lineTo(b.r*0.5,-b.r*0.75);
+  cx.closePath(); cx.fill();
+  // kaukolė
+  cx.fillStyle=flash?'#fff':'#eceff1';
+  cx.beginPath(); cx.arc(0,0,b.r,0,Math.PI*2); cx.fill();
+  cx.beginPath(); cx.arc(0,b.r*0.6,b.r*0.62,0,Math.PI); cx.fill();
+  // akys
+  cx.fillStyle='#111';
+  cx.beginPath(); cx.arc(-b.r*0.38,-b.r*0.12,b.r*0.26,0,Math.PI*2); cx.fill();
+  cx.beginPath(); cx.arc(b.r*0.38,-b.r*0.12,b.r*0.26,0,Math.PI*2); cx.fill();
+  const eyeC=b.phase===2?'#ff1744':'#ffd54a';
+  cx.fillStyle=eyeC;
+  cx.beginPath(); cx.arc(-b.r*0.38,-b.r*0.12,b.r*0.11,0,Math.PI*2); cx.fill();
+  cx.beginPath(); cx.arc(b.r*0.38,-b.r*0.12,b.r*0.11,0,Math.PI*2); cx.fill();
+  // dantys
+  cx.fillStyle='#cfd8dc';
+  for(let i=-2;i<=2;i++){
+    cx.fillRect(i*b.r*0.22-3, b.r*0.62, 6, b.r*0.28);
+  }
+  cx.restore();
+}
+
+function drawEnemies(){ for(const e of enemies) drawEnemy(e); }
 
 function drawBullets(){
   for(const b of bullets){
@@ -342,9 +649,25 @@ function drawBullets(){
     cx.beginPath(); cx.arc(b.x,b.y,b.r,0,Math.PI*2); cx.fill();
   }
   for(const b of ebullets){
-    glow(b.x,b.y,b.r*3,'rgba(240,98,146,0.35)');
-    cx.fillStyle='#f06292';
-    cx.beginPath(); cx.arc(b.x,b.y,b.r,0,Math.PI*2); cx.fill();
+    if(b.ring){
+      cx.strokeStyle='rgba(255,82,82,0.7)'; cx.lineWidth=6;
+      cx.beginPath(); cx.arc(b.x,b.y,b.ringR,0,Math.PI*2); cx.stroke();
+      cx.strokeStyle='rgba(255,171,64,0.4)'; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(b.x,b.y,b.ringR-8,0,Math.PI*2); cx.stroke();
+      continue;
+    }
+    if(b.bone){
+      // kaulas
+      cx.save(); cx.translate(b.x,b.y); cx.rotate(Math.atan2(b.vy,b.vx));
+      cx.fillStyle='#eceff1';
+      cx.fillRect(-8,-2.5,16,5);
+      cx.beginPath(); cx.arc(-8,0,4,0,Math.PI*2); cx.arc(8,0,4,0,Math.PI*2); cx.fill();
+      cx.restore();
+    } else {
+      glow(b.x,b.y,b.r*3,'rgba(240,98,146,0.35)');
+      cx.fillStyle='#f06292';
+      cx.beginPath(); cx.arc(b.x,b.y,b.r,0,Math.PI*2); cx.fill();
+    }
   }
 }
 
@@ -376,7 +699,7 @@ function drawParticles(){
 }
 
 function drawHUD(){
-  // HP juosta
+  // HP
   const bw=Math.min(W-40,300), bh=14, bx=(W-bw)/2, by=18;
   cx.fillStyle='rgba(0,0,0,0.45)';
   roundRect(bx-2,by-2,bw+4,bh+4,8); cx.fill();
@@ -387,72 +710,105 @@ function drawHUD(){
   roundRect(bx,by,bw*frac,bh,6); cx.fill();
   cx.fillStyle='#fff'; cx.font='bold 11px sans-serif'; cx.textAlign='center';
   cx.fillText(Math.ceil(run.hp)+' / '+run.maxHp, W/2, by+bh-2.5);
-  // kambaris + taškai
-  cx.textAlign='left'; cx.font='bold 15px sans-serif'; cx.fillStyle='#b0bec5';
-  cx.fillText('Kambaris '+run.room, 14, 26);
-  cx.textAlign='right'; cx.fillStyle='#ffd54a';
+  // biomas + kambarys
+  cx.textAlign='left'; cx.font='bold 14px sans-serif'; cx.fillStyle='#b0bec5';
+  cx.fillText(biome.icon+' '+biome.name+'  •  '+run.room+'/'+biome.rooms, 14, 50);
+  cx.textAlign='right'; cx.fillStyle='#ffd54a'; cx.font='bold 15px sans-serif';
   cx.fillText('★ '+run.score, W-14, 26);
+  // boss'o HP juosta
+  if(boss && !boss.dead){
+    const bbw=Math.min(W-60,340), bbx=(W-bbw)/2, bby=H-30;
+    cx.fillStyle='rgba(0,0,0,0.5)';
+    roundRect(bbx-2,bby-2,bbw+4,14,7); cx.fill();
+    const bg=cx.createLinearGradient(bbx,0,bbx+bbw,0);
+    bg.addColorStop(0,'#ff5252'); bg.addColorStop(1,'#ffd54a');
+    cx.fillStyle=bg;
+    roundRect(bbx,bby,bbw*clamp(boss.hp/boss.maxHp,0,1),10,5); cx.fill();
+    cx.fillStyle='#fff'; cx.font='bold 10px sans-serif'; cx.textAlign='center';
+    cx.fillText('KAULŲ KARALIUS'+(boss.phase===2?'  — II FAZĖ':''), W/2, bby-6);
+  }
   // patobulinimų ikonos
   if(run.upgrades.length){
     cx.textAlign='left'; cx.font='16px sans-serif';
-    run.upgrades.forEach((u,i)=>cx.fillText(u.icon, 12+i*24, 52));
+    run.upgrades.forEach((u,i)=>cx.fillText(u.icon, 12+i*24, 76));
   }
 }
 
-function roundRect(x,y,w,h,r){
-  cx.beginPath();
-  cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r);
-  cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath();
-}
-
-/* ---------- Meniu / ekranai ---------- */
+/* ---------- Meniu su biomais ---------- */
 let menuT=0;
 const menuDots=[];
 for(let i=0;i<40;i++) menuDots.push({x:Math.random(),y:Math.random(),s:rnd(0.02,0.08),r:rnd(1,3)});
+let biomeBtns=[];
 
 function drawMenu(){
-  drawBG();
+  // fonas pagal atrinktą biome (pirmas)
+  const b=BIOMES[0];
+  const g=cx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#141a33'); g.addColorStop(0.6,'#0e1226'); g.addColorStop(1,'#0a0d1c');
+  cx.fillStyle=g; cx.fillRect(0,0,W,H);
   menuT+=0.016;
   for(const d of menuDots){
     d.y-=d.s*0.016; if(d.y<-0.02){d.y=1.02; d.x=Math.random();}
-    cx.fillStyle='rgba(100,160,255,0.35)';
+    cx.fillStyle='rgba(100,160,255,0.3)';
     cx.beginPath(); cx.arc(d.x*W,d.y*H,d.r,0,Math.PI*2); cx.fill();
   }
   cx.textAlign='center';
-  // pavadinimas
-  const ty=H*0.3;
-  glow(W/2,ty,140,'rgba(64,196,255,0.15)');
-  cx.fillStyle='#e3f2fd'; cx.font='bold 42px sans-serif';
+  const ty=H*0.13;
+  glow(W/2,ty,130,'rgba(64,196,255,0.15)');
+  cx.fillStyle='#e3f2fd'; cx.font='bold 36px sans-serif';
   cx.fillText('DUNGEON', W/2, ty);
-  cx.fillStyle='#40c4ff'; cx.font='bold 42px sans-serif';
-  cx.fillText('RUNNER', W/2, ty+46);
-  cx.fillStyle='#78909c'; cx.font='14px sans-serif';
-  cx.fillText('roguelike nuotykių bėgimas', W/2, ty+76);
-  // Žaisti mygtukas
-  const bw=200,bh=64,bx=(W-bw)/2,by=H*0.55;
-  const pulse=1+Math.sin(menuT*3)*0.02;
-  cx.save(); cx.translate(W/2,by+bh/2); cx.scale(pulse,pulse); cx.translate(-W/2,-(by+bh/2));
-  glow(W/2,by+bh/2,120,'rgba(64,196,255,0.2)');
-  const g=cx.createLinearGradient(bx,by,bx,by+bh);
-  g.addColorStop(0,'#29b6f6'); g.addColorStop(1,'#0288d1');
-  cx.fillStyle=g; roundRect(bx,by,bw,bh,32); cx.fill();
-  cx.fillStyle='#fff'; cx.font='bold 24px sans-serif';
-  cx.fillText('▶ ŽAISTI', W/2, by+bh/2+8);
-  cx.restore();
-  menuBtn={x:bx,y:by,w:bw,h:bh};
-  cx.fillStyle='#546e7a'; cx.font='12px sans-serif';
-  cx.fillText('liesti ir tempti — judėti', W/2, H*0.9);
-}
-let menuBtn=null;
+  cx.fillStyle='#40c4ff'; cx.font='bold 36px sans-serif';
+  cx.fillText('RUNNER', W/2, ty+40);
 
+  // biome'ų sąrašas
+  biomeBtns=[];
+  const bw=Math.min(W-48,340), bh=64, gap=12;
+  const totalH=BIOMES.length*bh+(BIOMES.length-1)*gap;
+  let y=H*0.32;
+  if(y+totalH>H-30){ y=H-30-totalH; }
+  BIOMES.forEach((bm,i)=>{
+    const unlocked=i<save.unlocked;
+    const done=save.best[bm.id];
+    const bx=(W-bw)/2;
+    const g2=cx.createLinearGradient(bx,y,bx,y+bh);
+    if(!unlocked){ g2.addColorStop(0,'#1a1f2e'); g2.addColorStop(1,'#141824'); }
+    else if(done){ g2.addColorStop(0,'#1e3a2a'); g2.addColorStop(1,'#152a1e'); }
+    else { g2.addColorStop(0,'#1e2a4a'); g2.addColorStop(1,'#141b33'); }
+    cx.fillStyle=g2; roundRect(bx,y,bw,bh,16); cx.fill();
+    cx.strokeStyle=unlocked?'rgba(100,160,255,0.4)':'rgba(80,90,110,0.3)';
+    cx.lineWidth=1.5; roundRect(bx,y,bw,bh,16); cx.stroke();
+    cx.textAlign='left';
+    cx.font='26px sans-serif';
+    cx.fillStyle=unlocked?'#fff':'#546e7a';
+    cx.fillText(unlocked?bm.icon:'🔒', bx+16, y+bh/2+9);
+    cx.font='bold 17px sans-serif';
+    cx.fillStyle=unlocked?'#e3f2fd':'#546e7a';
+    cx.fillText(bm.name, bx+56, y+26);
+    cx.font='12px sans-serif';
+    cx.fillStyle=unlocked?'#90a4ae':'#455a64';
+    if(!unlocked) cx.fillText('Užrakinta — įveik ankstesnį', bx+56, y+46);
+    else if(done) cx.fillText('✅ Įveiktas • geriausia: ★ '+done.score+'  (žaisk iš naujo)', bx+56, y+46);
+    else cx.fillText(bm.rooms+' kambariai • laukia tave', bx+56, y+46);
+    if(unlocked){
+      cx.textAlign='right'; cx.font='bold 20px sans-serif'; cx.fillStyle='#40c4ff';
+      cx.fillText('▶', bx+bw-16, y+bh/2+7);
+    }
+    biomeBtns.push({x:bx,y,w:bw,h:bh,idx:i,unlocked});
+    y+=bh+gap;
+  });
+  cx.textAlign='center'; cx.fillStyle='#546e7a'; cx.font='12px sans-serif';
+  cx.fillText('liesti ir tempti — judėti', W/2, H-14);
+}
+
+/* ---------- Pasirinkimas ---------- */
+let upgradeBtns=[];
 function drawUpgrade(){
   drawBG();
   cx.textAlign='center';
-  cx.fillStyle='#e3f2fd'; cx.font='bold 26px sans-serif';
-  cx.fillText('Kambaris '+run.room+' įveiktas!', W/2, H*0.16);
+  cx.fillStyle='#e3f2fd'; cx.font='bold 24px sans-serif';
+  cx.fillText('Kambaris '+run.room+' įveiktas!', W/2, H*0.14);
   cx.fillStyle='#90a4ae'; cx.font='15px sans-serif';
-  cx.fillText('Pasirink patobulinimą', W/2, H*0.16+28);
-  // kortelės
+  cx.fillText('Pasirink patobulinimą', W/2, H*0.14+26);
   const cw=Math.min(W*0.28,110), ch=190, gap=14;
   const total=offerCards.length*cw+(offerCards.length-1)*gap;
   let x=(W-total)/2;
@@ -475,7 +831,6 @@ function drawUpgrade(){
   cx.fillStyle='#546e7a'; cx.font='12px sans-serif';
   cx.fillText('liersti kortelę, kad pasirinktum', W/2, H*0.85);
 }
-let upgradeBtns=[];
 
 function wrapText(str,x,y,maxW,lh){
   const words=str.split(' ');
@@ -488,50 +843,85 @@ function wrapText(str,x,y,maxW,lh){
   cx.fillText(line,x,yy);
 }
 
+function drawBG(){
+  const g=cx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#141a33'); g.addColorStop(0.6,'#0e1226'); g.addColorStop(1,'#0a0d1c');
+  cx.fillStyle=g; cx.fillRect(0,0,W,H);
+}
+
+/* ---------- Checkpoint ekranas ---------- */
+let cpBtn=null;
+function drawCheckpoint(){
+  drawBG();
+  cx.textAlign='center';
+  glow(W/2,H*0.25,150,'rgba(102,187,106,0.18)');
+  cx.fillStyle='#a5d6a7'; cx.font='bold 28px sans-serif';
+  cx.fillText(biome.icon+' BIOMAS ĮVEIKTAS!', W/2, H*0.25);
+  cx.fillStyle='#e3f2fd'; cx.font='bold 46px sans-serif';
+  cx.fillText('★ '+run.score, W/2, H*0.38);
+  cx.fillStyle='#90a4ae'; cx.font='14px sans-serif';
+  cx.fillText('nužudyta priešų: '+run.kills+'  •  kambarių: '+biome.rooms, W/2, H*0.38+30);
+  const idx=BIOMES.indexOf(biome);
+  if(idx+1<BIOMES.length){
+    const nb=BIOMES[idx+1];
+    cx.fillStyle='#ffd54a'; cx.font='bold 17px sans-serif';
+    cx.fillText('🔓 Atrakinta: '+nb.icon+' '+nb.name, W/2, H*0.5);
+  } else {
+    cx.fillStyle='#ffd54a'; cx.font='bold 17px sans-serif';
+    cx.fillText('👑 Tu įveikei visus biomus!', W/2, H*0.5);
+  }
+  const bw=200,bh=58,bx=(W-bw)/2,by=H*0.6;
+  const g=cx.createLinearGradient(bx,by,bx,by+bh);
+  g.addColorStop(0,'#66bb6a'); g.addColorStop(1,'#388e3c');
+  cx.fillStyle=g; roundRect(bx,by,bw,bh,29); cx.fill();
+  cx.fillStyle='#fff'; cx.font='bold 18px sans-serif';
+  cx.fillText('TOLIAU ▶', W/2, by+bh/2+6);
+  cpBtn={x:bx,y:by,w:bw,h:bh};
+}
+
+/* ---------- Pabaigos ekranas (mirtis) ---------- */
+let endBtns=null;
 function drawEnd(){
   drawBG();
   cx.textAlign='center';
-  const won=run.hp>0;
-  glow(W/2,H*0.28,150,won?'rgba(102,187,106,0.15)':'rgba(239,83,80,0.15)');
-  cx.fillStyle=won?'#a5d6a7':'#ef9a9a'; cx.font='bold 30px sans-serif';
-  cx.fillText(won?'RUN BAIGTAS!':'ŽUGIS...', W/2, H*0.28);
-  cx.fillStyle='#e3f2fd'; cx.font='bold 52px sans-serif';
-  cx.fillText('★ '+run.score, W/2, H*0.42);
-  cx.fillStyle='#90a4ae'; cx.font='15px sans-serif';
-  cx.fillText('nužudyta priešų: '+run.kills+'  •  kambarių: '+run.room, W/2, H*0.42+34);
-  if(run.upgrades.length){
-    cx.font='22px sans-serif';
-    cx.fillText(run.upgrades.map(u=>u.icon).join('  '), W/2, H*0.55);
-  }
-  // mygtukai
-  const bw=200,bh=58;
+  glow(W/2,H*0.26,150,'rgba(239,83,80,0.15)');
+  cx.fillStyle='#ef9a9a'; cx.font='bold 30px sans-serif';
+  cx.fillText('ŽUGIS...', W/2, H*0.26);
+  cx.fillStyle='#e3f2fd'; cx.font='bold 20px sans-serif';
+  cx.fillText(biome.icon+' '+biome.name+'  •  '+run.room+'/'+biome.rooms+' kambaris', W/2, H*0.36);
+  cx.fillStyle='#ffd54a'; cx.font='bold 44px sans-serif';
+  cx.fillText('★ '+run.score, W/2, H*0.46);
+  cx.fillStyle='#90a4ae'; cx.font='14px sans-serif';
+  cx.fillText('nužudyta priešų: '+run.kills, W/2, H*0.46+28);
+  const bw=200,bh=56;
   endBtns={
-    again:{x:(W-bw)/2,y:H*0.63,w:bw,h:bh,label:'↻ DAR KARTĄ'},
-    menu:{x:(W-bw)/2,y:H*0.63+74,w:bw,h:bh,label:'MENIU'}
+    again:{x:(W-bw)/2,y:H*0.58,w:bw,h:bh,label:'↻ DAR KARTĄ'},
+    menu:{x:(W-bw)/2,y:H*0.58+70,w:bw,h:bh,label:'MENIU'}
   };
   for(const k of ['again','menu']){
     const b=endBtns[k];
     const g=cx.createLinearGradient(b.x,b.y,b.x,b.y+bh);
     if(k==='again'){ g.addColorStop(0,'#29b6f6'); g.addColorStop(1,'#0288d1'); }
     else { g.addColorStop(0,'#37474f'); g.addColorStop(1,'#263238'); }
-    cx.fillStyle=g; roundRect(b.x,b.y,b.w,b.h,29); cx.fill();
-    cx.fillStyle='#fff'; cx.font='bold 18px sans-serif';
+    cx.fillStyle=g; roundRect(b.x,b.y,b.w,b.h,28); cx.fill();
+    cx.fillStyle='#fff'; cx.font='bold 17px sans-serif';
     cx.fillText(b.label, b.x+b.w/2, b.y+b.h/2+6);
   }
 }
-let endBtns=null;
 
 function draw(){
   cx.save();
   if(shake>0 && state===ST.PLAY) cx.translate(rnd(-shake,shake),rnd(-shake,shake));
   if(state===ST.MENU){ drawMenu(); }
   else if(state===ST.PLAY){
-    drawBG(); drawObstacles(); drawEnemies(); drawBullets(); drawPlayer(); drawParticles(); drawHUD();
+    if(floorCanvas) cx.drawImage(floorCanvas,0,0,W,H);
+    else drawBG();
+    drawObstacles(); drawEnemies(); drawBoss(); drawBullets(); drawPlayer(); drawParticles(); drawHUD();
   }
   else if(state===ST.UPGRADE){ drawUpgrade(); }
   else if(state===ST.END){ drawEnd(); }
+  else if(state===ST.CHECKPOINT){ drawCheckpoint(); }
   else if(state===ST.TRANS){
-    // pereinamasis — piešiame tikslą po juoduma
     cx.fillStyle='#000'; cx.globalAlpha=transDir===1?transT:1-transT;
     cx.fillRect(0,0,W,H); cx.globalAlpha=1;
   }
@@ -544,18 +934,33 @@ function ptFromEvent(e){
   const t=e.touches?e.touches[0]:e;
   return {x:t.clientX,y:t.clientY};
 }
+function inBtn(p,b){ return p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h; }
+
 function onDown(e){
   const p=ptFromEvent(e);
-  if(state===ST.MENU && menuBtn && inBtn(p,menuBtn)){ resetRun(); startRoom(1); goto(ST.PLAY); return; }
+  if(state===ST.MENU){
+    for(const b of biomeBtns){
+      if(b.unlocked && inBtn(p,b)){
+        biome=BIOMES[b.idx];
+        resetRun(); startRoom(1); goto(ST.PLAY);
+        return;
+      }
+    }
+    return;
+  }
   if(state===ST.UPGRADE){
     for(const b of upgradeBtns){
-      if(inBtn(p,b)){ b.u.apply(run); run.upgrades.push(b.u); startRoom(2); goto(ST.PLAY); return; }
+      if(inBtn(p,b)){ b.u.apply(run); run.upgrades.push(b.u); startRoom(run.room+1); goto(ST.PLAY); return; }
     }
     return;
   }
   if(state===ST.END && endBtns){
     if(inBtn(p,endBtns.again)){ resetRun(); startRoom(1); goto(ST.PLAY); return; }
     if(inBtn(p,endBtns.menu)){ goto(ST.MENU); return; }
+    return;
+  }
+  if(state===ST.CHECKPOINT && cpBtn){
+    if(inBtn(p,cpBtn)){ goto(ST.MENU); return; }
     return;
   }
   if(state===ST.PLAY){ touch.active=true; touch.x=p.x; touch.y=p.y; }
@@ -566,7 +971,6 @@ function onMove(e){
   e.preventDefault();
 }
 function onUp(){ touch.active=false; }
-function inBtn(p,b){ return p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h; }
 
 cv.addEventListener('touchstart',onDown,{passive:false});
 cv.addEventListener('touchmove',onMove,{passive:false});
