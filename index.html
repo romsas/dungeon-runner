@@ -351,6 +351,8 @@ function update(dt){
     }
   }
   if(player){
+    if(!isFinite(player.x)) player.x=W/2;
+    if(!isFinite(player.y)) player.y=H*0.78;
     player.x=clamp(player.x,player.r,W-player.r);
     player.y=clamp(player.y,player.r,H-player.r);
     for(const o of obstacles){
@@ -500,6 +502,7 @@ function finishBiome(){
    PIEŠIMAS
    ============================================================ */
 function glow(x,y,r,color){
+  if(!isFinite(x)||!isFinite(y)||!isFinite(r)) return;
   const g=cx.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color); g.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=g; cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
@@ -979,11 +982,34 @@ cv.addEventListener('mousedown',onDown);
 cv.addEventListener('mousemove',onMove);
 cv.addEventListener('mouseup',onUp);
 
+/* ---------- Klaidų gaustuvė (debug) ---------- */
+let lastError=null;
+function showError(msg){
+  lastError=msg;
+  cx.save();
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  cx.fillStyle='rgba(180,30,30,0.92)';
+  cx.fillRect(0,H-120,W,120);
+  cx.fillStyle='#fff'; cx.font='bold 13px monospace'; cx.textAlign='left';
+  const lines=String(msg).split('\n').slice(0,4);
+  lines.forEach((l,i)=>cx.fillText(l.slice(0,60), 10, H-96+i*20));
+  cx.restore();
+}
+window.addEventListener('error', e=>{ showError(e.message+' @'+e.lineno); });
+
 /* ---------- Ciklas ---------- */
 let last=performance.now();
+let transGuard=0;
 function loop(now){
   const dt=Math.min((now-last)/1000,0.05); last=now;
-  update(dt); draw();
+  try{
+    // apsauga nuo „pakibimo" pereitose: jei TRANS trunka ilgiau nei 2s — priversti
+    if(state===ST.TRANS){ transGuard+=dt; if(transGuard>2){ transT=1; transDir=-1; state=transNext; transGuard=0; } }
+    else transGuard=0;
+    update(dt); draw();
+  }catch(err){
+    showError(err.message||err);
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
