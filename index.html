@@ -428,6 +428,7 @@ function update(dt){
       if(b.pierce>0) b.pierce--; else b.dead=true;
       if(boss.hp<=0){
         boss.dead=true; run.kills++; run.score+=200;
+        ebullets=[]; // boss'as mirė — visos jo atakos išnyksta
         burst(boss.x,boss.y,'#ffd54a',50,320);
         shake=Math.max(shake,16);
         // po trumpo laiko — checkpoint
@@ -474,6 +475,7 @@ function update(dt){
 }
 
 function hurtPlayer(dmg){
+  if(state!==ST.PLAY) return; // jau pereita į kitą ekraną
   if(run.shield>0){
     run.shield--;
     floatText(player.x,player.y-30,'ŠARVAS!','#4fc3f7');
@@ -484,10 +486,15 @@ function hurtPlayer(dmg){
   run.hp-=dmg; player.hitT=0.6; shake=Math.max(shake,10);
   burst(player.x,player.y,'#ef5350',12,160);
   floatText(player.x,player.y-30,'-'+dmg,'#ef5350');
-  if(run.hp<=0){ run.hp=0; goto(ST.END); }
+  if(run.hp<=0){
+    run.hp=0;
+    if(boss && boss.dead){ finishBiome(); } // boss nugalėtas — laimėjimas skaičiuoja
+    else goto(ST.END);
+  }
 }
 
 function finishBiome(){
+  if(run.hp<=0) return; // žaidėjas mirė — checkpoint neisskrenda
   // įveiktas biomas: rekordas + atrakinti kitą
   const bid=biome.id;
   const prev=save.best[bid];
