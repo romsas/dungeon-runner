@@ -143,8 +143,22 @@ function startRoom(n){
     }
     if(n>=3){
       const nObs=rndi(1,2+Math.floor(n/4));
-      for(let i=0;i<nObs;i++)
-        obstacles.push({x:rnd(W*0.2,W*0.8), y:rnd(H*0.25,H*0.6), r:rnd(20,32)});
+      // stulpai generuojami be persidengimo ir ne ant žaidėjo
+      const minGap=90; // minimalus atstumas tarp stulpų centrų
+      let attempts=0;
+      while(obstacles.length<nObs && attempts<60){
+        attempts++;
+        const r=rnd(20,32);
+        const x=rnd(W*0.15+r,W*0.85-r), y=rnd(H*0.22,H*0.62);
+        // ne per arti žaidėjo pradžios vietos
+        if(Math.hypot(x-W/2,y-H*0.78)<r+70) continue;
+        // ne persidengia su kitais
+        let ok=true;
+        for(const o of obstacles){
+          if(Math.hypot(x-o.x,y-o.y)<r+o.r+minGap){ ok=false; break; }
+        }
+        if(ok) obstacles.push({x,y,r});
+      }
     }
   }
   if(run.shieldMax>0) run.shield=run.shieldMax;
