@@ -305,25 +305,6 @@ function init3D(){
     torso: torso, head: head,
   };
 
-  // ============ MONSTRAI ============
-  enemies3D = [];
-  const enemyDefs = [
-    { type:'skeleton', color:0xd8d0c0, r:0.45, hp:35, speed:1.6, dmg:12, score:15, ai:'chase' },
-    { type:'spider',   color:0x5e4a78, r:0.38, hp:22, speed:2.4, dmg:8,  score:20, ai:'shooter' },
-    { type:'imp',      color:0xef5350, r:0.3,  hp:12, speed:3.2, dmg:6,  score:10, ai:'chase' },
-  ];
-  const count = 4;
-  for(let i=0;i<count;i++){
-    const def = enemyDefs[i % enemyDefs.length];
-    const e = makeEnemy3D(def);
-    e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
-    e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.3);
-    e.hp = def.hp; e.maxHp = def.hp;
-    enemies3D.push(e);
-    scene.add(e.group);
-  }
-}
-
 /* ---------- Monsteras 3D ---------- */
 function makeEnemy3D(def){
   const g = new THREE.Group();
@@ -426,6 +407,27 @@ function makeEnemy3D(def){
   return { group:g, parts, def, x:0, z:0, hp:def.hp, maxHp:def.hp,
            hitT:0, animPhase:rnd(0,10), shootT:rnd(1.5,3), dead:false };
 }
+
+  // ============ MONSTRAI ============
+  enemies3D = [];
+  const enemyDefs = [
+    { type:'skeleton', color:0xd8d0c0, r:0.45, hp:35, speed:1.6, dmg:12, score:15, ai:'chase' },
+    { type:'spider',   color:0x5e4a78, r:0.38, hp:22, speed:2.4, dmg:8,  score:20, ai:'shooter' },
+    { type:'imp',      color:0xef5350, r:0.3,  hp:12, speed:3.2, dmg:6,  score:10, ai:'chase' },
+  ];
+  const count = 4;
+  for(let i=0;i<count;i++){
+    const def = enemyDefs[i % enemyDefs.length];
+    const e = makeEnemy3D(def);
+    e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
+    e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.3);
+    e.hp = def.hp; e.maxHp = def.hp;
+    enemies3D.push(e);
+    scene.add(e.group);
+  }
+}
+
+
 
   player3D.position.set(0, 0, ROOM_H/2 - 3);
   scene.add(player3D);
