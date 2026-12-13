@@ -239,11 +239,14 @@ function startRoomWaves(room, biome) {
 }
 
 function triggerCurrentWave(room, biome) {
-  const pool = biome.enemies || ['skeleton', 'spider', 'imp'];
+  const sig = biome.signatureEnemies && biome.signatureEnemies.length ? biome.signatureEnemies : (biome.enemies || ['skeleton', 'spider', 'imp']);
+  const guests = biome.guestEnemies && biome.guestEnemies.length ? biome.guestEnemies : sig;
   const count = clamp(2 + Math.floor(room * 0.45) + (G.wave - 1), 2, 6);
   const spawnList = [];
   for (let i = 0; i < count; i++) {
     const pt = findSafeSpawnPoint();
+    // 70% tikimybė to Chapterio firminiams monstrams, 30% — svečiams / sustiprintiems pasikartojantiems
+    const pool = Math.random() < 0.70 ? sig : guests;
     const type = pool[rndi(0, pool.length - 1)];
     spawnList.push({ x: pt.x, z: pt.z, type });
   }

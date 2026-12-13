@@ -31,6 +31,8 @@ const BIOMES = [
     floorShades: ['#3a2320', '#331e1b', '#2a1815', '#422723'],
     accent: '#ff7043',
     enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'shadow_dasher', 'spider'],
+    signatureEnemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber'],
+    guestEnemies: ['shadow_dasher', 'spider'],
     boss: 'magma_golem'
   },
   {
@@ -45,6 +47,8 @@ const BIOMES = [
     floorShades: ['#26343f', '#202d37', '#1a252e', '#2c3c48'],
     accent: '#81d4fa',
     enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'void_assassin', 'spider'],
+    signatureEnemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb'],
+    guestEnemies: ['void_assassin', 'spider'],
     boss: 'ice_titan'
   },
   {
@@ -59,6 +63,8 @@ const BIOMES = [
     floorShades: ['#243326', '#1e2c20', '#18241a', '#2a3b2c'],
     accent: '#9ccc65',
     enemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer', 'shadow_dasher', 'ember_mage', 'spider'],
+    signatureEnemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer'],
+    guestEnemies: ['shadow_dasher', 'ember_mage', 'spider'],
     boss: 'thorn_queen'
   },
   {
@@ -73,6 +79,8 @@ const BIOMES = [
     floorShades: ['#2a2338', '#241e31', '#1d1829', '#322944'],
     accent: '#b39ddb',
     enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
+    signatureEnemies: ['void_eye', 'void_weaver', 'void_assassin'],
+    guestEnemies: ['shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
     boss: 'void_overlord'
   },
   {
@@ -87,6 +95,8 @@ const BIOMES = [
     floorShades: ['#4a3b26', '#423421', '#382b1b', '#52422b'],
     accent: '#ffd54f',
     enemies: ['ember_mage', 'cryo_archer', 'shadow_dasher', 'magma_bomber', 'skeleton', 'spider'],
+    signatureEnemies: ['ember_mage', 'shadow_dasher', 'magma_bomber'],
+    guestEnemies: ['cryo_archer', 'skeleton', 'spider'],
     boss: 'sand_pharaoh'
   },
   {
@@ -101,6 +111,8 @@ const BIOMES = [
     floorShades: ['#1f2e1e', '#1a2719', '#142014', '#253624'],
     accent: '#b2ff59',
     enemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'magma_bomber', 'shadow_dasher', 'spider'],
+    signatureEnemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker'],
+    guestEnemies: ['magma_bomber', 'shadow_dasher', 'spider'],
     boss: 'plague_hydra'
   },
   {
@@ -115,6 +127,8 @@ const BIOMES = [
     floorShades: ['#1d2836', '#18222e', '#131c26', '#233040'],
     accent: '#40c4ff',
     enemies: ['blizzard_orb', 'cryo_archer', 'void_assassin', 'frost_wisp', 'ice_golem'],
+    signatureEnemies: ['blizzard_orb', 'cryo_archer', 'frost_wisp', 'ice_golem'],
+    guestEnemies: ['void_assassin', 'void_weaver'],
     boss: 'storm_warden'
   },
   {
@@ -129,6 +143,8 @@ const BIOMES = [
     floorShades: ['#2b1418', '#241014', '#1d0c10', '#33181d'],
     accent: '#ff5252',
     enemies: ['shadow_dasher', 'void_assassin', 'lava_brute', 'ember_mage', 'magma_bomber', 'skeleton'],
+    signatureEnemies: ['shadow_dasher', 'void_assassin', 'lava_brute'],
+    guestEnemies: ['ember_mage', 'magma_bomber', 'skeleton'],
     boss: 'blood_lord'
   },
   {
@@ -143,6 +159,8 @@ const BIOMES = [
     floorShades: ['#1c1836', '#17142e', '#120f24', '#231e42'],
     accent: '#ffe082',
     enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'blizzard_orb', 'magma_bomber'],
+    signatureEnemies: ['void_eye', 'void_weaver', 'void_assassin', 'blizzard_orb'],
+    guestEnemies: ['shadow_dasher', 'magma_bomber'],
     boss: 'astral_emperor'
   }
 ];
