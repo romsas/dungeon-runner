@@ -716,6 +716,8 @@ function update(dt){
     // gynas: pasukamas link rankos (vizualus įtempimas)
     anim.string.rotation.x = drawAmount*0.35;
     anim.string.position.z = -drawAmount*0.08;
+    // lankas šiek tiek susispaudžia (įtempimas)
+    anim.bowPivot.scale.set(1-drawAmount*0.08, 1, 1);
     // rodyklė šiek tiek atsitraukia
     anim.arrowShaft.position.z = 0.15 - drawAmount*0.1;
   } else {
@@ -725,6 +727,7 @@ function update(dt){
     anim.forearmL.rotation.x += (Math.PI/2.6-anim.forearmL.rotation.x)*0.2;
     anim.string.rotation.x *= 0.8;
     anim.string.position.z *= 0.8;
+    anim.bowPivot.scale.x += (1-anim.bowPivot.scale.x)*0.2;
     anim.arrowShaft.position.z += (0.15-anim.arrowShaft.position.z)*0.2;
   }
 
