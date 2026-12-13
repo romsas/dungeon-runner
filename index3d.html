@@ -568,10 +568,14 @@ function update(dt){
     // švelnus kūno svyravimas einant
     anim.torso.rotation.z = Math.sin(anim.walkPhase*2)*0.05;
     anim.head.rotation.z = Math.sin(anim.walkPhase*2)*0.03;
-    // rankos švelniai svyruoja einant (kad ne „sklistų ore")
-    anim.handR.position.y = 0.8 + Math.sin(anim.walkPhase)*0.03;
+    // rankos + lankas švelniai svyruoja einant (kad ne „sklistų ore")
+    const armBob = Math.sin(anim.walkPhase)*0.04;
+    anim.handR.position.y = 0.8 + armBob;
     anim.handL.position.y = 0.9 + Math.sin(anim.walkPhase+Math.PI)*0.04;
     anim.forearmL.rotation.x = Math.PI/2.6 + Math.sin(anim.walkPhase+Math.PI)*0.08;
+    // LANKAS juda kartu su dešine ranka (plaukuoja einant)
+    anim.bowGroup.position.y = 0.86 + armBob;
+    anim.bowGroup.rotation.z = Math.sin(anim.walkPhase)*0.06;
     
     // šuoliavimas (visas modelis šiek tiek kyla/nuleidžia)
     player3D.position.y = Math.abs(Math.sin(anim.walkPhase))*0.05;
@@ -731,6 +735,8 @@ function update(dt){
     anim.handL.position.x += (0.02-anim.handL.position.x)*0.2;
     anim.handL.position.y += (0.9-anim.handL.position.y)*0.2;
     anim.handR.position.y += (0.8-anim.handR.position.y)*0.2;
+    anim.bowGroup.position.y += (0.86-anim.bowGroup.position.y)*0.2;
+    anim.bowGroup.rotation.z *= 0.8;
     anim.forearmL.rotation.x += (Math.PI/2.6-anim.forearmL.rotation.x)*0.2;
     anim.string.rotation.x *= 0.8;
     anim.string.position.z *= 0.8;
