@@ -82,7 +82,8 @@ function damagePlayer(amount) {
     if (typeof SFX !== 'undefined') SFX.hit();
     return;
   }
-  G.run.hp = Math.max(0, G.run.hp - amount);
+  const minHp = G.devGodMode ? 1 : 0;
+  G.run.hp = Math.max(minHp, G.run.hp - amount);
   G.invulnT = 0.45;
   G.damageFlash = 1.0;
   G.shake = 0.35;
@@ -90,7 +91,7 @@ function damagePlayer(amount) {
   spawnFloatingText(G.playerPos.x, 1.5, G.playerPos.z, '-' + amount, '#ff5252', 1.05);
   if (typeof SFX !== 'undefined') SFX.hurt();
 
-  if (G.run.hp <= 0) {
+  if (!G.devGodMode && G.run.hp <= 0) {
     triggerGameOver();
   }
 }

@@ -50,6 +50,7 @@ const G = {
   save: loadSave(),
   biomeIdx: 0,
   muted: false,
+  devGodMode: true,
 
   run: { hp: 100, maxHp: 100, score: 0, room: 1, kills: 0, goldEarned: 0, upgrades: [] },
   stats: {},

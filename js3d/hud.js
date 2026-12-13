@@ -113,6 +113,17 @@ function drawPlayHUD() {
   drawRoundBtn(mx, my, ms, ms, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 15);
   addUIButton(mx, my, ms, ms, () => { G.muted = !G.muted; });
 
+  // Dev nemirtingumo (GOD) žymė / jungiklis
+  const gx = G.W - 94, gy = 48, gw = 82, gh = 22;
+  drawRoundBtn(
+    gx, gy, gw, gh,
+    G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
+    G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
+    G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
+    10
+  );
+  addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+
   // Virtualus jungštikas
   const c = stickCenter();
   hx.fillStyle = 'rgba(255,255,255,0.04)';
