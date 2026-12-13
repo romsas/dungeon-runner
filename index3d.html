@@ -538,67 +538,86 @@ let roomContent = { walls:[], waters:[] };
 let wallMeshes = [];
 let waterMeshes = [];
 
-/* ---------- Kambario šablonai 3D ---------- */
+/* ---------- Kliūčių pagalbinės (sienų kolizija + matomumo linija) ---------- */
+function pointHitsWall(x, z, margin){
+  for(const w of roomContent.walls){
+    if(Math.abs(x - w.x) < w.w/2 + margin && Math.abs(z - w.z) < w.d/2 + margin) return true;
+  }
+  return false;
+}
+function segmentHitsWall(x0, z0, x1, z1, margin){
+  const dist = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(1, Math.ceil(dist / 0.25));
+  for(let i = 1; i <= steps; i++){
+    const f = i / steps;
+    if(pointHitsWall(x0 + (x1 - x0)*f, z0 + (z1 - z0)*f, margin)) return true;
+  }
+  return false;
+}
+
+/* ---------- Kambario šablonai 3D (daugiau sienų, bet platūs tarpai >= 2.4 vnt.) ---------- */
 function generateRoomContent(room){
   const walls=[], waters=[];
-  const cx0=0, cz0=-2; // kambario centras (troškelių zonoje)
-  const safeZ=ROOM_H/2-3; // žaidėjo pradžia
-  const T=0.5; // sienos storis
+  const T=0.6; // sienos storis
 
-  if(room<=3){
-    // lengvi: arena arba kryžius
-    if(Math.random()<0.5){
-      // arena — laisva erdvė
-    } else {
-      walls.push({x:cx0-2.5,z:cz0-2,w:T,d:2.5});
-      walls.push({x:cx0+2.5,z:cz0-2,w:T,d:2.5});
-      walls.push({x:cx0-1.5,z:cz0+1.5,w:2.5,d:T});
-      walls.push({x:cx0+1.5,z:cz0+1.5,w:2.5,d:T});
+  // 6 subalansuoti šablonai (kiekviename 6-7 sienos, platūs koridoriai, laisva starto zona z > 4.5)
+  const pool = room === 1 ? [0, 1, 2, 4] : [0, 1, 2, 3, 4, 5];
+  const tpl = pool[Math.floor(Math.random() * pool.length)];
+
+  if(tpl === 0){
+    // Stulpai (6 uždangos tinkleliu — labai platūs tarpai)
+    for(const z of [-5.5, -1.0, 3.2]){
+      walls.push({x:-3.4, z, w:1.6, d:0.8});
+      walls.push({x: 3.4, z, w:1.6, d:0.8});
     }
-  } else if(room<=6){
-    const pick=Math.random();
-    if(pick<0.4){
-      // ratos
-      walls.push({x:cx0-3.5,z:cz0-1.5,w:T,d:2});
-      walls.push({x:cx0+3.5,z:cz0-1.5,w:T,d:2});
-      walls.push({x:cx0-2,z:cz0+2,w:2,d:T});
-      walls.push({x:cx0+2,z:cz0+2,w:2,d:T});
-    } else if(pick<0.7){
-      // kampai
-      walls.push({x:-ROOM_W/2+1.5,z:cz0-2.5,w:T,d:3});
-      walls.push({x:ROOM_W/2-1.5,z:cz0-2.5,w:T,d:3});
-      if(Math.random()<0.5) walls.push({x:cx0,z:cz0+3,w:3.5,d:T});
-    } else {
-      // vandens salelės
-      waters.push({x:cx0-2.5,z:cz0-1,w:2.5,d:2.5});
-      waters.push({x:cx0+2.5,z:cz0-1,w:2.5,d:2.5});
-      walls.push({x:cx0,z:cz0-1,w:T,d:3.5});
-    }
+  } else if(tpl === 1){
+    // Taktinis kryžius + šoninės uždangos (6 sienos)
+    walls.push({x:-3.3, z:-5.2, w:2.4, d:T});
+    walls.push({x: 3.3, z:-5.2, w:2.4, d:T});
+    walls.push({x:-3.6, z:-0.8, w:T,   d:2.6});
+    walls.push({x: 3.6, z:-0.8, w:T,   d:2.6});
+    walls.push({x:-3.3, z: 3.4, w:2.4, d:T});
+    walls.push({x: 3.3, z: 3.4, w:2.4, d:T});
+  } else if(tpl === 2){
+    // Deimantas (6 sienos)
+    walls.push({x: 0,   z:-6.8, w:1.8, d:0.9});
+    walls.push({x:-4.0, z:-4.8, w:1.8, d:T});
+    walls.push({x: 4.0, z:-4.8, w:1.8, d:T});
+    walls.push({x: 0,   z:-1.4, w:2.8, d:T});
+    walls.push({x:-4.0, z: 2.4, w:1.8, d:T});
+    walls.push({x: 4.0, z: 2.4, w:1.8, d:T});
+  } else if(tpl === 3){
+    // Dvigubi koridoriai + salelė (7 sienos + vanduo centre nuo 3 kambario)
+    walls.push({x: 0,   z:-6.2, w:2.6, d:T});
+    walls.push({x:-4.2, z:-6.0, w:1.2, d:1.6});
+    walls.push({x: 4.2, z:-6.0, w:1.2, d:1.6});
+    walls.push({x:-3.6, z:-2.0, w:2.2, d:T});
+    walls.push({x: 3.6, z:-2.0, w:2.2, d:T});
+    walls.push({x:-3.8, z: 2.6, w:1.2, d:1.8});
+    walls.push({x: 3.8, z: 2.6, w:1.2, d:1.8});
+    if(room >= 3) waters.push({x:0, z:-1.8, w:2.2, d:2.2});
+  } else if(tpl === 4){
+    // Atviras labirintas (7 sienos su plačiais praėjimais)
+    walls.push({x:-3.4, z:-6.0, w:2.6, d:T});
+    walls.push({x: 3.4, z:-6.0, w:2.6, d:T});
+    walls.push({x: 0,   z:-3.0, w:3.2, d:T});
+    walls.push({x:-3.8, z: 0.2, w:T,   d:2.6});
+    walls.push({x: 3.8, z: 0.2, w:T,   d:2.6});
+    walls.push({x:-3.2, z: 3.6, w:2.2, d:T});
+    walls.push({x: 3.2, z: 3.6, w:2.2, d:T});
   } else {
-    const pick=Math.random();
-    if(pick<0.5){
-      // labirintas
-      walls.push({x:-ROOM_W/2+2,z:cz0-3,w:T,d:3.5});
-      walls.push({x:ROOM_W/2-2,z:cz0-3,w:T,d:3.5});
-      walls.push({x:cx0-2.5,z:cz0,w:2.5,d:T});
-      walls.push({x:cx0+2.5,z:cz0,w:2.5,d:T});
-      walls.push({x:cx0,z:cz0+3,w:3.5,d:T});
-      if(Math.random()<0.6) walls.push({x:cx0-4,z:cz0+1,w:T,d:2.5});
-    } else {
-      // vandens kanalas + sienos
-      waters.push({x:0,z:cz0,w:ROOM_W-3,d:2});
-      walls.push({x:cx0-2.5,z:cz0-3,w:T,d:2});
-      walls.push({x:cx0+2.5,z:cz0-3,w:T,d:2});
-      walls.push({x:cx0-2.5,z:cz0+3,w:T,d:2});
-      walls.push({x:cx0+2.5,z:cz0+3,w:T,d:2});
-    }
+    // Vandens salos + 6 uždangos (platus centrinis tiltas ir šoniniai takai)
+    waters.push({x:-3.6, z:-1.5, w:2.2, d:2.2});
+    waters.push({x: 3.6, z:-1.5, w:2.2, d:2.2});
+    walls.push({x:-3.4, z:-5.8, w:2.2, d:T});
+    walls.push({x: 3.4, z:-5.8, w:2.2, d:T});
+    walls.push({x: 0,   z:-4.2, w:1.4, d:1.4});
+    walls.push({x: 0,   z: 1.4, w:1.4, d:1.4});
+    walls.push({x:-3.4, z: 3.6, w:2.0, d:T});
+    walls.push({x: 3.4, z: 3.6, w:2.0, d:T});
   }
 
-  // filtruojam sienas, kad neliptų ant žaidėjo pradžios
-  return {
-    walls: walls.filter(w=>!(Math.abs(w.x)<1.5 && w.z>safeZ-2)),
-    waters
-  };
+  return { walls, waters };
 }
 let playerPos = { x:0, z:ROOM_H/2-3 };
 let playerAngle = Math.PI; // žiūri į „viršų" (neigiamą z)
@@ -692,8 +711,13 @@ function nextRoom(){
   for(let i=0;i<count;i++){
     const def = enemyDefs[i % enemyDefs.length];
     const e = makeEnemy3D(def);
-    e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
-    e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.2);
+    // randam laisvą vietą (ne sienoje ir ne vandenyje)
+    for(let tries=0; tries<20; tries++){
+      e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
+      e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.2);
+      const inWater = roomContent.waters.some(w => Math.abs(e.x-w.x) < w.w/2+0.6 && Math.abs(e.z-w.z) < w.d/2+0.6);
+      if(!pointHitsWall(e.x, e.z, 0.6) && !inWater) break;
+    }
     e.hp = def.hp * (1+(run.room-1)*0.15);
     e.maxHp = e.hp;
     enemies3D.push(e);
@@ -751,11 +775,17 @@ function update(dt){
       būtų žinoma ir animacija jos ne „peršoktų")
      ============================================================ */
   let target=null, tDist=1e9;
+  let visibleTarget=null, vDist=1e9;
   for(const e of enemies3D){
     if(e.dead) continue;
     const d=Math.hypot(e.x-playerPos.x, e.z-playerPos.z);
     if(d<tDist){ tDist=d; target=e; }
+    if(d<vDist && !segmentHitsWall(playerPos.x, playerPos.z, e.x, e.z, 0.12)){
+      vDist=d; visibleTarget=e;
+    }
   }
+  // jei yra tiesiogiai matomas priešas (ne už sienos), šaunam į jį
+  if(visibleTarget) target = visibleTarget;
   // žaidėjo pasukimas: einant — link artimiausio priešo, stovint — išlaiko kryptį
   if(target){
     const aimAng=Math.atan2(target.z-playerPos.z, target.x-playerPos.x);
@@ -1032,12 +1062,20 @@ function update(dt){
     setTimeout(()=>{ try{ nextRoom(); }catch(err){ showError(err.message||err); } }, 800);
   }
 
-  // kulkų judesys + pataikymai
+  // kulkų judesys + pataikymai (įskaitant kliūčių sienas)
   for(const b of bullets3D){
-    b.mesh.position.x+=b.vx*dt;
-    b.mesh.position.z+=b.vz*dt;
+    const prevX = b.mesh.position.x, prevZ = b.mesh.position.z;
+    const nextX = prevX + b.vx*dt, nextZ = prevZ + b.vz*dt;
+    b.mesh.position.x = nextX;
+    b.mesh.position.z = nextZ;
     b.mesh.rotation.y=Math.atan2(b.vx,b.vz)+Math.PI;
     b.life-=dt;
+    // sienų kolizija (su segmentu, kad greitos strėlės nepraskrietų kiaurai)
+    if(segmentHitsWall(prevX, prevZ, nextX, nextZ, 0.12)){
+      scene.remove(b.mesh);
+      b.dead = true;
+      continue;
+    }
     if(!b.enemy){
       // žaidėjo kulos — tikrina monsterus
       for(const e of enemies3D){
