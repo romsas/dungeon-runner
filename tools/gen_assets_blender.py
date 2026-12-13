@@ -1,5 +1,5 @@
 """
-Headless Blender script: generates 9 lightweight low-poly .glb 3D assets
+Headless Blender script: generates 22 lightweight low-poly .glb 3D assets
 for Dungeon Runner 3D into ../assets/.
 
 Run with:
@@ -387,6 +387,135 @@ def build_void_eye():
     export_glb("void_eye")
 
 
+def build_ember_mage():
+    reset_scene()
+    def flame_pat(u, v):
+        # Dark crimson robe with rising orange-yellow flame streaks
+        flick = math.sin(u * 26.0 + math.sin(v * 11.0) * 2.5) * 0.5 + 0.5
+        heat = min(1.0, max(0.0, (1.0 - v) * 1.25 - 0.30 + flick * 0.30))
+        return (0.30 + 0.70 * heat, 0.05 + 0.55 * heat * heat, 0.06 + 0.12 * heat)
+    robe = make_tex_mat("EmberRobe", flame_pat, roughness=0.6, emit_strength=0.5)
+    dark = make_mat("EmberDark", (0.16, 0.04, 0.06, 1.0), roughness=0.7)
+    eye = make_mat("EmberEye", (1.0, 0.90, 0.15, 1.0), emit_rgba=(1.0, 0.88, 0.10, 1.0), emit_strength=3.0)
+    orb = make_mat("FireOrb", (1.0, 0.45, 0.05, 1.0), emit_rgba=(1.0, 0.40, 0.02, 1.0), emit_strength=3.2)
+    add_cyl((0, 0, 0.50), 0.42, 0.15, 1.00, robe, verts=9)
+    add_sphere((0, 0, 0.98), 0.18, dark, segs=10)
+    add_cyl((0, 0.03, 1.10), 0.22, 0.04, 0.30, dark, verts=8)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.07, -0.20, 0.98), 0.045, eye, segs=8)
+        add_cyl((sx * 0.26, -0.04, 0.70), 0.09, 0.05, 0.42, robe, rot=(0, sx * 0.45, 0), verts=6)
+    add_cyl((0.40, -0.08, 0.55), 0.03, 0.03, 1.10, dark, verts=6)
+    add_ico((0.40, -0.08, 1.16), 0.10, orb, subdiv=1)
+    export_glb("ember_mage")
+
+
+def build_magma_bomber():
+    reset_scene()
+    def lava_pat(u, v):
+        # Dark volcanic rock with glowing orange lava cracks
+        w = math.sin(u * 15.0 + math.sin(v * 12.0) * 2.5) + math.sin(v * 16.0 + math.cos(u * 10.0) * 2.5)
+        glow = max(0.0, 1.0 - abs(w) * 2.4)
+        rock = 0.15 + 0.05 * math.sin(u * 42.0) * math.sin(v * 38.0)
+        return (rock + 0.85 * glow, rock * 0.75 + 0.30 * glow, rock * 0.65 + 0.02 * glow)
+    rock = make_tex_mat("MagmaRock", lava_pat, roughness=0.85, emit_strength=0.6)
+    bomb = make_mat("Bomb", (0.95, 0.35, 0.03, 1.0), emit_rgba=(1.0, 0.35, 0.02, 1.0), emit_strength=2.6)
+    fuse_m = make_mat("Fuse", (0.35, 0.25, 0.15, 1.0), roughness=0.8)
+    spark = make_mat("Spark", (1.0, 0.85, 0.20, 1.0), emit_rgba=(1.0, 0.80, 0.15, 1.0), emit_strength=3.0)
+    eye = make_mat("MagmaEye", (1.0, 0.55, 0.05, 1.0), emit_rgba=(1.0, 0.50, 0.03, 1.0), emit_strength=2.8)
+    add_box((0, 0, 0.42), (0.85, 0.70, 0.62), rock, bevel=0.06)
+    add_box((0, -0.06, 0.82), (0.52, 0.48, 0.36), rock, bevel=0.04)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.13, -0.30, 0.84), 0.06, eye, segs=8)
+        add_box((sx * 0.30, 0, 0.14), (0.26, 0.30, 0.28), rock, bevel=0.03)
+    add_sphere((0, 0.48, 0.62), 0.30, bomb, segs=12)
+    add_cyl((0, 0.48, 0.96), 0.03, 0.02, 0.18, fuse_m, rot=(0.3, 0, 0), verts=5)
+    add_ico((0, 0.51, 1.06), 0.05, spark, subdiv=1)
+    export_glb("magma_bomber")
+
+
+def build_cryo_archer():
+    reset_scene()
+    def ice_pat(u, v):
+        facet = math.sin(u * 20.0 + v * 13.0) * math.sin(u * 8.0 - v * 24.0)
+        sheen = facet * 0.5 + 0.5
+        return (0.52 + 0.28 * sheen, 0.76 + 0.18 * sheen, 0.94 + 0.06 * sheen)
+    armor = make_tex_mat("CryoArmor", ice_pat, roughness=0.25, metallic=0.15)
+    ice = make_mat("CryoIce", (0.55, 0.88, 0.98, 1.0), roughness=0.15, metallic=0.2)
+    eye = make_mat("CryoEye", (0.15, 0.95, 1.0, 1.0), emit_rgba=(0.10, 0.95, 1.0, 1.0), emit_strength=2.8)
+    string_m = make_mat("BowString", (0.85, 0.95, 1.0, 1.0), emit_rgba=(0.60, 0.90, 1.0, 1.0), emit_strength=1.0)
+    add_cyl((0, 0, 0.52), 0.26, 0.14, 0.72, armor, verts=7)
+    add_sphere((0, 0, 1.02), 0.20, armor, segs=10)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.08, -0.17, 1.04), 0.045, eye, segs=8)
+        add_cyl((sx * 0.12, 0, 0.14), 0.06, 0.05, 0.28, ice, verts=6)
+    add_torus((0, -0.34, 0.70), 0.30, 0.035, ice, rot=(math.pi / 2, 0, 0))
+    add_cyl((0, -0.34, 0.70), 0.012, 0.012, 0.58, string_m, verts=4)
+    export_glb("cryo_archer")
+
+
+def build_blizzard_orb():
+    reset_scene()
+    def swirl_pat(u, v):
+        ang = math.atan2(v - 0.5, u - 0.5)
+        rad = math.hypot(u - 0.5, v - 0.5)
+        swirl = math.sin(ang * 3.0 + rad * 26.0) * 0.5 + 0.5
+        return (0.30 + 0.50 * swirl, 0.72 + 0.22 * swirl, 0.92 + 0.08 * swirl)
+    orb = make_tex_mat("BlizzardOrb", swirl_pat, roughness=0.15, emit_strength=1.6)
+    blade = make_mat("FrostBlade", (0.45, 0.85, 1.0, 1.0), roughness=0.1, metallic=0.25, emit_rgba=(0.30, 0.80, 1.0, 1.0), emit_strength=0.8)
+    add_sphere((0, 0, 0.85), 0.30, orb, segs=14)
+    for i in range(3):
+        a = i * math.pi * 2 / 3
+        add_cyl((math.cos(a) * 0.42, math.sin(a) * 0.42, 0.85), 0.10, 0.01, 0.55, blade,
+                rot=(-0.9 * math.sin(a), 0.9 * math.cos(a), 0), verts=5)
+    export_glb("blizzard_orb")
+
+
+def build_vine_lancer():
+    reset_scene()
+    def bark_pat(u, v):
+        stripe = math.sin(u * 32.0 + math.sin(v * 15.0) * 2.0) * 0.5 + 0.5
+        return (0.14 + 0.10 * stripe, 0.30 + 0.22 * stripe, 0.10 + 0.06 * stripe)
+    bark = make_tex_mat("VineBark", bark_pat, roughness=0.8)
+    leaf = make_mat("Leaf", (0.20, 0.62, 0.18, 1.0), roughness=0.55)
+    thorn = make_mat("VineThorn", (0.55, 0.75, 0.25, 1.0), roughness=0.4)
+    eye = make_mat("VineEye", (0.35, 1.0, 0.25, 1.0), emit_rgba=(0.30, 1.0, 0.20, 1.0), emit_strength=2.6)
+    add_cyl((0, 0, 0.55), 0.30, 0.14, 0.80, bark, verts=8)
+    add_sphere((0, -0.04, 1.02), 0.22, bark, segs=10)
+    for i in range(5):
+        a = i * math.pi * 2 / 5
+        add_cyl((math.cos(a) * 0.16, math.sin(a) * 0.16 - 0.04, 1.17), 0.07, 0.01, 0.26, leaf,
+                rot=(-0.5 * math.sin(a), 0.5 * math.cos(a), 0), verts=4)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.09, -0.22, 1.04), 0.05, eye, segs=8)
+        add_cyl((sx * 0.14, 0, 0.16), 0.06, 0.05, 0.32, bark, verts=6)
+    add_cyl((0.16, -0.45, 0.78), 0.03, 0.02, 1.10, thorn, rot=(math.pi / 2, 0, 0), verts=6)
+    add_cyl((0.16, -1.06, 0.78), 0.05, 0.005, 0.20, thorn, rot=(math.pi / 2, 0, 0), verts=5)
+    for i in range(3):
+        add_cyl((0.16, -0.30 - i * 0.30, 0.84), 0.025, 0.005, 0.12, thorn, rot=(0.4, 0, 0), verts=4)
+    export_glb("vine_lancer")
+
+
+def build_void_weaver():
+    reset_scene()
+    def cosmic_pat(u, v):
+        vein = abs(math.sin(u * 26.0 + math.cos(v * 15.0) * 2.5))
+        star = 1.0 if math.sin(u * 95.0) * math.sin(v * 88.0) > 0.93 else 0.0
+        glow = 1.0 - vein
+        return (0.14 + 0.30 * glow + star, 0.06 + 0.12 * glow + star, 0.28 + 0.38 * glow + star)
+    body = make_tex_mat("VoidWeave", cosmic_pat, roughness=0.3, metallic=0.3, emit_strength=0.7)
+    eye = make_mat("WeaverEye", (1.0, 0.85, 0.15, 1.0), emit_rgba=(1.0, 0.82, 0.10, 1.0), emit_strength=3.2)
+    tent = make_mat("Tentacle", (0.45, 0.20, 0.70, 1.0), roughness=0.4, emit_rgba=(0.40, 0.15, 0.70, 1.0), emit_strength=0.5)
+    add_ico((0, 0, 0.85), 0.38, body, subdiv=2)
+    add_sphere((0, -0.30, 0.88), 0.13, eye, segs=10)
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        ox, oy = math.cos(a), math.sin(a)
+        add_cyl((ox * 0.26, oy * 0.26, 0.50), 0.07, 0.05, 0.24, tent, rot=(-0.40 * oy, 0.40 * ox, 0), verts=6)
+        add_cyl((ox * 0.32, oy * 0.32, 0.28), 0.05, 0.03, 0.22, tent, rot=(-0.20 * oy, 0.20 * ox, 0), verts=6)
+        add_cyl((ox * 0.34, oy * 0.34, 0.10), 0.03, 0.008, 0.18, tent, verts=5)
+    export_glb("void_weaver")
+
+
 if __name__ == "__main__":
     build_wall_pillar()
     build_skeleton()
@@ -404,4 +533,10 @@ if __name__ == "__main__":
     build_ice_titan()
     build_thorn_queen()
     build_void_overlord()
-    print("ALL 16 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")
+    build_ember_mage()
+    build_magma_bomber()
+    build_cryo_archer()
+    build_blizzard_orb()
+    build_vine_lancer()
+    build_void_weaver()
+    print("ALL 22 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")
