@@ -215,24 +215,7 @@ function init3D(){
     scene.add(m);
   }
 
-  // Kambario turinys: kliūčių sienos + vanduo (šablonai)
-  roomContent = generateRoomContent(run.room);
-  for(const c of roomContent.walls){
-    const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), wallMat);
-    m.position.set(c.x, 0.6, c.z);
-    m.castShadow = true; m.receiveShadow = true;
-    scene.add(m);
-  }
-  for(const w of roomContent.waters){
-    const wg = new THREE.Mesh(
-      new THREE.PlaneGeometry(w.w, w.d),
-      new THREE.MeshStandardMaterial({ color:0x1e88e5, transparent:true, opacity:0.65, roughness:0.2, metalness:0.1 })
-    );
-    wg.rotation.x = -Math.PI/2;
-    wg.position.set(w.x, 0.02, w.z);
-    scene.add(wg);
-    waterMeshes.push(wg);
-  }
+  // Kambario kliūčių sienos ir vanduo sukuriami per nextRoom() paleidimo metu
 
   /* ============================================================
      ŽAIDĖJAS — hierarchinis „pivot" rigas
@@ -552,6 +535,7 @@ const run = { hp:100, maxHp:100, score:0, room:1 };
 let roomCleared = false;
 let enemies3D = [];
 let roomContent = { walls:[], waters:[] };
+let wallMeshes = [];
 let waterMeshes = [];
 
 /* ---------- Kambario šablonai 3D ---------- */
@@ -669,12 +653,13 @@ cv.addEventListener('mouseup',onUp);
 
 /* ---------- Kitas kambarys ---------- */
 function nextRoom(){
-  // pašalinam seną turinį iš scenos
-  for(const c of roomContent.walls){
-    scene.traverse(o=>{ if(o.geometry && o.geometry.type==='BoxGeometry' && Math.abs(o.position.y-0.6)<0.1) scene.remove(o); });
-  }
+  // pašalinam seną turinį iš scenos (be scene.traverse mutacijos!)
+  for(const m of wallMeshes) scene.remove(m);
+  wallMeshes = [];
   for(const w of waterMeshes) scene.remove(w);
-  waterMeshes=[];
+  waterMeshes = [];
+  for(const b of bullets3D) scene.remove(b.mesh);
+  bullets3D.length = 0;
   // naujas turinys
   roomContent = generateRoomContent(run.room);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.85 });
@@ -683,6 +668,7 @@ function nextRoom(){
     m.position.set(c.x, 0.6, c.z);
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
+    wallMeshes.push(m);
   }
   for(const w of roomContent.waters){
     const wg = new THREE.Mesh(
@@ -1043,7 +1029,7 @@ function update(dt){
     roomCleared = true;
     run.score += 50;
     run.room++;
-    setTimeout(()=>{ nextRoom(); }, 800);
+    setTimeout(()=>{ try{ nextRoom(); }catch(err){ showError(err.message||err); } }, 800);
   }
 
   // kulkų judesys + pataikymai
@@ -1149,12 +1135,12 @@ window.addEventListener('error', e=>{ showError(e.message+' @'+e.lineno); });
 let last=performance.now();
 let gameStarted = false;
 function loop(now){
-  if(!gameStarted){
-    gameStarted = true;
-    nextRoom(); // pirmo kambario priešai
-  }
   const dt=Math.min((now-last)/1000,0.05); last=now;
   try{
+    if(!gameStarted){
+      gameStarted = true;
+      nextRoom(); // pirmo kambario sienos, vanduo ir priešai
+    }
     update(dt);
     renderer.render(scene, camera);
     drawHUD();
