@@ -27,6 +27,8 @@ const ASSET_NAMES = [
   'blizzard_orb',
   'vine_lancer',
   'void_weaver',
+  'shadow_dasher',
+  'void_assassin',
   'bone_king',
   'magma_golem',
   'ice_titan',

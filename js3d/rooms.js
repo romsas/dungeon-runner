@@ -268,7 +268,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
   }
 
   const T = 0.6;
-  const pool = room === 1 ? [0, 1, 2, 4] : [0, 1, 2, 3, 4, 5];
+  // 12 skirtingų kambario šablonų (pirmame kambaryje be vandens, nuo 2 kambario — visi 12!)
+  const pool = room === 1 ? [0, 1, 2, 4, 7, 8, 10] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const tpl = pool[Math.floor(Math.random() * pool.length)];
 
   if (tpl === 0) {
@@ -307,7 +308,7 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x: 3.8, z: 0.2, w: T, d: 2.6 });
     walls.push({ x: -3.2, z: 3.6, w: 2.2, d: T });
     walls.push({ x: 3.2, z: 3.6, w: 2.2, d: T });
-  } else {
+  } else if (tpl === 5) {
     waters.push({ x: -3.6, z: -1.5, w: 2.2, d: 2.2 });
     waters.push({ x: 3.6, z: -1.5, w: 2.2, d: 2.2 });
     walls.push({ x: -3.4, z: -5.8, w: 2.2, d: T });
@@ -316,6 +317,56 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x: 0, z: 1.4, w: 1.4, d: 1.4 });
     walls.push({ x: -3.4, z: 3.6, w: 2.0, d: T });
     walls.push({ x: 3.4, z: 3.6, w: 2.0, d: T });
+  } else if (tpl === 6) {
+    // Dvigubi tiltai per vandenį + šoninės uždangos
+    waters.push({ x: 0, z: -1.6, w: 2.4, d: 2.0 });
+    waters.push({ x: -4.8, z: -1.6, w: 1.8, d: 2.0 });
+    waters.push({ x:  4.8, z: -1.6, w: 1.8, d: 2.0 });
+    walls.push({ x: -2.6, z: -5.6, w: 2.0, d: T });
+    walls.push({ x:  2.6, z: -5.6, w: 2.0, d: T });
+    walls.push({ x: -2.6, z:  2.8, w: 2.0, d: T });
+    walls.push({ x:  2.6, z:  2.8, w: 2.0, d: T });
+  } else if (tpl === 7) {
+    // Tvirtovės kiemas (centrinė aikštelė su 4 plačiais įėjimais + kampiniai stulpai)
+    walls.push({ x: -2.4, z: -3.6, w: 1.8, d: T });
+    walls.push({ x:  2.4, z: -3.6, w: 1.8, d: T });
+    walls.push({ x: -2.4, z:  1.4, w: 1.8, d: T });
+    walls.push({ x:  2.4, z:  1.4, w: 1.8, d: T });
+    walls.push({ x: -4.4, z: -6.4, w: 1.2, d: 1.2 });
+    walls.push({ x:  4.4, z: -6.4, w: 1.2, d: 1.2 });
+    walls.push({ x: -4.4, z:  3.6, w: 1.2, d: 1.2 });
+    walls.push({ x:  4.4, z:  3.6, w: 1.2, d: 1.2 });
+  } else if (tpl === 8) {
+    // Įstrižas kanjonas
+    walls.push({ x: -3.6, z: -6.2, w: 2.4, d: T });
+    walls.push({ x: -1.0, z: -3.6, w: 2.4, d: T });
+    walls.push({ x:  2.6, z: -1.2, w: 2.6, d: T });
+    walls.push({ x: -2.6, z:  1.2, w: 2.6, d: T });
+    walls.push({ x:  3.4, z:  3.4, w: 2.2, d: T });
+    walls.push({ x:  4.0, z: -5.4, w: 1.2, d: 1.6 });
+  } else if (tpl === 9) {
+    // Keturi kampiniai ežerai + centriniai stulpai
+    waters.push({ x: -4.0, z: -5.2, w: 2.0, d: 2.0 });
+    waters.push({ x:  4.0, z: -5.2, w: 2.0, d: 2.0 });
+    waters.push({ x: -4.0, z:  1.8, w: 2.0, d: 2.0 });
+    waters.push({ x:  4.0, z:  1.8, w: 2.0, d: 2.0 });
+    walls.push({ x: 0, z: -5.2, w: 1.4, d: 1.4 });
+    walls.push({ x: -1.8, z: -1.6, w: 1.2, d: 1.2 });
+    walls.push({ x:  1.8, z: -1.6, w: 1.2, d: 1.2 });
+    walls.push({ x: 0, z: 2.2, w: 1.8, d: T });
+  } else if (tpl === 10) {
+    // Platus zigzagas
+    walls.push({ x: -2.2, z: -6.2, w: 4.0, d: T });
+    walls.push({ x:  2.2, z: -3.0, w: 4.0, d: T });
+    walls.push({ x: -2.2, z:  0.2, w: 4.0, d: T });
+    walls.push({ x:  2.2, z:  3.4, w: 4.0, d: T });
+  } else {
+    // Kolonos ir šoniniai vandens kanalai
+    waters.push({ x: -5.0, z: -2.0, w: 1.6, d: 5.2 });
+    waters.push({ x:  5.0, z: -2.0, w: 1.6, d: 5.2 });
+    for (const [x, z] of [[-1.8, -5.6], [1.8, -5.6], [0, -2.6], [-2.0, 0.4], [2.0, 0.4], [0, 3.2]]) {
+      walls.push({ x, z, w: 1.2, d: 1.2 });
+    }
   }
 
   return { walls, waters };

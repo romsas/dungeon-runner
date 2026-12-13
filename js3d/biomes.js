@@ -30,7 +30,7 @@ const BIOMES = [
     waterColor: 0xff5722,
     floorShades: ['#3a2320', '#331e1b', '#2a1815', '#422723'],
     accent: '#ff7043',
-    enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'spider'],
+    enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'shadow_dasher', 'spider'],
     boss: 'magma_golem'
   },
   {
@@ -44,7 +44,7 @@ const BIOMES = [
     waterColor: 0x4fc3f7,
     floorShades: ['#26343f', '#202d37', '#1a252e', '#2c3c48'],
     accent: '#81d4fa',
-    enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'spider'],
+    enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'void_assassin', 'spider'],
     boss: 'ice_titan'
   },
   {
@@ -58,7 +58,7 @@ const BIOMES = [
     waterColor: 0x43a047,
     floorShades: ['#243326', '#1e2c20', '#18241a', '#2a3b2c'],
     accent: '#9ccc65',
-    enemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer', 'ember_mage', 'spider'],
+    enemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer', 'shadow_dasher', 'ember_mage', 'spider'],
     boss: 'thorn_queen'
   },
   {
@@ -72,7 +72,7 @@ const BIOMES = [
     waterColor: 0x7c4dff,
     floorShades: ['#2a2338', '#241e31', '#1d1829', '#322944'],
     accent: '#b39ddb',
-    enemies: ['void_eye', 'void_weaver', 'magma_bomber', 'blizzard_orb', 'lava_brute', 'skeleton'],
+    enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
     boss: 'void_overlord'
   }
 ];

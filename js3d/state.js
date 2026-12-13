@@ -240,6 +240,8 @@ function initSharedResources() {
     blizzard_orb: new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 0.75, roughness: 0.2 }),
     vine_lancer: new THREE.MeshStandardMaterial({ color: 0x33691e, emissive: 0x64dd17, emissiveIntensity: 0.2, roughness: 0.7 }),
     void_weaver: new THREE.MeshStandardMaterial({ color: 0x4527a0, emissive: 0x7c4dff, emissiveIntensity: 0.6, roughness: 0.3 }),
+    shadow_dasher: new THREE.MeshStandardMaterial({ color: 0x212121, emissive: 0xd50000, emissiveIntensity: 0.55, roughness: 0.4 }),
+    void_assassin: new THREE.MeshStandardMaterial({ color: 0x311b92, emissive: 0xaa00ff, emissiveIntensity: 0.65, roughness: 0.3 }),
   };
 }
 

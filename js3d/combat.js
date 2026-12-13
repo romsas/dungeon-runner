@@ -319,7 +319,7 @@ function updateBullets(dt) {
         const dx = nextX - e.x, dz = nextZ - e.z;
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const isCrit = Math.random() < (G.stats.critChance || 0);
-          const dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 2 : 1);
+          const dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
           const dmgLabel = Math.round(dmg * 10) / 10;
           e.hp -= dmg;
           e.hitT = 0.15;

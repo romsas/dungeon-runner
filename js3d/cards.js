@@ -19,8 +19,8 @@ const CARDS = [
   },
   {
     id: 'heavy', rarity: 'common', icon: '🏹',
-    name: 'Heavy Arrows', desc: '+25% Damage',
-    apply: function () { G.stats.dmg = Math.round(G.stats.dmg * 1.25); }
+    name: 'Heavy Arrows', desc: '+10% Damage',
+    apply: function () { G.stats.dmg *= 1.10; }
   },
   {
     id: 'swift', rarity: 'common', icon: '💨',
@@ -80,7 +80,7 @@ const CARDS = [
   },
   {
     id: 'crit', rarity: 'rare', icon: '💥',
-    name: 'Critical Eye', desc: '+20% Crit (2x DMG)',
+    name: 'Critical Eye', desc: '+20% Crit (+50% DMG)',
     apply: function () { G.stats.critChance = Math.min(0.85, G.stats.critChance + 0.20); }
   },
   {

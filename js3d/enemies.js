@@ -13,15 +13,18 @@ const ENEMY_DEFS = {
   ice_golem:      { type: 'ice_golem',      r: 0.48, hp: 46, speed: 1.50, dmg: 11, score: 25, ai: 'fast_shooter' },
   frost_wisp:     { type: 'frost_wisp',     r: 0.32, hp: 20, speed: 3.30, dmg: 8,  score: 18, ai: 'fly_chase' },
   spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 38, speed: 1.40, dmg: 10, score: 25, ai: 'cross_shooter' },
-  thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 34, speed: 2.90, dmg: 12, score: 22, ai: 'chase' },
+  thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 42, speed: 2.60, dmg: 14, score: 26, ai: 'dash_chase' },
   void_eye:       { type: 'void_eye',       r: 0.40, hp: 42, speed: 2.10, dmg: 11, score: 32, ai: 'blink_shooter' },
-  // 6 nauji monstrai su unikaliomis atakomis
+  // 6 nauji šaudantys monstrai su unikaliomis atakomis
   ember_mage:     { type: 'ember_mage',     r: 0.42, hp: 36, speed: 1.65, dmg: 10, score: 28, ai: 'homing_slow' },
   magma_bomber:   { type: 'magma_bomber',   r: 0.46, hp: 44, speed: 1.45, dmg: 12, score: 30, ai: 'split_bomb' },
   cryo_archer:    { type: 'cryo_archer',    r: 0.40, hp: 36, speed: 1.85, dmg: 10, score: 28, ai: 'bounce_shot' },
   blizzard_orb:   { type: 'blizzard_orb',   r: 0.38, hp: 34, speed: 2.00, dmg: 10, score: 28, ai: 'spiral_shooter' },
   vine_lancer:    { type: 'vine_lancer',    r: 0.42, hp: 40, speed: 2.05, dmg: 10, score: 30, ai: 'burst_shooter' },
   void_weaver:    { type: 'void_weaver',    r: 0.42, hp: 46, speed: 2.15, dmg: 11, score: 35, ai: 'homing_blink' },
+  // 2 sunkūs melee monstrai su DASH ir TELEPORT
+  shadow_dasher:  { type: 'shadow_dasher',  r: 0.44, hp: 58, speed: 2.40, dmg: 16, score: 34, ai: 'dash_chase' },
+  void_assassin:  { type: 'void_assassin',  r: 0.42, hp: 54, speed: 2.55, dmg: 17, score: 38, ai: 'tele_chase' },
 };
 
 function makeEnemy3D(def) {
@@ -187,6 +190,21 @@ function spawnMinionAt(type, x, z) {
   e.bulletSpdMul = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.06);
   e.baseScale = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.04);
   e.spiralPhase = rnd(0, Math.PI * 2);
+  e.dashCd = rnd(1.8, 3.0);
+  e.windupT = 0;
+  e.dashT = 0;
+  e.dashAng = 0;
+  e.teleCd = rnd(2.2, 3.4);
+  e.teleWaitT = 0;
+  e.teleDest = null;
+  if (def.ai === 'tele_chase') {
+    const tr = new THREE.Mesh(SHARED.telegraphGeo, SHARED.portalRingMat);
+    tr.rotation.x = -Math.PI / 2;
+    tr.position.set(x, 0.06, z);
+    tr.visible = false;
+    G.scene.add(tr);
+    e.teleDestRing = tr;
+  }
   e.spawnT = 0;
   e.group.position.set(x, 0, z);
   e.group.scale.setScalar(0.01);
@@ -282,8 +300,80 @@ function updateEnemies(dt, t) {
         e.x += moveX * e.def.speed * dt;
         e.z += moveZ * e.def.speed * dt;
       }
-      // Kontaktinė žala priartėjus (veikia ir mažiems imp / frost_wisp)
       if (d < e.def.r + 0.62) damagePlayer(e.def.dmg);
+    } else if (e.def.ai === 'dash_chase') {
+      // Sunkus melee monstras su DASH puolimu (Shadow Dasher / Thorn Stalker)
+      if (e.windupT > 0) {
+        e.windupT -= dt;
+        e.dashAng = ang;
+        if (e.windupT <= 0) {
+          e.dashT = 0.34;
+          spawnParticles(e.x, 0.6, e.z, 0xff1744, 8, 4.0);
+        }
+      } else if (e.dashT > 0) {
+        e.dashT -= dt;
+        moveX = Math.cos(e.dashAng); moveZ = Math.sin(e.dashAng);
+        e.x += moveX * e.def.speed * 3.8 * dt;
+        e.z += moveZ * e.def.speed * 3.8 * dt;
+        if (Math.random() < 0.65) spawnParticles(e.x, 0.5, e.z, 0xd50000, 1, 1.4);
+      } else {
+        const stopDist = Math.max(0.42, e.def.r + 0.22);
+        if (d > stopDist) {
+          if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
+          else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
+          e.x += moveX * e.def.speed * dt;
+          e.z += moveZ * e.def.speed * dt;
+        }
+        e.dashCd -= dt;
+        if (e.dashCd <= 0 && d < 7.5 && d > 1.8 && clearPath) {
+          e.dashCd = rnd(2.4, 3.3) * (e.fireRateMul || 1);
+          e.windupT = 0.36;
+          e.dashAng = ang;
+          spawnParticles(e.x, 0.7, e.z, 0xff5252, 5, 2.2);
+        }
+      }
+      if (d < e.def.r + 0.65) damagePlayer(e.def.dmg);
+    } else if (e.def.ai === 'tele_chase') {
+      // Sunkus melee monstras su TELEPORT šalia žaidėjo (Void Assassin)
+      if (e.teleDest) {
+        e.teleWaitT -= dt;
+        if (e.teleDestRing) {
+          e.teleDestRing.visible = true;
+          e.teleDestRing.position.set(e.teleDest.x, 0.06, e.teleDest.z);
+          e.teleDestRing.scale.setScalar(0.75 + Math.sin(t * 22) * 0.16);
+        }
+        if (e.teleWaitT <= 0) {
+          if (e.teleDestRing) e.teleDestRing.visible = false;
+          spawnParticles(e.x, 0.7, e.z, 0xaa00ff, 10, 4.0);
+          e.x = e.teleDest.x; e.z = e.teleDest.z;
+          e.teleDest = null;
+          spawnParticles(e.x, 0.7, e.z, 0xd500f9, 12, 4.5);
+        }
+      } else {
+        const stopDist = Math.max(0.42, e.def.r + 0.22);
+        if (d > stopDist) {
+          if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
+          else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
+          e.x += moveX * e.def.speed * dt;
+          e.z += moveZ * e.def.speed * dt;
+        }
+        e.teleCd -= dt;
+        if (e.teleCd <= 0 && d > 2.4) {
+          e.teleCd = rnd(3.0, 4.0) * (e.fireRateMul || 1);
+          for (let tries = 0; tries < 12; tries++) {
+            const ta = rnd(0, Math.PI * 2);
+            const tr = rnd(1.8, 2.6);
+            const tx = clamp(G.playerPos.x + Math.cos(ta) * tr, -ROOM_W / 2 + 1.0, ROOM_W / 2 - 1.0);
+            const tz = clamp(G.playerPos.z + Math.sin(ta) * tr, -ROOM_H / 2 + 1.2, ROOM_H / 2 - 1.2);
+            if (!pointHitsObstacle(tx, tz, 0.55)) {
+              e.teleDest = { x: tx, z: tz };
+              e.teleWaitT = 0.55;
+              break;
+            }
+          }
+        }
+      }
+      if (d < e.def.r + 0.65) damagePlayer(e.def.dmg);
     } else {
       const want = 5.2;
       if (!hasLOS) {
