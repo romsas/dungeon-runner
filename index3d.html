@@ -289,6 +289,20 @@ function init3D(){
   glowLight.position.set(0, 0.5, 0);
   player3D.add(glowLight);
 
+  // ANIMACIJŲ kintamieji (saugomi group'e, kad update galėtų juos judinti)
+  player3D.userData.anim = {
+    walkPhase: 0,        // einant kojų fazė
+    drawPhase: 0,        // lanko gynos traukimo fazė (0-1)
+    isMoving: false,
+    lastShoot: 0,
+    bowGroup: bowGroup,  // lanko group
+    handR: handR,        // dešinė ranka (traukia)
+    forearmR: forearmR,
+    thighL: player3D.children[0], thighR: player3D.children[2],
+    shinL: player3D.children[1], shinR: player3D.children[3],
+    torso: torso, head: head,
+  };
+
   player3D.position.set(0, 0, ROOM_H/2 - 3);
   scene.add(player3D);
 }
@@ -401,14 +415,50 @@ function update(dt){
   player3D.position.x=playerPos.x;
   player3D.position.z=playerPos.z;
   player3D.rotation.y=-playerAngle+Math.PI/2;
-  // švelnus „kvėpavimas" (visas modelis šiek tiek kyla)
-  const t=performance.now()*0.003;
-  player3D.position.y=Math.sin(t)*0.03;
+  
+  // ANIMACIJOS
+  const anim = player3D.userData.anim;
+  const t=performance.now()*0.001;
+  const isMoving = stick.active && stick.power>0.05;
+  anim.isMoving = isMoving;
+  
+  if(isMoving){
+    // ĖJIMO animacija: kojos juda pirmyn-atgal
+    anim.walkPhase += dt*10; // greitis priklauso nuo dt
+    const legSwing = Math.sin(anim.walkPhase)*0.4; // kojų svyravimas (radianai)
+    const armSwing = Math.sin(anim.walkPhase+Math.PI)*0.3; // rankų svyravimas (priešingai fazėje)
+    
+    // kairė koja
+    anim.thighL.rotation.x = legSwing;
+    anim.shinL.rotation.x = Math.max(0, -legSwing*0.5);
+    // dešinė koja (priešinga fazei)
+    anim.thighR.rotation.x = -legSwing;
+    anim.shinR.rotation.x = Math.max(0, legSwing*0.5);
+    
+    // švelnus kūno svyravimas einant
+    anim.torso.rotation.z = Math.sin(anim.walkPhase*2)*0.05;
+    anim.head.rotation.z = Math.sin(anim.walkPhase*2)*0.03;
+    
+    // šuoliavimas (visas modelis šiek tiek kyla/nuleidžia)
+    player3D.position.y = Math.abs(Math.sin(anim.walkPhase))*0.05;
+  } else {
+    // stovint — kojos grįžta į padėtį, švelnus kvėpavimas
+    anim.thighL.rotation.x *= 0.9;
+    anim.shinL.rotation.x *= 0.9;
+    anim.thighR.rotation.x *= 0.9;
+    anim.shinR.rotation.x *= 0.9;
+    anim.torso.rotation.z *= 0.9;
+    anim.head.rotation.z *= 0.9;
+    player3D.position.y = Math.sin(t*2)*0.02; // švelnus kvėpavimas
+  }
 
-  // šaudymas (automatinis, į priekį)
+  // šaudymas (automatinis, į priekį) + animacija
   shootT-=dt;
   if(shootT<=0){
     shootT=0.55;
+    // ŠAUDYMO animacija: dešinė ranka traukia atgal, tada paleidžia
+    anim.drawPhase = 1; // pradeda traukti
+    anim.lastShoot = t;
     const b=new THREE.Group();
     // strėlės kotilas (ilgesnis, tamsesnis)
     const shaft=new THREE.Mesh(
@@ -436,6 +486,24 @@ function update(dt){
     b.position.set(playerPos.x, 0.85, playerPos.z);
     scene.add(b);
     bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*14, vz:Math.sin(playerAngle)*14, life:3 });
+  }
+
+  // LANKO GYNOS animacija (po šaudymo)
+  const shootAge = t - anim.lastShoot;
+  if(shootAge < 0.3){
+    // traukimo fazė (0-0.15s): ranka traukia atgal
+    // paleidimo fazė (0.15-0.3s): ranka grįžta
+    const drawAmount = shootAge < 0.15 ? shootAge/0.15 : 1-(shootAge-0.15)/0.15;
+    anim.handR.position.z = -0.3 - drawAmount*0.15; // traukia atgal
+    anim.forearmR.rotation.x = -Math.PI/2.5 - drawAmount*0.3;
+    // lanko gyna įtempia (vizualiai — lankas šiek tiek pasilenkia)
+    anim.bowGroup.scale.x = 1 - drawAmount*0.1;
+  } else {
+    // grįžta į pradinę padėtį
+    anim.handR.position.z *= 0.9;
+    anim.forearmR.rotation.x *= 0.9;
+    anim.bowGroup.scale.x *= 0.95;
+    if(anim.bowGroup.scale.x < 0.99) anim.bowGroup.scale.x = 1;
   }
 
   // kulkų judesys
