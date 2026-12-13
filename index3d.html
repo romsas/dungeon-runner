@@ -505,10 +505,7 @@ function makeEnemy3D(def){
            hitT:0, animPhase:rnd(0,10), shootT:rnd(1.5,3), dead:false };
 }
 
-    // pirmo kambario priešai
-  nextRoom();
-
-  player3D.position.set(0, 0, ROOM_H/2 - 3);
+    player3D.position.set(0, 0, ROOM_H/2 - 3);
   scene.add(player3D);
 }
 
@@ -1148,7 +1145,12 @@ window.addEventListener('error', e=>{ showError(e.message+' @'+e.lineno); });
 
 /* ---------- Ciklas ---------- */
 let last=performance.now();
+let gameStarted = false;
 function loop(now){
+  if(!gameStarted){
+    gameStarted = true;
+    nextRoom(); // pirmo kambario priešai
+  }
   const dt=Math.min((now-last)/1000,0.05); last=now;
   try{
     update(dt);
