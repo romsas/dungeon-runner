@@ -522,14 +522,14 @@ cv.addEventListener('mouseup',onUp);
 
 /* ---------- Atnaujinimas ---------- */
 function update(dt){
-  // žaidėjo judesys iš jungštiko
+  // žaidėjo judesys iš jungštiko (judama jungštiko kryptimi,
+  // bet korpusas pasisuka link artimiausio priešo — žr. šaudymo bloką)
   if(stick.active && stick.power>0.05){
     const ang=Math.atan2(stick.dy,stick.dx);
     const speedMul=0.4+stick.power*0.8;
-    const s=5.5*speedMul; // 3D greitis (vienetai/sek)
+    const s=5.5*speedMul;
     playerPos.x+=Math.cos(ang)*s*dt;
     playerPos.z+=Math.sin(ang)*s*dt;
-    playerAngle=ang;
   }
   // ribos
   playerPos.x=clamp(playerPos.x,-ROOM_W/2+0.6,ROOM_W/2-0.6);
@@ -576,13 +576,25 @@ function update(dt){
     player3D.position.y = Math.sin(t*2)*0.02; // švelnus kvėpavimas
   }
 
-  // šaudymas (automatinis, į priekį) + animacija
+  // ŠAUDYMAS — automatiškai į artimiausią priešą
+  // randam artimiausią gyvą monsterą
+  let target=null, tDist=1e9;
+  for(const e of enemies3D){
+    if(e.dead) continue;
+    const d=Math.hypot(e.x-playerPos.x, e.z-playerPos.z);
+    if(d<tDist){ tDist=d; target=e; }
+  }
+  // žaidėjo pasukimas: einant — link artimiausio priešo, stovint — išlaiko kryptį
+  if(target){
+    const aimAng=Math.atan2(target.z-playerPos.z, target.x-playerPos.x);
+    playerAngle=aimAng;
+  }
   shootT-=dt;
-  if(shootT<=0){
+  if(shootT<=0 && target){
     shootT=0.55;
-    // ŠAUDYMO animacija: dešinė ranka traukia atgal, tada paleidžia
-    anim.drawPhase = 1; // pradeda traukti
+    // ŠAUDYMO animacija: kairė ranka traukia gyną atgal
     anim.lastShoot = t;
+    const ang=Math.atan2(target.z-playerPos.z, target.x-playerPos.x);
     const b=new THREE.Group();
     // strėlės kotilas (ilgesnis, tamsesnis)
     const shaft=new THREE.Mesh(
@@ -609,7 +621,7 @@ function update(dt){
     }
     b.position.set(playerPos.x, 0.85, playerPos.z);
     scene.add(b);
-    bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*14, vz:Math.sin(playerAngle)*14, life:3 });
+    bullets3D.push({ mesh:b, vx:Math.cos(ang)*14, vz:Math.sin(ang)*14, life:3 });
   }
 
   // MONSTRŲ atnaujinimas + animacijos
@@ -722,6 +734,7 @@ function update(dt){
         if(Math.hypot(dx,dz)<e.def.r+0.15){
           e.hp-=10; e.hitT=0.15;
           b.dead=true;
+          scene.remove(b.mesh); // strėlė dingsta iš karto
           if(e.hp<=0){
             e.dead=true; run.score+=e.def.score;
             scene.remove(e.group);
