@@ -18,11 +18,23 @@ function handleUITap(px, py) {
   return false;
 }
 
+let _swipeStartX = null;
+
+function shiftChapter(delta) {
+  G.biomeIdx = (G.biomeIdx + delta + BIOMES.length) % BIOMES.length;
+  applyBiomeTheme(BIOMES[G.biomeIdx]);
+}
+
 function initUIInput() {
   function onStart(e) {
     if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
-    // Leidžiam spausti UI mygtuką tik jei paspaudimas PRASIDĖJO po apsaugos pauzės
     G.uiTouchArmed = (performance.now() >= G.uiLockUntil);
+    if (G.mode === 'MENU') {
+      const t = e.touches ? e.touches[0] : e;
+      _swipeStartX = t.clientX;
+    } else {
+      _swipeStartX = null;
+    }
   }
   function onTap(e) {
     if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
@@ -30,11 +42,22 @@ function initUIInput() {
     if (e.type === 'touchend' && !G.uiTouchArmed) return;
     G.uiTouchArmed = false;
     const t = e.changedTouches ? e.changedTouches[0] : e;
+    // Horizontalus swipe meniu ekrane perjungia Chapters!
+    if (G.mode === 'MENU' && _swipeStartX !== null) {
+      const dx = t.clientX - _swipeStartX;
+      _swipeStartX = null;
+      if (Math.abs(dx) > 45) {
+        shiftChapter(dx < 0 ? 1 : -1);
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+    }
     if (handleUITap(t.clientX, t.clientY)) {
       if (e.cancelable) e.preventDefault();
     }
   }
   cv.addEventListener('touchstart', onStart, { passive: true });
+  cv.addEventListener('mousedown', onStart);
   cv.addEventListener('touchend', onTap, { passive: false });
   cv.addEventListener('click', onTap);
 }
@@ -89,10 +112,10 @@ function drawPlayHUD() {
   const shieldTxt = G.stats.shield > 0 ? `  🛡️${G.stats.shield}` : '';
   hx.fillText(`${Math.ceil(G.run.hp)} / ${G.run.maxHp}${shieldTxt}`, G.W / 2, by + bh - 2.5);
 
-  // Viršus kairė: biomas + kambarys + banga
+  // Viršus kairė: Chapter + kambarys + banga
   hx.textAlign = 'left'; hx.font = 'bold 13px sans-serif'; hx.fillStyle = '#cfd8dc';
   const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  hx.fillText(`${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52);
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52);
 
   // Aktyvių skill'ų ikonėlės po kambario pavadinimu
   if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
@@ -143,60 +166,99 @@ function drawPlayHUD() {
 }
 
 function drawMenuOverlay() {
-  hx.fillStyle = 'rgba(10, 14, 28, 0.84)';
+  hx.fillStyle = 'rgba(10, 14, 28, 0.86)';
   hx.fillRect(0, 0, G.W, G.H);
 
   const cx = G.W / 2;
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a'; hx.font = 'bold 28px sans-serif';
-  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 58);
+  hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
+  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 56);
 
-  hx.fillStyle = '#b0bec5'; hx.font = 'bold 14px sans-serif';
-  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 84);
+  hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
+  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80);
 
-  // Biomų pasirinkimas
+  // DEV GOD jungiklis meniu viršuje dešinėje
+  const gx = G.W - 94, gy = 14, gw = 82, gh = 24;
+  drawRoundBtn(
+    gx, gy, gw, gh,
+    G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
+    G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
+    G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
+    10
+  );
+  addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+
+  // Swipe'inama 10 Chapters karuselė
   const cardW = Math.min(G.W - 32, 360);
-  let y = 106;
+  const b = BIOMES[G.biomeIdx] || BIOMES[0];
+  const unlocked = G.devGodMode || (G.biomeIdx < G.save.unlocked);
+  const bossDef = (typeof BOSS_DEFS !== 'undefined' && BOSS_DEFS[b.boss]) ? BOSS_DEFS[b.boss] : null;
+  let y = 104;
+
   hx.fillStyle = '#90a4ae'; hx.font = 'bold 12px sans-serif';
-  hx.fillText('SELECT BIOME (10–15 ROOMS)', cx, y);
-  y += 12;
+  hx.fillText(`SELECT CHAPTER (${G.biomeIdx + 1} / ${BIOMES.length})  •  ◄ SWIPE ►`, cx, y);
+  y += 14;
 
+  const chH = 158;
+  const bx = cx - cardW / 2;
+  hx.fillStyle = unlocked ? 'rgba(35, 45, 82, 0.82)' : 'rgba(255,255,255,0.04)';
+  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 16); hx.fill();
+  hx.strokeStyle = unlocked ? (b.accent || '#ffd54a') : 'rgba(255,255,255,0.12)';
+  hx.lineWidth = 2.5;
+  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 16); hx.stroke();
+
+  // < ir > rodyklės
+  const arrW = 40, arrH = 52, arrY = y + (chH - arrH) / 2;
+  drawRoundBtn(bx + 8, arrY, arrW, arrH, 'rgba(0,0,0,0.4)', 'rgba(255,255,255,0.2)', '◀', 18);
+  addUIButton(bx + 8, arrY, arrW, arrH, () => shiftChapter(-1));
+  drawRoundBtn(bx + cardW - arrW - 8, arrY, arrW, arrH, 'rgba(0,0,0,0.4)', 'rgba(255,255,255,0.2)', '▶', 18);
+  addUIButton(bx + cardW - arrW - 8, arrY, arrW, arrH, () => shiftChapter(1));
+
+  // Chapter kortelės turinys
+  hx.textAlign = 'center';
+  hx.fillStyle = b.accent || '#ffd54a'; hx.font = 'bold 12px sans-serif';
+  hx.fillText(`CHAPTER ${G.biomeIdx + 1}`, cx, y + 26);
+
+  hx.font = '34px sans-serif';
+  hx.fillText(b.icon, cx, y + 66);
+
+  hx.fillStyle = unlocked ? '#ffffff' : '#78909c';
+  hx.font = 'bold 20px sans-serif';
+  hx.fillText(b.name, cx, y + 96);
+
+  hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
+  hx.fillText(`${b.rooms} Rooms  •  ${bossDef ? bossDef.title : 'Boss'}`, cx, y + 120);
+
+  const best = G.save.best[b.id] || 0;
+  hx.fillStyle = unlocked ? '#ffd54a' : '#ef5350'; hx.font = 'bold 12px sans-serif';
+  hx.fillText(unlocked ? (best > 0 ? `★ Best: ${best}` : (G.devGodMode && G.biomeIdx >= G.save.unlocked ? '🔓 DEV UNLOCKED' : 'OPEN')) : '🔒 LOCKED', cx, y + 142);
+
+  y += chH + 12;
+
+  // 10 taškų indikatorius
+  const dotGap = 16;
+  const startDotX = cx - ((BIOMES.length - 1) * dotGap) / 2;
   for (let i = 0; i < BIOMES.length; i++) {
-    const b = BIOMES[i];
-    const unlocked = i < G.save.unlocked;
-    const selected = i === G.biomeIdx;
-    const bx = cx - cardW / 2, bh = 44;
-    const fill = selected ? 'rgba(63, 81, 181, 0.65)' : (unlocked ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)');
-    const border = selected ? '#ffd54a' : (unlocked ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)');
-    hx.fillStyle = fill;
-    hx.beginPath(); hx.roundRect(bx, y, cardW, bh, 10); hx.fill();
-    hx.strokeStyle = border; hx.lineWidth = selected ? 2 : 1;
-    hx.beginPath(); hx.roundRect(bx, y, cardW, bh, 10); hx.stroke();
-
-    hx.textAlign = 'left'; hx.font = 'bold 14px sans-serif';
-    hx.fillStyle = unlocked ? '#ffffff' : '#546e7a';
-    hx.fillText(`${b.icon} ${b.name} (${b.rooms} Rooms)`, bx + 14, y + 27);
-
-    hx.textAlign = 'right'; hx.font = 'bold 12px sans-serif';
-    hx.fillStyle = unlocked ? '#ffd54a' : '#546e7a';
-    const best = G.save.best[b.id] || 0;
-    hx.fillText(unlocked ? (best > 0 ? `★ ${best}` : 'OPEN') : '🔒 LOCKED', bx + cardW - 14, y + 27);
-
-    if (unlocked) {
-      addUIButton(bx, y, cardW, bh, () => {
-        G.biomeIdx = i;
-        applyBiomeTheme(BIOMES[i]);
-      });
-    }
-    y += bh + 8;
+    const active = i === G.biomeIdx;
+    const isUnl = G.devGodMode || i < G.save.unlocked;
+    hx.fillStyle = active ? (b.accent || '#ffd54a') : (isUnl ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.12)');
+    hx.beginPath(); hx.arc(startDotX + i * dotGap, y, active ? 5 : 3.5, 0, Math.PI * 2); hx.fill();
   }
+  y += 18;
 
   // PLAY mygtukas
-  y += 6;
   const playW = Math.min(cardW, 240), playH = 48;
-  drawRoundBtn(cx - playW / 2, y, playW, playH, '#43a047', '#a5d6a7', '▶  PLAY', 18);
-  addUIButton(cx - playW / 2, y, playW, playH, () => startNewRun(G.biomeIdx));
-  y += playH + 20;
+  drawRoundBtn(
+    cx - playW / 2, y, playW, playH,
+    unlocked ? '#43a047' : '#37474f',
+    unlocked ? '#a5d6a7' : '#546e7a',
+    unlocked ? `▶  PLAY CHAPTER ${G.biomeIdx + 1}` : '🔒  LOCKED',
+    16
+  );
+  if (unlocked) {
+    addUIButton(cx - playW / 2, y, playW, playH, () => startNewRun(G.biomeIdx));
+  }
+  y += playH + 22;
 
   // Aukso parduotuvė (Meta-progresas)
   hx.textAlign = 'center'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 13px sans-serif';
@@ -204,7 +266,7 @@ function drawMenuOverlay() {
   y += 12;
 
   const colW = (cardW - 10) / 2;
-  const shopH = 56;
+  const shopH = 58;
   for (let i = 0; i < META_SHOP.length; i++) {
     const item = META_SHOP[i];
     const lv = G.save.meta[item.key] || 0;
@@ -221,11 +283,11 @@ function drawMenuOverlay() {
     hx.textAlign = 'left'; hx.fillStyle = '#fff'; hx.font = 'bold 12px sans-serif';
     hx.fillText(`${item.icon} ${item.name} Lv.${lv}`, sx + 10, sy + 22);
     hx.fillStyle = '#90a4ae'; hx.font = '11px sans-serif';
-    hx.fillText(item.desc, sx + 10, sy + 40);
+    hx.fillText(item.desc, sx + 10, sy + 42);
 
     hx.textAlign = 'right'; hx.font = 'bold 12px sans-serif';
     hx.fillStyle = lv >= item.maxLv ? '#66bb6a' : (canBuy ? '#ffd54a' : '#78909c');
-    hx.fillText(lv >= item.maxLv ? 'MAX' : `${cost}🪙`, sx + colW - 10, sy + 40);
+    hx.fillText(lv >= item.maxLv ? 'MAX' : `${cost} 🪙`, sx + colW - 10, sy + 42);
 
     if (canBuy) {
       addUIButton(sx, sy, colW, shopH, () => buyMetaUpgrade(item.key));
@@ -242,10 +304,10 @@ function drawEndOverlay(victory) {
   hx.textAlign = 'center';
   hx.fillStyle = victory ? '#ffd54a' : '#ef5350';
   hx.font = 'bold 34px sans-serif';
-  hx.fillText(victory ? '🏆 BIOME CLEARED!' : '💀 GAME OVER', cx, cy - 50);
+  hx.fillText(victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER', cx, cy - 50);
 
   hx.fillStyle = '#eceff1'; hx.font = 'bold 16px sans-serif';
-  hx.fillText(`${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 10);
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 10);
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 18px sans-serif';
   hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 24);
   hx.fillStyle = '#90a4ae'; hx.font = '14px sans-serif';
@@ -253,7 +315,7 @@ function drawEndOverlay(victory) {
 
   const bw = 220, bh = 48;
   if (victory && G.biomeIdx + 1 < BIOMES.length) {
-    drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#43a047', '#a5d6a7', '➡  NEXT BIOME', 17);
+    drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#43a047', '#a5d6a7', '➡  NEXT CHAPTER', 17);
     addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx + 1));
   } else {
     drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#3949ab', '#9fa8da', '🔄  PLAY AGAIN', 17);

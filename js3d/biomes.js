@@ -74,6 +74,76 @@ const BIOMES = [
     accent: '#b39ddb',
     enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
     boss: 'void_overlord'
+  },
+  {
+    id: 'desert',
+    name: 'Cursed Desert',
+    icon: '🏜️',
+    rooms: 14,
+    bg: 0x1f170d,
+    fog: 0x1f170d,
+    wallColor: 0x8d6e43,
+    waterColor: 0xd4a259,
+    floorShades: ['#4a3b26', '#423421', '#382b1b', '#52422b'],
+    accent: '#ffd54f',
+    enemies: ['ember_mage', 'cryo_archer', 'shadow_dasher', 'magma_bomber', 'skeleton', 'spider'],
+    boss: 'sand_pharaoh'
+  },
+  {
+    id: 'swamp',
+    name: 'Toxic Swamp',
+    icon: '☠️',
+    rooms: 15,
+    bg: 0x0d1a10,
+    fog: 0x0d1a10,
+    wallColor: 0x334d30,
+    waterColor: 0x76ff03,
+    floorShades: ['#1f2e1e', '#1a2719', '#142014', '#253624'],
+    accent: '#b2ff59',
+    enemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'magma_bomber', 'shadow_dasher', 'spider'],
+    boss: 'plague_hydra'
+  },
+  {
+    id: 'storm',
+    name: 'Storm Citadel',
+    icon: '⚡',
+    rooms: 16,
+    bg: 0x0b1320,
+    fog: 0x0b1320,
+    wallColor: 0x37475a,
+    waterColor: 0x00e5ff,
+    floorShades: ['#1d2836', '#18222e', '#131c26', '#233040'],
+    accent: '#40c4ff',
+    enemies: ['blizzard_orb', 'cryo_archer', 'void_assassin', 'frost_wisp', 'ice_golem'],
+    boss: 'storm_warden'
+  },
+  {
+    id: 'crypt',
+    name: 'Blood Crypt',
+    icon: '🩸',
+    rooms: 18,
+    bg: 0x1a080c,
+    fog: 0x1a080c,
+    wallColor: 0x4a1c24,
+    waterColor: 0xb71c1c,
+    floorShades: ['#2b1418', '#241014', '#1d0c10', '#33181d'],
+    accent: '#ff5252',
+    enemies: ['shadow_dasher', 'void_assassin', 'lava_brute', 'ember_mage', 'magma_bomber', 'skeleton'],
+    boss: 'blood_lord'
+  },
+  {
+    id: 'astral',
+    name: 'Astral Throne',
+    icon: '✨',
+    rooms: 20,
+    bg: 0x09081a,
+    fog: 0x09081a,
+    wallColor: 0x3f356b,
+    waterColor: 0xe040fb,
+    floorShades: ['#1c1836', '#17142e', '#120f24', '#231e42'],
+    accent: '#ffe082',
+    enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'blizzard_orb', 'magma_bomber'],
+    boss: 'astral_emperor'
   }
 ];
 

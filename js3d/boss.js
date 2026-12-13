@@ -5,11 +5,16 @@
    ============================================================ */
 
 const BOSS_DEFS = {
-  bone_king:     { id: 'bone_king',     title: '👑 BONE KING',     hp: 650,  r: 0.95, speed: 1.80, color: 0xe0d8c8, accent: 0xffd54f, score: 250 },
-  magma_golem:   { id: 'magma_golem',   title: '🌋 MAGMA GOLEM',   hp: 900,  r: 1.05, speed: 1.65, color: 0x5d2a22, accent: 0xff6d00, score: 350 },
-  ice_titan:     { id: 'ice_titan',     title: '🧊 ICE TITAN',     hp: 1050, r: 1.00, speed: 1.90, color: 0x80deea, accent: 0x00e5ff, score: 400 },
-  thorn_queen:   { id: 'thorn_queen',   title: '🌿 THORN QUEEN',   hp: 1250, r: 1.00, speed: 1.75, color: 0x2e7d32, accent: 0xe040fb, score: 450 },
-  void_overlord: { id: 'void_overlord', title: '🌑 VOID OVERLORD', hp: 1550, r: 1.05, speed: 2.05, color: 0x5e35b1, accent: 0x7c4dff, score: 600 },
+  bone_king:      { id: 'bone_king',      title: '👑 BONE KING',      hp: 650,  r: 0.95, speed: 1.80, color: 0xe0d8c8, accent: 0xffd54f, score: 250 },
+  magma_golem:    { id: 'magma_golem',    title: '🌋 MAGMA GOLEM',    hp: 900,  r: 1.05, speed: 1.65, color: 0x5d2a22, accent: 0xff6d00, score: 350 },
+  ice_titan:      { id: 'ice_titan',      title: '🧊 ICE TITAN',      hp: 1050, r: 1.00, speed: 1.90, color: 0x80deea, accent: 0x00e5ff, score: 400 },
+  thorn_queen:    { id: 'thorn_queen',    title: '🌿 THORN QUEEN',    hp: 1250, r: 1.00, speed: 1.75, color: 0x2e7d32, accent: 0xe040fb, score: 450 },
+  void_overlord:  { id: 'void_overlord',  title: '🌑 VOID OVERLORD',  hp: 1550, r: 1.05, speed: 2.05, color: 0x5e35b1, accent: 0x7c4dff, score: 600 },
+  sand_pharaoh:   { id: 'sand_pharaoh',   title: '🏜️ SAND PHARAOH',   hp: 1750, r: 1.00, speed: 1.85, color: 0xc9a86a, accent: 0xffd54f, score: 700 },
+  plague_hydra:   { id: 'plague_hydra',   title: '☠️ PLAGUE HYDRA',   hp: 2000, r: 1.08, speed: 1.70, color: 0x33691e, accent: 0x76ff03, score: 800 },
+  storm_warden:   { id: 'storm_warden',   title: '⚡ STORM WARDEN',   hp: 2300, r: 1.02, speed: 2.10, color: 0x37475a, accent: 0x00e5ff, score: 900 },
+  blood_lord:     { id: 'blood_lord',     title: '🩸 BLOOD LORD',     hp: 2650, r: 1.02, speed: 2.15, color: 0x4a1018, accent: 0xff1744, score: 1050 },
+  astral_emperor: { id: 'astral_emperor', title: '✨ ASTRAL EMPEROR', hp: 3200, r: 1.10, speed: 2.15, color: 0x281e5d, accent: 0xffe082, score: 1500 },
 };
 
 function buildProceduralBossMesh(def) {
@@ -141,6 +146,11 @@ const BOSS_PROJ_STYLE = {
   ice_titan: 'ice',
   thorn_queen: 'spore',
   void_overlord: 'void',
+  sand_pharaoh: 'bone',
+  plague_hydra: 'venom',
+  storm_warden: 'ice',
+  blood_lord: 'fire',
+  astral_emperor: 'void',
 };
 
 function spawnMeteorRain(count, isVoid, dmg) {
@@ -205,6 +215,47 @@ function executeBossAttack(e) {
         }, k * 140);
       }
     }
+  } else if (id === 'sand_pharaoh') {
+    // Smėlio Faraonas: bumeranginiai ašmenys + 2 fazėje dykumos meteoritų audra
+    const n = p2 ? 5 : 3;
+    const half = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.30, 7.0, true, 'bone', { boomerangDist: 7.2, owner: e, life: 4.5, dmg: 18 });
+    }
+    if (p2) spawnMeteorRain(4, false, 22);
+  } else if (id === 'plague_hydra') {
+    // Maro Hidra: 4–5 lėtai sekančios nuodų sferos + greita serija
+    const n = p2 ? 5 : 3;
+    const half = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.36, 4.9, true, 'venom', { homingTurn: 1.08, life: 3.5, dmg: 17 });
+    }
+    if (p2) {
+      fireEnemyBullet(e.x, e.z, ang, 4.6, true, 'bomb', { splitAfter: 1.0, life: 2.3 });
+    }
+  } else if (id === 'storm_warden') {
+    // Audros Sargas: atšokančios žaibo ietys + žaibo meteoritai iš dangaus
+    const n = p2 ? 7 : 5;
+    const half = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.25, 7.4, true, 'ice', { bouncesLeft: 1, life: 3.6, dmg: 18 });
+    }
+    spawnMeteorRain(p2 ? 5 : 2, true, 22);
+  } else if (id === 'blood_lord') {
+    // Kraujo Valdovas: bumeranginiai ugnies ašmenys + greitas burst
+    for (let i = -2; i <= 2; i++) {
+      fireEnemyBullet(e.x, e.z, ang + i * 0.28, 7.2, true, 'fire', { boomerangDist: 6.5, owner: e, life: 4.2, dmg: 19 });
+    }
+    if (p2) spawnMeteorRain(4, false, 22);
+  } else if (id === 'astral_emperor') {
+    // Astralinis Imperatorius: lanko sferos + atšokančios ietys + 2 fazėje 5 meteoritai
+    for (const off of [-0.55, 0.55]) {
+      fireEnemyBullet(e.x, e.z, ang + off, 5.1, true, 'void', { homingTurn: 1.08, life: 3.6, dmg: 20 });
+    }
+    for (const off of [-0.22, 0, 0.22]) {
+      fireEnemyBullet(e.x, e.z, ang + off, 7.2, true, 'ice', { bouncesLeft: 1, life: 3.4, dmg: 18 });
+    }
+    if (p2) spawnMeteorRain(5, true, 24);
   } else {
     // Void Overlord: lanko plazmos sferos + 2 fazėje PLAZMOS METEORITŲ LIETUS!
     for (const off of [-0.5, 0.5]) {
@@ -277,12 +328,14 @@ function updateBoss(e, dt, t) {
     e.attackCd = e.phase === 2 ? 1.25 : 1.75;
   }
 
-  // Padėjėjų iškvietimas (Bone King / Thorn Queen 2 fazėje)
-  if (e.phase === 2 && (e.bossId === 'bone_king' || e.bossId === 'thorn_queen')) {
+  // Padėjėjų iškvietimas (2 fazėje)
+  if (e.phase === 2 && (e.bossId === 'bone_king' || e.bossId === 'thorn_queen' || e.bossId === 'plague_hydra' || e.bossId === 'blood_lord')) {
     e.summonCd -= dt;
     if (e.summonCd <= 0 && G.enemies3D.length < 4) {
       e.summonCd = 7.5;
-      const mType = e.bossId === 'bone_king' ? 'imp' : 'thorn_stalker';
+      const mType = e.bossId === 'bone_king' ? 'imp'
+        : (e.bossId === 'blood_lord' ? 'shadow_dasher'
+        : (e.bossId === 'plague_hydra' ? 'spore_spitter' : 'thorn_stalker'));
       const pts = [findSafeSpawnPoint(), findSafeSpawnPoint()].map((p) => ({ x: p.x, z: p.z, type: mType }));
       scheduleWaveMarkers(pts, 1.3, (list) => {
         if (G.mode !== 'PLAY') return;
@@ -291,8 +344,8 @@ function updateBoss(e, dt, t) {
     }
   }
 
-  // Teleportacija su pažymėta nusileidimo vieta (gali taikytis tiesiai į žaidėją!)
-  if (e.bossId === 'void_overlord') {
+  // Teleportacija su pažymėta nusileidimo vieta (Void Overlord / Blood Lord / Astral Emperor)
+  if (e.bossId === 'void_overlord' || e.bossId === 'blood_lord' || e.bossId === 'astral_emperor') {
     if (e.teleDest) {
       e.telegraphT -= dt;
       e.teleDestRing.visible = true;

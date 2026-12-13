@@ -34,6 +34,11 @@ const ASSET_NAMES = [
   'ice_titan',
   'thorn_queen',
   'void_overlord',
+  'sand_pharaoh',
+  'plague_hydra',
+  'storm_warden',
+  'blood_lord',
+  'astral_emperor',
 ];
 
 function loadAllAssets() {
