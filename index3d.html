@@ -303,6 +303,7 @@ function init3D(){
     string: string,      // gynas (tempžiama)
     bowPivot: bowPivot,  // lanko pivot (pasukimui)
     arrowShaft: arrowShaft, // rodyklė (atsitraukia šaudant)
+    handR: handR,        // dešinė ranka (laiko lanką)
     handL: handL,        // kairė ranka (traukia gyną atgal)
     forearmL: forearmL,
     thighL: player3D.children[0], thighR: player3D.children[2],
@@ -567,6 +568,10 @@ function update(dt){
     // švelnus kūno svyravimas einant
     anim.torso.rotation.z = Math.sin(anim.walkPhase*2)*0.05;
     anim.head.rotation.z = Math.sin(anim.walkPhase*2)*0.03;
+    // rankos švelniai svyruoja einant (kad ne „sklistų ore")
+    anim.handR.position.y = 0.8 + Math.sin(anim.walkPhase)*0.03;
+    anim.handL.position.y = 0.9 + Math.sin(anim.walkPhase+Math.PI)*0.04;
+    anim.forearmL.rotation.x = Math.PI/2.6 + Math.sin(anim.walkPhase+Math.PI)*0.08;
     
     // šuoliavimas (visas modelis šiek tiek kyla/nuleidžia)
     player3D.position.y = Math.abs(Math.sin(anim.walkPhase))*0.05;
@@ -677,7 +682,7 @@ function update(dt){
           new THREE.MeshStandardMaterial({ color:0xf06292, emissive:0xf06292, emissiveIntensity:0.7 }));
         b.position.set(e.x, 0.5, e.z);
         scene.add(b);
-        bullets3D.push({ mesh:b, vx:Math.cos(ang)*6, vz:Math.sin(ang)*6, life:2.5, enemy:true });
+        bullets3D.push({ mesh:b, vx:Math.cos(ang)*6, vz:Math.sin(ang)*6, life:1.5, enemy:true });
       }
     }
     // imp'ui: SKRIDIMO animacija (sparnai mojuoja + skrieja virš žemės)
@@ -724,6 +729,8 @@ function update(dt){
     // grįžta į pradinę padėtį
     anim.handL.position.z += (0.42-anim.handL.position.z)*0.2;
     anim.handL.position.x += (0.02-anim.handL.position.x)*0.2;
+    anim.handL.position.y += (0.9-anim.handL.position.y)*0.2;
+    anim.handR.position.y += (0.8-anim.handR.position.y)*0.2;
     anim.forearmL.rotation.x += (Math.PI/2.6-anim.forearmL.rotation.x)*0.2;
     anim.string.rotation.x *= 0.8;
     anim.string.position.z *= 0.8;
@@ -764,6 +771,7 @@ function update(dt){
       const dx=b.mesh.position.x-playerPos.x, dz=b.mesh.position.z-playerPos.z;
       if(Math.hypot(dx,dz)<0.5){
         b.dead=true;
+        scene.remove(b.mesh);
         run.hp-=8;
         if(run.hp<0) run.hp=0;
       }
