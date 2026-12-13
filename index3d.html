@@ -695,6 +695,9 @@ function update(dt){
     }
   }
 
+  // mirusių monsterų valymas
+  enemies3D = enemies3D.filter(e=>!e.dead);
+
   // LANKO GYNOS animacija (po šaudymo)
   const shootAge = t - anim.lastShoot;
   if(shootAge < 0.35){
@@ -738,6 +741,12 @@ function update(dt){
           if(e.hp<=0){
             e.dead=true; run.score+=e.def.score;
             scene.remove(e.group);
+            // visos likusios strėlės, skriejančios link šio monstero, dingsta
+            for(const b2 of bullets3D){
+              if(b2.dead || b2.enemy) continue;
+              const d2=Math.hypot(b2.mesh.position.x-e.x, b2.mesh.position.z-e.z);
+              if(d2<3){ scene.remove(b2.mesh); b2.dead=true; }
+            }
           }
           break;
         }
