@@ -113,9 +113,21 @@ function init3D(){
     scene.add(m);
   }
 
-  // Žaidėjas — realistiškas žmogus su lanku
+  /* ============================================================
+     ŽAIDĖJAS — hierarchinis „pivot" rigas
+
+     player3D
+      ├─ legL / legR  (klubas) → thigh → kneeL/kneeR → shin + boot
+      ├─ torso (grupė)         → torsoMesh, belt, shoulders, head(grupė)
+      ├─ rightArmGroup (petys) → upperArmR, forearmR, handR, bowGroup
+      │                          └─ bowPivot(bowCurve), tipTop, tipBottom,
+      │                             string, arrowGroup(shaft, head, fletch)
+      └─ leftArmGroup (petys)  → upperArmL, leftElbowGroup → forearmL + handL
+
+     Viską saugome TIESIOGIOMIS nuorodomis — jokių children[index] paieškų.
+     ============================================================ */
   player3D = new THREE.Group();
-  
+
   // Medžiagos
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.7 });
   const tunicMat = new THREE.MeshStandardMaterial({ color: 0x3f51b5, roughness: 0.6 });
@@ -127,119 +139,131 @@ function init3D(){
   const arrowMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.5 });
   const arrowTipMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.8, roughness: 0.2 });
 
-  // KOJOS (ilgesnės, su batais)
-  for(const sx of [-1,1]){
-    // šlaunis
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.35, 8), pantsMat);
-    thigh.position.set(sx*0.12, 0.35, 0);
-    thigh.castShadow = true;
-    player3D.add(thigh);
-    // blauzda
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.35, 8), pantsMat);
-    shin.position.set(sx*0.12, 0.05, 0);
-    shin.castShadow = true;
-    player3D.add(shin);
-    // batas
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.2), bootsMat);
-    boot.position.set(sx*0.12, -0.1, 0.03);
-    boot.castShadow = true;
-    player3D.add(boot);
-  }
+  /* ---------- KOJOS: klubo pivot → šlaunis → kelio pivot → blauzda + batas ---------- */
+  function makeLeg(side){ // side: -1 = kairė, +1 = dešinė
+    const hip = new THREE.Group();
+    hip.position.set(side*0.12, 0.52, 0);
+    player3D.add(hip);
 
-  // KŪNAS (tunika, realistiškesnė forma)
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.5, 12), tunicMat);
-  torso.position.y = 0.75;
-  torso.castShadow = true;
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.35, 8), pantsMat);
+    thigh.position.set(0, -0.17, 0);
+    thigh.castShadow = true;
+    hip.add(thigh);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.35, 0);
+    hip.add(knee);
+
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.35, 8), pantsMat);
+    shin.position.set(0, -0.17, 0);
+    shin.castShadow = true;
+    knee.add(shin);
+
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.2), bootsMat);
+    boot.position.set(0, -0.35, 0.04);
+    boot.castShadow = true;
+    knee.add(boot);
+
+    return { hip:hip, thigh:thigh, knee:knee, shin:shin, boot:boot };
+  }
+  const legL = makeLeg(-1);
+  const legR = makeLeg( 1);
+
+  /* ---------- KŪNAS (grupė, kad galėtų suktis apie klubus) ---------- */
+  const torso = new THREE.Group();
+  torso.position.set(0, 0.75, 0);
   player3D.add(torso);
-  
+
+  const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.5, 12), tunicMat);
+  torsoMesh.castShadow = true;
+  torso.add(torsoMesh);
+
   // diržas
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 16), new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.6 }));
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 16),
+    new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.6 }));
   belt.rotation.x = Math.PI/2;
-  belt.position.y = 0.55;
-  player3D.add(belt);
-  
+  belt.position.y = -0.2;
+  torso.add(belt);
+
   // petys (šiek tiek platesni)
   const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), tunicMat);
   shoulders.scale.set(1.3, 0.6, 1);
-  shoulders.position.y = 0.95;
+  shoulders.position.y = 0.2;
   shoulders.castShadow = true;
-  player3D.add(shoulders);
+  torso.add(shoulders);
 
-  // GALVA (realistiškesnė forma)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), skinMat);
-  head.position.y = 1.25;
-  head.scale.set(1, 1.1, 0.95);
-  head.castShadow = true;
-  player3D.add(head);
-  
+  /* ---------- GALVA (grupė) ---------- */
+  const head = new THREE.Group();
+  head.position.set(0, 0.5, 0);
+  torso.add(head);
+
+  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), skinMat);
+  headMesh.scale.set(1, 1.1, 0.95);
+  headMesh.castShadow = true;
+  head.add(headMesh);
+
   // plaukai (Trumpi, rudi)
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16, 0, Math.PI*2, 0, Math.PI*0.55), hairMat);
-  hair.position.y = 1.28;
+  hair.position.y = 0.03;
   hair.castShadow = true;
-  player3D.add(hair);
-  
+  head.add(hair);
+
   // akiniai (akys)
   const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 });
   const irisMat = new THREE.MeshStandardMaterial({ color: 0x2196f3, roughness: 0.2 });
   const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.1 });
   for(const sx of [-1,1]){
     const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeWhiteMat);
-    eyeWhite.position.set(sx*0.07, 1.25, 0.15);
-    player3D.add(eyeWhite);
+    eyeWhite.position.set(sx*0.07, 0, 0.15);
+    head.add(eyeWhite);
     const iris = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), irisMat);
-    iris.position.set(sx*0.07, 1.25, 0.17);
-    player3D.add(iris);
+    iris.position.set(sx*0.07, 0, 0.17);
+    head.add(iris);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), pupilMat);
-    pupil.position.set(sx*0.07, 1.25, 0.185);
-    player3D.add(pupil);
+    pupil.position.set(sx*0.07, 0, 0.185);
+    head.add(pupil);
   }
-  
+
   // nosys
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 6), skinMat);
   nose.rotation.x = Math.PI/2;
-  nose.position.set(0, 1.2, 0.18);
-  player3D.add(nose);
-  
-  // burna (šypsena)
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.015, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 }));
-  mouth.rotation.x = Math.PI/2;
-  mouth.position.set(0, 1.12, 0.16);
-  player3D.add(mouth);
+  nose.position.set(0, -0.05, 0.18);
+  head.add(nose);
 
-  // DEŠINĖ RANKA (laiko lanką — ištiesta tiesiai į priekį)
+  // burna (šypsena)
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.015, 6, 12, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 }));
+  mouth.rotation.x = Math.PI/2;
+  mouth.position.set(0, -0.13, 0.16);
+  head.add(mouth);
+
+  /* ---------- DEŠINĖ RANKA + LANKAS (peties pivot) ---------- */
+  const rightArmGroup = new THREE.Group();
+  rightArmGroup.position.set(0.26, 0.94, 0.02);
+  player3D.add(rightArmGroup);
+
   const upperArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
-  upperArmR.rotation.x = Math.PI/2;
-  upperArmR.position.set(0.24, 0.9, 0.18);
-  player3D.add(upperArmR);
+  upperArmR.rotation.x = Math.PI/2;          // ištiesta į priekį (+z)
+  upperArmR.position.set(0, 0, 0.15);
+  upperArmR.castShadow = true;
+  rightArmGroup.add(upperArmR);
 
   const forearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), skinMat);
   forearmR.rotation.x = Math.PI/2;
-  forearmR.position.set(0.22, 0.88, 0.42);
-  player3D.add(forearmR);
+  forearmR.position.set(0, -0.02, 0.42);
+  forearmR.castShadow = true;
+  rightArmGroup.add(forearmR);
 
   const handR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
-  handR.position.set(0.12, 0.8, 0.5);
-  player3D.add(handR);
+  handR.position.set(0, -0.02, 0.56);        // alkūnės galas
+  handR.castShadow = true;
+  rightArmGroup.add(handR);
 
-  // KAIRĖ RANKA (traukia lanko gyną — sulenktas alkūnė prie veido)
-  const upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
-  upperArmL.rotation.x = Math.PI/3;
-  upperArmL.rotation.z = Math.PI/5;
-  upperArmL.position.set(-0.24, 0.9, 0.1);
-  player3D.add(upperArmL);
-
-  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.25, 8), skinMat);
-  forearmL.rotation.x = Math.PI/2.6;
-  forearmL.rotation.z = -Math.PI/8;
-  forearmL.position.set(-0.1, 0.92, 0.28);
-  player3D.add(forearmL);
-
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
-  handL.position.set(0.02, 0.9, 0.42);
-  player3D.add(handL);
-
-  // LANKAS — vertikali XY plokštumoje, priešais krūtinę, dešinė ranka laiko vidurį
+  // LANKAS — pririštas TIESIAI prie dešinės rankos delno,
+  // todėl ranka ir lankas niekada neišsiskiria.
   const bowGroup = new THREE.Group();
+  bowGroup.position.copy(handR.position);
+  rightArmGroup.add(bowGroup);
 
   // lanko lenkta dalis: lankas VERTIKALUS — galai viršuje/apačioje (±y),
   // lankas išlenktas į PRIEKĮ (+z). Naudojame pivot grupę, kad pasukimas būtų tikslus.
@@ -264,16 +288,21 @@ function init3D(){
   string.position.set(0, 0, 0);
   bowGroup.add(string);
 
-  // rodyklė (žiūri į priekį +z)
+  // STRĖLĖ — visa (kotilas + antgalis + plunksnos) vienoje grupėje,
+  // kad traukiant gyną atsitrauktų VISKA kartu.
+  const arrowGroup = new THREE.Group();
+  arrowGroup.position.set(0, 0, 0);
+  bowGroup.add(arrowGroup);
+
   const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.55, 6), arrowMat);
   arrowShaft.rotation.x = Math.PI/2;
   arrowShaft.position.set(0, 0, 0.15);
-  bowGroup.add(arrowShaft);
+  arrowGroup.add(arrowShaft);
 
   const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), arrowTipMat);
   arrowHead.rotation.x = Math.PI/2;
   arrowHead.position.set(0, 0, 0.46);
-  bowGroup.add(arrowHead);
+  arrowGroup.add(arrowHead);
 
   // plunksnos gale
   const fletchMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.6, side: THREE.DoubleSide });
@@ -281,34 +310,77 @@ function init3D(){
     const fletch = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.12), fletchMat);
     fletch.rotation.z = rot;
     fletch.position.z = -0.1;
-    bowGroup.add(fletch);
+    arrowGroup.add(fletch);
   }
 
-  // lankas prie dešinės rankos, priešais krūtinę
-  bowGroup.position.set(0.2, 0.86, 0.58);
-  player3D.add(bowGroup);
+  /* ---------- KAIRĖ RANKA (peties pivot + alkūnės pivot) ---------- */
+  const leftArmGroup = new THREE.Group();
+  leftArmGroup.position.set(-0.26, 0.94, 0.02);
+  player3D.add(leftArmGroup);
+
+  const upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
+  upperArmL.rotation.x = Math.PI/2.2;
+  upperArmL.rotation.z = -Math.PI/8;
+  upperArmL.position.set(0.08, -0.03, 0.12);
+  upperArmL.castShadow = true;
+  leftArmGroup.add(upperArmL);
+
+  const leftElbowGroup = new THREE.Group();
+  leftElbowGroup.position.set(0.16, -0.06, 0.24);
+  leftArmGroup.add(leftElbowGroup);
+
+  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), skinMat);
+  forearmL.rotation.x = Math.PI/2;
+  forearmL.rotation.z = -Math.PI/5;
+  forearmL.position.set(0.15, 0.01, 0.15);
+  forearmL.castShadow = true;
+  leftElbowGroup.add(forearmL);
+
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
+  handL.position.set(0.30, 0.02, 0.30);      // prie lanko gynos
+  handL.castShadow = true;
+  leftElbowGroup.add(handL);
 
   // švytėjimas po žaidėju
   const glowLight = new THREE.PointLight(0x40c4ff, 0.6, 3);
   glowLight.position.set(0, 0.5, 0);
   player3D.add(glowLight);
 
-  // ANIMACIJŲ kintamieji (saugomi group'e, kad update galėtų juos judinti)
+  /* ---------- ANIMACIJŲ nuorodos (TIESIOGIOS, jokių children[index] paieškų!) ---------- */
   player3D.userData.anim = {
-    walkPhase: 0,        // einant kojų fazė
-    drawPhase: 0,        // lanko gynos traukimo fazė (0-1)
-    isMoving: false,
-    lastShoot: 0,
-    bowGroup: bowGroup,  // lanko group
-    string: string,      // gynas (tempžiama)
-    bowPivot: bowPivot,  // lanko pivot (pasukimui)
-    arrowShaft: arrowShaft, // rodyklė (atsitraukia šaudant)
-    handR: handR,        // dešinė ranka (laiko lanką)
-    handL: handL,        // kairė ranka (traukia gyną atgal)
-    forearmL: forearmL,
-    thighL: player3D.children[0], thighR: player3D.children[2],
-    shinL: player3D.children[1], shinR: player3D.children[3],
+    walkPhase: 0,          // einant kojų fazė
+    lastShoot: -10,        // paskutinio šūvio laiko žymė
+    baseY: 0.23,           // modelio pakėlimas, kad batai liestų grindis
+
+    // kojos
+    legL: legL.hip, legR: legR.hip,
+    kneeL: legL.knee, kneeR: legR.knee,
+    thighL: legL.thigh, thighR: legR.thigh,
+    shinL: legL.shin, shinR: legR.shin,
+
+    // kūnas / galva
     torso: torso, head: head,
+
+    // rankos
+    rightArmGroup: rightArmGroup,
+    leftArmGroup: leftArmGroup,
+    leftElbowGroup: leftElbowGroup,
+    upperArmR: upperArmR, forearmR: forearmR, handR: handR,
+    upperArmL: upperArmL, forearmL: forearmL, handL: handL,
+
+    // lankas
+    bowGroup: bowGroup,
+    bowPivot: bowPivot,
+    string: string,
+    arrowGroup: arrowGroup,
+    arrowShaft: arrowShaft,
+    arrowHead: arrowHead,
+
+    // pradinės padėtys (kad animacija visada grįžtų į teisingą vietą)
+    base: {
+      leftElbowZ: leftElbowGroup.position.z,
+      rightArmZ:  rightArmGroup.position.z,
+    }
   };
 
 /* ---------- Monsteras 3D ---------- */
@@ -528,6 +600,9 @@ cv.addEventListener('mouseup',onUp);
 
 /* ---------- Atnaujinimas ---------- */
 function update(dt){
+  const anim = player3D.userData.anim;
+  const t = performance.now()*0.001;
+
   // žaidėjo judesys iš jungštiko (judama jungštiko kryptimi,
   // bet korpusas pasisuka link artimiausio priešo — žr. šaudymo bloką)
   if(stick.active && stick.power>0.05){
@@ -541,57 +616,11 @@ function update(dt){
   playerPos.x=clamp(playerPos.x,-ROOM_W/2+0.6,ROOM_W/2-0.6);
   playerPos.z=clamp(playerPos.z,-ROOM_H/2+0.6,ROOM_H/2-0.6);
 
-  // 3D pozicija ir pasukimas
-  player3D.position.x=playerPos.x;
-  player3D.position.z=playerPos.z;
-  player3D.rotation.y=-playerAngle+Math.PI/2;
-  
-  // ANIMACIJOS
-  const anim = player3D.userData.anim;
-  const t=performance.now()*0.001;
-  const isMoving = stick.active && stick.power>0.05;
-  anim.isMoving = isMoving;
-  
-  if(isMoving){
-    // ĖJIMO animacija: kojos juda pirmyn-atgal
-    anim.walkPhase += dt*10; // greitis priklauso nuo dt
-    const legSwing = Math.sin(anim.walkPhase)*0.4; // kojų svyravimas (radianai)
-    const armSwing = Math.sin(anim.walkPhase+Math.PI)*0.3; // rankų svyravimas (priešingai fazėje)
-    
-    // kairė koja
-    anim.thighL.rotation.x = legSwing;
-    anim.shinL.rotation.x = Math.max(0, -legSwing*0.5);
-    // dešinė koja (priešinga fazei)
-    anim.thighR.rotation.x = -legSwing;
-    anim.shinR.rotation.x = Math.max(0, legSwing*0.5);
-    
-    // švelnus kūno svyravimas einant
-    anim.torso.rotation.z = Math.sin(anim.walkPhase*2)*0.05;
-    anim.head.rotation.z = Math.sin(anim.walkPhase*2)*0.03;
-    // rankos + lankas švelniai svyruoja einant (kad ne „sklistų ore")
-    const armBob = Math.sin(anim.walkPhase)*0.08;
-    anim.handR.position.y = 0.8 + armBob;
-    anim.handL.position.y = 0.9 + Math.sin(anim.walkPhase+Math.PI)*0.04;
-    anim.forearmL.rotation.x = Math.PI/2.6 + Math.sin(anim.walkPhase+Math.PI)*0.08;
-    // LANKAS juda kartu su dešine ranka (plaukuoja einant)
-    anim.bowGroup.position.y = 0.86 + armBob;
-    anim.bowGroup.rotation.z = Math.sin(anim.walkPhase)*0.12;
-    
-    // šuoliavimas (visas modelis šiek tiek kyla/nuleidžia)
-    player3D.position.y = Math.abs(Math.sin(anim.walkPhase))*0.05;
-  } else {
-    // stovint — kojos grįžta į padėtį, švelnus kvėpavimas
-    anim.thighL.rotation.x *= 0.9;
-    anim.shinL.rotation.x *= 0.9;
-    anim.thighR.rotation.x *= 0.9;
-    anim.shinR.rotation.x *= 0.9;
-    anim.torso.rotation.z *= 0.9;
-    anim.head.rotation.z *= 0.9;
-    player3D.position.y = Math.sin(t*2)*0.02; // švelnus kvėpavimas
-  }
-
-  // ŠAUDYMAS — automatiškai į artimiausią priešą
-  // randam artimiausią gyvą monsterą
+  /* ============================================================
+     ŠAUDYMAS — automatiškai į artimiausią priešą
+     (vykdomas PRIEŠ animaciją, kad šio kadro šūvio fazė jau
+      būtų žinoma ir animacija jos ne „peršoktų")
+     ============================================================ */
   let target=null, tDist=1e9;
   for(const e of enemies3D){
     if(e.dead) continue;
@@ -606,7 +635,7 @@ function update(dt){
   shootT-=dt;
   if(shootT<=0 && target){
     shootT=0.55;
-    // ŠAUDYMO animacija: kairė ranka traukia gyną atgal
+    // ŠAUDYMO animacijos žymė
     anim.lastShoot = t;
     const ang=Math.atan2(target.z-playerPos.z, target.x-playerPos.x);
     const b=new THREE.Group();
@@ -638,6 +667,143 @@ function update(dt){
     bullets3D.push({ mesh:b, vx:Math.cos(ang)*14, vz:Math.sin(ang)*14, life:3 });
   }
 
+  // 3D pozicija ir pasukimas
+  player3D.position.x=playerPos.x;
+  player3D.position.z=playerPos.z;
+  player3D.rotation.y=-playerAngle+Math.PI/2;
+
+  /* ============================================================
+     ŽAIDĖJO ANIMACIJA
+     1) einos / stovėjimo POZŲ TIKSLAI
+     2) šaudymo (gynos traukimo) sluoksnis — UŽDEDAMAS ant pozo
+     3) sklandus priartėjimas (lerp) prie galutinių reikšmių
+     JOKIŲ „else" perrašymų — viskas sudedama, niekas nesinaikina.
+     ============================================================ */
+  const isMoving = stick.active && stick.power>0.05;
+  anim.isMoving = isMoving;
+
+  // ---- 1) pozos tikslai ----
+  let legSwing=0, kneeLT=0.06, kneeRT=0.06;
+  let torsoYawT=0, torsoRollT=0, headYawT=0, headRollT=0;
+  let rArmXT=0, rArmYT=0, rArmZT=0;   // dešinė ranka (su lanku)
+  let lArmXT=0, lArmYT=0, lArmZT=0;   // kairė ranka
+  let elbowXT=0.12, elbowPullT=0;     // kairės alkūnės lankstymas / atitraukimas
+  let bowRollT=0;                     // lanko pasvyrimas (matomumas iš viršaus)
+  let bobT=0;                         // kūno pakilimas
+
+  if(isMoving){
+    // ĖJIMAS: kojos juda iš klubų pivot'ų (stipriai, kad matytųsi iš viršaus)
+    anim.walkPhase += dt*10;
+    const p = anim.walkPhase;
+
+    legSwing = Math.sin(p)*0.65;
+    kneeLT = 0.10 + Math.max(0, -legSwing)*0.75;   // kelio lankstymas atsitiesiant
+    kneeRT = 0.10 + Math.max(0,  legSwing)*0.75;
+
+    // kūnas sukasi / svyruoja
+    torsoYawT  = Math.sin(p)*0.13;
+    torsoRollT = Math.sin(p*2)*0.05;
+    headYawT   = -Math.sin(p)*0.07;
+    headRollT  = Math.sin(p*2)*0.035;
+
+    // DEŠINĖ RANKA SU LANKU — ryškiai juda (rotation y/x/z),
+    // kad iš viršaus aiškiai matytųsi lanko mostavimas
+    rArmYT = Math.sin(p+Math.PI)*0.22;
+    rArmXT = Math.sin(p)*0.16;
+    rArmZT = Math.sin(p+Math.PI)*0.12;
+    bowRollT = Math.sin(p+Math.PI)*0.14;
+
+    // KAIRĖ RANKA — priešingomis fazėmis (natūralus žingsnio palydovas)
+    lArmXT = Math.sin(p)*0.22;
+    lArmYT = Math.sin(p+Math.PI)*0.16;
+    lArmZT = Math.sin(p)*0.12;
+    elbowXT = 0.12 + Math.max(0, Math.sin(p+Math.PI))*0.2;
+
+    bobT = Math.abs(Math.sin(p))*0.06;
+  } else {
+    // STOVINT: viskas grįžta link 0 + švelnus kvėpavimo svyravimas
+    const br  = Math.sin(t*2);
+    const br2 = Math.sin(t*2 + 0.6);
+    rArmXT = br*0.035;  rArmYT = br2*0.03;  rArmZT = br*0.03;
+    lArmXT = br2*0.035; lArmYT = -br*0.03;  lArmZT = -br2*0.03;
+    elbowXT = 0.12 + br*0.03;
+    bowRollT = br*0.03;
+    torsoYawT = br2*0.02; torsoRollT = br*0.02;
+    headYawT = br*0.02;   headRollT = br2*0.02;
+    bobT = br*0.02;
+  }
+
+  // ---- 2) ŠAUDYMO sluoksnis (0..1) — uždedamas ant einos/stovėjimo pozo ----
+  const shootAge = t - anim.lastShoot;
+  let draw = 0;
+  if(shootAge >= 0 && shootAge < 0.35){
+    // traukimo fazė (0–0.15s) → paleidimo fazė (0.15–0.35s)
+    const raw = shootAge < 0.15 ? shootAge/0.15 : Math.max(0, 1-(shootAge-0.15)/0.2);
+    draw = raw*raw*(3-2*raw); // smoothstep — sklandus įtempimas/atsileidimas
+  }
+
+  // kairė ranka traukia gyną atgal (link veido / į centrą)
+  lArmYT += draw*0.50;
+  lArmXT -= draw*0.22;
+  lArmZT -= draw*0.18;
+  elbowXT += draw*0.55;
+  elbowPullT = -draw*0.12;
+  // dešinė ranka — švelnus atšokimas (recoil) iššovimo momentu
+  rArmXT -= draw*0.18;
+  rArmZT += draw*0.08;
+
+  // ---- 3) sklandus priartėjimas prie tikslų ----
+  const k  = 1 - Math.exp(-dt*16);  // kojos / kūnas
+  const kk = 1 - Math.exp(-dt*24);  // rankos / lankas (greičiau)
+
+  // kojos nuo klubų
+  anim.legL.rotation.x += ( legSwing - anim.legL.rotation.x)*k;
+  anim.legR.rotation.x += (-legSwing - anim.legR.rotation.x)*k;
+  anim.kneeL.rotation.x += (kneeLT - anim.kneeL.rotation.x)*k;
+  anim.kneeR.rotation.x += (kneeRT - anim.kneeR.rotation.x)*k;
+
+  // kūnas + galva
+  anim.torso.rotation.y += (torsoYawT  - anim.torso.rotation.y)*k;
+  anim.torso.rotation.z += (torsoRollT - anim.torso.rotation.z)*k;
+  anim.head.rotation.y  += (headYawT   - anim.head.rotation.y)*k;
+  anim.head.rotation.z  += (headRollT  - anim.head.rotation.z)*k;
+
+  // dešinė ranka (visas peties pivot'as → kartu juda ir lankas)
+  anim.rightArmGroup.rotation.x += (rArmXT - anim.rightArmGroup.rotation.x)*kk;
+  anim.rightArmGroup.rotation.y += (rArmYT - anim.rightArmGroup.rotation.y)*kk;
+  anim.rightArmGroup.rotation.z += (rArmZT - anim.rightArmGroup.rotation.z)*kk;
+
+  // kairė ranka
+  anim.leftArmGroup.rotation.x += (lArmXT - anim.leftArmGroup.rotation.x)*kk;
+  anim.leftArmGroup.rotation.y += (lArmYT - anim.leftArmGroup.rotation.y)*kk;
+  anim.leftArmGroup.rotation.z += (lArmZT - anim.leftArmGroup.rotation.z)*kk;
+  anim.leftElbowGroup.rotation.x += (elbowXT - anim.leftElbowGroup.rotation.x)*kk;
+
+  // kūno pakilimas (batai visada liečia grindis)
+  player3D.position.y = anim.baseY + bobT;
+
+  // ---- 4) LANKAS / GYNA / STRĖLĖ (nepriklauso nuo einos pozo) ----
+  const base = anim.base;
+  anim.leftElbowGroup.position.z = base.leftElbowZ + elbowPullT;
+  anim.rightArmGroup.position.z  = base.rightArmZ  + draw*0.03;
+
+  // lanko pasvyrimas einant (papildomas matomumas iš viršaus)
+  anim.bowGroup.rotation.z += (bowRollT - anim.bowGroup.rotation.z)*kk;
+
+  // visa strėlė atsitraukia kartu (kotilas + antgalis + plunksnos)
+  anim.arrowGroup.position.z += (-draw*0.16 - anim.arrowGroup.position.z)*kk;
+
+  // gynas: tempžiama atgal + įtempiama
+  anim.string.position.z += (-draw*0.12 - anim.string.position.z)*kk;
+  anim.string.rotation.x += (draw*0.28 - anim.string.rotation.x)*kk;
+  anim.string.scale.y    += ((1 - draw*0.06) - anim.string.scale.y)*kk;
+
+  // lankas susispaudžia (medienos įtempimas)
+  const bSquash = 1 - draw*0.06;
+  anim.bowPivot.scale.x += (bSquash - anim.bowPivot.scale.x)*kk;
+  anim.bowPivot.scale.y += (bSquash - anim.bowPivot.scale.y)*kk;
+  anim.bowPivot.scale.z += ((1 + draw*0.12) - anim.bowPivot.scale.z)*kk;
+
   // MONSTRŲ atnaujinimas + animacijos
   for(const e of enemies3D){
     if(e.dead) continue;
@@ -656,13 +822,13 @@ function update(dt){
         e.z+=Math.sin(ang)*e.def.speed*dt;
       }
       // ĖJIMO/BĖGIMO animacija
-      const legSwing=Math.sin(e.animPhase*12)*0.5;
-      e.parts.legs[0].rotation.x=legSwing;
-      e.parts.legs[1].rotation.x=-legSwing;
+      const legSwingE=Math.sin(e.animPhase*12)*0.5;
+      e.parts.legs[0].rotation.x=legSwingE;
+      e.parts.legs[1].rotation.x=-legSwingE;
       if(e.parts.arms.length===2 && e.def.type==='skeleton'){
         // skeleto rankos mostuoja
-        e.parts.arms[0].rotation.x=-legSwing*0.6;
-        e.parts.arms[1].rotation.x=legSwing*0.6;
+        e.parts.arms[0].rotation.x=-legSwingE*0.6;
+        e.parts.arms[1].rotation.x=legSwingE*0.6;
       }
       // šuoliavimas
       e.group.position.y=Math.abs(Math.sin(e.animPhase*12))*0.08;
@@ -711,38 +877,6 @@ function update(dt){
 
   // mirusių monsterų valymas
   enemies3D = enemies3D.filter(e=>!e.dead);
-
-  // LANKO GYNOS animacija (po šaudymo)
-  const shootAge = t - anim.lastShoot;
-  if(shootAge < 0.35){
-    // traukimo fazė (0-0.15s): kairė ranka ir gynas tempia atgal
-    // paleidimo fazė (0.15-0.35s): viskas grįžta
-    const drawAmount = shootAge < 0.15 ? shootAge/0.15 : Math.max(0, 1-(shootAge-0.15)/0.2);
-    // kairė ranka traukia atgal (link veido)
-    anim.handL.position.z = 0.42 - drawAmount*0.18;
-    anim.handL.position.x = 0.02 - drawAmount*0.05;
-    anim.forearmL.rotation.x = Math.PI/2.6 + drawAmount*0.25;
-    // gynas: pasukamas link rankos (vizualus įtempimas)
-    anim.string.rotation.x = drawAmount*0.35;
-    anim.string.position.z = -drawAmount*0.08;
-    // lankas šiek tiek susispaudžia (įtempimas)
-    anim.bowPivot.scale.set(1-drawAmount*0.08, 1, 1);
-    // rodyklė šiek tiek atsitraukia
-    anim.arrowShaft.position.z = 0.15 - drawAmount*0.1;
-  } else {
-    // grįžta į pradinę padėtį
-    anim.handL.position.z += (0.42-anim.handL.position.z)*0.2;
-    anim.handL.position.x += (0.02-anim.handL.position.x)*0.2;
-    anim.handL.position.y += (0.9-anim.handL.position.y)*0.2;
-    anim.handR.position.y += (0.8-anim.handR.position.y)*0.2;
-    anim.bowGroup.position.y += (0.86-anim.bowGroup.position.y)*0.2;
-    anim.bowGroup.rotation.z *= 0.8;
-    anim.forearmL.rotation.x += (Math.PI/2.6-anim.forearmL.rotation.x)*0.2;
-    anim.string.rotation.x *= 0.8;
-    anim.string.position.z *= 0.8;
-    anim.bowPivot.scale.x += (1-anim.bowPivot.scale.x)*0.2;
-    anim.arrowShaft.position.z += (0.15-anim.arrowShaft.position.z)*0.2;
-  }
 
   // kulkų judesys + pataikymai
   for(const b of bullets3D){
