@@ -13,6 +13,43 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "assets"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def make_tex_mat(name, pattern_fn, size=64, roughness=0.5, metallic=0.0, emit_strength=0.0):
+    """Generates a real packed procedural RGBA texture and binds it to Principled BSDF."""
+    img = bpy.data.images.new(name=f"{name}_tex", width=size, height=size, alpha=False)
+    pixels = [0.0] * (size * size * 4)
+    for y in range(size):
+        v = y / float(size)
+        for x in range(size):
+            u = x / float(size)
+            r, g, b = pattern_fn(u, v)
+            idx = (y * size + x) * 4
+            pixels[idx] = max(0.0, min(1.0, r))
+            pixels[idx + 1] = max(0.0, min(1.0, g))
+            pixels[idx + 2] = max(0.0, min(1.0, b))
+            pixels[idx + 3] = 1.0
+    img.pixels.foreach_set(pixels)
+    img.pack()
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tex_node = nt.nodes.new("ShaderNodeTexImage")
+    tex_node.image = img
+    if bsdf:
+        nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
+        if "Roughness" in bsdf.inputs:
+            bsdf.inputs["Roughness"].default_value = roughness
+        if "Metallic" in bsdf.inputs:
+            bsdf.inputs["Metallic"].default_value = metallic
+        if emit_strength > 0:
+            if "Emission Color" in bsdf.inputs:
+                nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = emit_strength
+    return mat
+
+
 def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -224,14 +261,147 @@ def build_void_overlord():
     export_glb("void_overlord")
 
 
+def build_fire_elemental():
+    reset_scene()
+    def fire_pat(u, v):
+        w = math.sin(u * 18.8 + math.sin(v * 12.5) * 1.5) * 0.5 + 0.5
+        return (1.0, 0.25 + 0.55 * w, 0.04 + 0.15 * w * v)
+    plasma = make_tex_mat("FirePlasma", fire_pat, roughness=0.25, emit_strength=1.4)
+    ember = make_mat("Ember", (1.0, 0.88, 0.15, 1.0), emit_rgba=(1.0, 0.78, 0.1, 1.0), emit_strength=2.5)
+    char = make_mat("Char", (0.18, 0.08, 0.06, 1.0), roughness=0.9)
+    add_ico((0, 0, 0.82), 0.38, plasma, subdiv=2)
+    add_cyl((0, 0, 1.28), 0.26, 0.02, 0.45, ember, verts=7)
+    for i in range(4):
+        a = i * math.pi / 2
+        add_box((math.cos(a) * 0.46, math.sin(a) * 0.46, 0.72), (0.16, 0.16, 0.28), char, rot=(0.3, 0.2, a))
+    for sx in (-1, 1):
+        add_sphere((sx * 0.13, -0.34, 0.86), 0.07, ember, segs=8)
+    export_glb("fire_elemental")
+
+
+def build_lava_brute():
+    reset_scene()
+    def magma_rock(u, v):
+        crack = abs(math.sin(u * 25.0 + math.cos(v * 20.0) * 1.8) * math.cos(v * 22.0))
+        if crack < 0.12:
+            return (1.0, 0.38, 0.04)
+        return (0.20 + 0.06 * crack, 0.11 + 0.03 * crack, 0.10)
+    rock = make_tex_mat("MagmaRock", magma_rock, roughness=0.85, emit_strength=0.35)
+    lava = make_mat("LavaGlow", (1.0, 0.40, 0.03, 1.0), emit_rgba=(1.0, 0.35, 0.02, 1.0), emit_strength=2.8)
+    add_box((0, 0, 0.82), (0.86, 0.64, 0.82), rock, bevel=0.06)
+    add_ico((0, -0.32, 0.86), 0.22, lava, subdiv=1)
+    add_box((0, -0.06, 1.36), (0.44, 0.42, 0.36), rock, bevel=0.04)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.11, -0.26, 1.38), 0.065, lava, segs=8)
+        add_box((sx * 0.24, 0, 0.22), (0.26, 0.30, 0.44), rock, bevel=0.03)
+        add_box((sx * 0.60, -0.10, 0.76), (0.28, 0.30, 0.54), rock, bevel=0.04)
+        add_cyl((sx * 0.38, 0.08, 1.28), 0.10, 0.02, 0.28, lava, rot=(0, sx * 0.4, 0), verts=5)
+    export_glb("lava_brute")
+
+
+def build_ice_golem():
+    reset_scene()
+    def frost_pat(u, v):
+        f = (math.sin(u * 30.0) * math.sin(v * 30.0)) * 0.5 + 0.5
+        return (0.35 + 0.45 * f, 0.78 + 0.18 * f, 0.92 + 0.08 * f)
+    ice = make_tex_mat("FrostArmor", frost_pat, roughness=0.18, metallic=0.25, emit_strength=0.25)
+    core = make_mat("IceCore", (0.1, 0.92, 1.0, 1.0), emit_rgba=(0.0, 0.88, 1.0, 1.0), emit_strength=2.4)
+    add_ico((0, 0, 0.78), 0.46, ice, subdiv=1)
+    add_ico((0, -0.36, 0.80), 0.18, core, subdiv=1)
+    for i in range(4):
+        a = i * math.pi / 2 + 0.4
+        add_cyl((math.cos(a) * 0.26, math.sin(a) * 0.26, 1.24), 0.10, 0.01, 0.42, core, rot=(0.2, 0.2, a), verts=5)
+    for sx in (-1, 1):
+        add_cyl((sx * 0.22, 0, 0.22), 0.12, 0.14, 0.44, ice, verts=6)
+        add_box((sx * 0.48, -0.06, 0.74), (0.20, 0.22, 0.42), ice, bevel=0.03)
+    export_glb("ice_golem")
+
+
+def build_frost_wisp():
+    reset_scene()
+    def aurora_pat(u, v):
+        s = math.sin((u + v) * 20.0) * 0.5 + 0.5
+        return (0.45 + 0.35 * s, 0.85 + 0.12 * s, 1.0)
+    wisp = make_tex_mat("FrostAurora", aurora_pat, roughness=0.15, emit_strength=1.5)
+    ring_m = make_mat("IceHalo", (0.2, 0.95, 1.0, 1.0), emit_rgba=(0.2, 0.95, 1.0, 1.0), emit_strength=2.2)
+    add_sphere((0, 0, 0.85), 0.28, wisp, segs=12)
+    add_cyl((0, 0.14, 0.54), 0.03, 0.18, 0.44, wisp, rot=(-0.3, 0, 0), verts=7)
+    add_torus((0, 0, 0.85), 0.40, 0.035, ring_m, rot=(0.5, 0.3, 0))
+    for sx in (-1, 1):
+        add_sphere((sx * 0.09, -0.24, 0.88), 0.05, ring_m, segs=8)
+    export_glb("frost_wisp")
+
+
+def build_spore_spitter():
+    reset_scene()
+    def cap_pat(u, v):
+        # Bioluminescent spotted mushroom cap
+        gx = (u * 6.0) % 1.0 - 0.5
+        gy = (v * 6.0) % 1.0 - 0.5
+        d = math.hypot(gx, gy)
+        if d < 0.22:
+            return (0.92, 0.28, 1.0)
+        return (0.22, 0.58 + 0.15 * v, 0.14)
+    cap = make_tex_mat("SporeCap", cap_pat, roughness=0.45, emit_strength=0.45)
+    stem = make_mat("Stem", (0.78, 0.74, 0.62, 1.0), roughness=0.7)
+    eye = make_mat("Eye", (0.85, 1.0, 0.15, 1.0), emit_rgba=(0.75, 1.0, 0.1, 1.0), emit_strength=2.4)
+    add_cyl((0, 0, 0.32), 0.24, 0.18, 0.64, stem, verts=8)
+    add_cyl((0, 0, 0.78), 0.56, 0.10, 0.44, cap, verts=12)
+    add_sphere((0, 0, 0.94), 0.16, cap, segs=10)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.11, -0.19, 0.44), 0.06, eye, segs=8)
+    export_glb("spore_spitter")
+
+
+def build_thorn_stalker():
+    reset_scene()
+    def bark_pat(u, v):
+        stripe = math.sin(u * 40.0 + math.sin(v * 14.0)) * 0.5 + 0.5
+        return (0.10 + 0.08 * stripe, 0.32 + 0.22 * stripe, 0.12 + 0.06 * stripe)
+    bark = make_tex_mat("ThornBark", bark_pat, roughness=0.75)
+    thorn = make_mat("Thorn", (0.75, 0.15, 0.45, 1.0), emit_rgba=(0.75, 0.15, 0.45, 1.0), emit_strength=1.2)
+    eye = make_mat("Eye", (1.0, 0.2, 0.2, 1.0), emit_rgba=(1.0, 0.2, 0.2, 1.0), emit_strength=2.6)
+    add_cyl((0, 0, 0.62), 0.36, 0.16, 0.76, bark, verts=8)
+    add_sphere((0, -0.06, 1.04), 0.24, bark, segs=10)
+    for i in range(5):
+        a = i * math.pi * 2 / 5
+        add_cyl((math.cos(a) * 0.28, math.sin(a) * 0.28, 0.72), 0.07, 0.01, 0.32, thorn, rot=(math.sin(a)*0.8, -math.cos(a)*0.8, 0), verts=5)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.10, -0.25, 1.06), 0.06, eye, segs=8)
+        add_cyl((sx * 0.16, 0, 0.20), 0.07, 0.06, 0.40, bark, verts=6)
+    export_glb("thorn_stalker")
+
+
+def build_void_eye():
+    reset_scene()
+    def iris_pat(u, v):
+        vein = abs(math.sin(u * 35.0 + math.cos(v * 18.0) * 2.0))
+        return (0.28 + 0.35 * (1.0 - vein), 0.10 + 0.08 * vein, 0.55 + 0.35 * (1.0 - vein))
+    shell = make_tex_mat("VoidShell", iris_pat, roughness=0.25, emit_strength=0.65)
+    pupil = make_mat("VoidPupil", (1.0, 0.90, 0.20, 1.0), emit_rgba=(1.0, 0.85, 0.15, 1.0), emit_strength=3.0)
+    ring = make_mat("VoidRing", (0.65, 0.35, 1.0, 1.0), emit_rgba=(0.65, 0.35, 1.0, 1.0), emit_strength=2.4)
+    add_sphere((0, 0, 0.88), 0.38, shell, segs=14)
+    add_sphere((0, -0.32, 0.88), 0.16, pupil, segs=10)
+    add_torus((0, 0, 0.88), 0.52, 0.04, ring, rot=(0.8, 0.4, 0))
+    add_torus((0, 0, 0.88), 0.58, 0.03, ring, rot=(-0.6, 0.8, 0))
+    export_glb("void_eye")
+
+
 if __name__ == "__main__":
     build_wall_pillar()
     build_skeleton()
     build_spider()
     build_imp()
+    build_fire_elemental()
+    build_lava_brute()
+    build_ice_golem()
+    build_frost_wisp()
+    build_spore_spitter()
+    build_thorn_stalker()
+    build_void_eye()
     build_bone_king()
     build_magma_golem()
     build_ice_titan()
     build_thorn_queen()
     build_void_overlord()
-    print("ALL 9 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")
+    print("ALL 16 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")

@@ -44,16 +44,29 @@ function fireParallelArrows(x, z, ang, count) {
 function firePlayerArrow(x, z, ang) {
   const count = 1 + ((G.stats && G.stats.multishot) || 0);
   const diag = (G.stats && G.stats.diagonal) || 0;
+  const burstExtra = (G.stats && G.stats.burst) || 0;
 
-  // Lygiagrečios strėlės tiesiai į priekį (be vėduoklės)
-  fireParallelArrows(x, z, ang, count);
-  // Įstrižos strėlės taip pat dvigubinamos/dauginamos lygiagrečiai!
-  for (let d = 1; d <= diag; d++) {
-    const a = 0.34 * d;
-    fireParallelArrows(x, z, ang + a, count);
-    fireParallelArrows(x, z, ang - a, count);
+  function fireVolley(px, pz, a0) {
+    fireParallelArrows(px, pz, a0, count);
+    for (let d = 1; d <= diag; d++) {
+      const da = 0.34 * d;
+      fireParallelArrows(px, pz, a0 + da, count);
+      fireParallelArrows(px, pz, a0 - da, count);
+    }
+    if (typeof SFX !== 'undefined') SFX.shoot();
   }
-  if (typeof SFX !== 'undefined') SFX.shoot();
+
+  fireVolley(x, z, ang);
+  // Burst (viena paskui kitą per 0.085 s ta pačia kryptimi)
+  for (let b = 1; b <= burstExtra; b++) {
+    setTimeout(() => {
+      if (G.mode !== 'PLAY') return;
+      const aimA = (G.targetEnemy && !G.targetEnemy.dead)
+        ? Math.atan2(G.targetEnemy.z - G.playerPos.z, G.targetEnemy.x - G.playerPos.x)
+        : ang;
+      fireVolley(G.playerPos.x, G.playerPos.z, aimA);
+    }, b * 85);
+  }
 }
 
 const PROJ_TRAIL_COLORS = {

@@ -105,6 +105,7 @@ function resetRun(biomeIndex) {
     arrowSpeed: 14,
     critChance: m.crit * 0.01,
     multishot: 0,
+    burst: 0,
     diagonal: 0,
     bounce: 0,
     pierce: 0,

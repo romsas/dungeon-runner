@@ -50,8 +50,13 @@ const CARDS = [
   // ---------- RARE (6) ----------
   {
     id: 'double', rarity: 'rare', icon: '🔱',
-    name: 'Double Shot', desc: '+1 Front Arrow',
+    name: 'Front Arrow', desc: '+1 Parallel Arrow',
     apply: function () { G.stats.multishot += 1; }
+  },
+  {
+    id: 'burst', rarity: 'rare', icon: '🏹',
+    name: 'Multishot Burst', desc: '+1 Rapid Follow-up Shot',
+    apply: function () { G.stats.burst += 1; }
   },
   {
     id: 'diagonal', rarity: 'rare', icon: '✦',
