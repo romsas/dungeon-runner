@@ -336,9 +336,10 @@ function clearRoomMeshes() {
 
 function buildRoomMeshes(content) {
   for (const c of content.walls) {
+    const glb = typeof cloneAssetModel === 'function' ? cloneAssetModel('wall_pillar') : null;
     let m;
-    if (typeof cloneAssetModel === 'function' && cloneAssetModel('wall_pillar')) {
-      m = cloneAssetModel('wall_pillar');
+    if (glb) {
+      m = glb;
       m.scale.set(c.w, 1.2, c.d);
       m.position.set(c.x, 0, c.z);
     } else {

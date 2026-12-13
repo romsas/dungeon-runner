@@ -82,65 +82,6 @@ function getCurrentBiome() {
   return BIOMES[G.biomeIdx] || BIOMES[0];
 }
 
-// Builds a tileable stone-floor CanvasTexture from an array of shade colors.
-// (Guarded so an existing makeFloorTexture elsewhere is never clobbered.)
-if (typeof makeFloorTexture !== 'function') {
-  var makeFloorTexture = function (shades) {
-    var size = 256;
-    var canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    var ctx = canvas.getContext('2d');
-
-    var tiles = 4;
-    var ts = size / tiles;
-    var list = (shades && shades.length) ? shades : ['#2b2e3d'];
-
-    for (var ty = 0; ty < tiles; ty++) {
-      for (var tx = 0; tx < tiles; tx++) {
-        ctx.fillStyle = list[rndi(0, list.length - 1)];
-        ctx.fillRect(tx * ts, ty * ts, ts, ts);
-
-        // subtle per-tile speckle noise for texture
-        for (var i = 0; i < 26; i++) {
-          var a = rnd() * 0.08;
-          ctx.fillStyle = (rnd() > 0.5)
-            ? 'rgba(255,255,255,' + a.toFixed(3) + ')'
-            : 'rgba(0,0,0,' + (a * 1.4).toFixed(3) + ')';
-          ctx.fillRect(
-            tx * ts + rnd() * ts,
-            ty * ts + rnd() * ts,
-            1 + rnd() * 3,
-            1 + rnd() * 3
-          );
-        }
-      }
-    }
-
-    // grout lines between tiles
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.lineWidth = 3;
-    for (var g = 0; g <= tiles; g++) {
-      ctx.beginPath();
-      ctx.moveTo(g * ts, 0);
-      ctx.lineTo(g * ts, size);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, g * ts);
-      ctx.lineTo(size, g * ts);
-      ctx.stroke();
-    }
-
-    var tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 8);
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    tex.needsUpdate = true;
-    return tex;
-  };
-}
-
 // Applies a biome's colors to the scene, shared materials, and floor texture.
 function applyBiomeTheme(biome) {
   biome = biome || getCurrentBiome();

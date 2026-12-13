@@ -20,6 +20,7 @@ function handleUITap(px, py) {
 
 function initUIInput() {
   function onTap(e) {
+    if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
     const t = e.changedTouches ? e.changedTouches[0] : e;
     if (handleUITap(t.clientX, t.clientY)) {
       if (e.cancelable) e.preventDefault();
