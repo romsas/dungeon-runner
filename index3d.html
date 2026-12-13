@@ -538,9 +538,16 @@ let roomContent = { walls:[], waters:[] };
 let wallMeshes = [];
 let waterMeshes = [];
 
-/* ---------- Kliūčių pagalbinės (sienų kolizija + matomumo linija) ---------- */
+/* ---------- Kliūčių pagalbinės (sienų kolizija + matomumo linija + BFS navigacija) ---------- */
 function pointHitsWall(x, z, margin){
   for(const w of roomContent.walls){
+    if(Math.abs(x - w.x) < w.w/2 + margin && Math.abs(z - w.z) < w.d/2 + margin) return true;
+  }
+  return false;
+}
+function pointHitsObstacle(x, z, margin){
+  if(pointHitsWall(x, z, margin)) return true;
+  for(const w of roomContent.waters){
     if(Math.abs(x - w.x) < w.w/2 + margin && Math.abs(z - w.z) < w.d/2 + margin) return true;
   }
   return false;
@@ -553,6 +560,92 @@ function segmentHitsWall(x0, z0, x1, z1, margin){
     if(pointHitsWall(x0 + (x1 - x0)*f, z0 + (z1 - z0)*f, margin)) return true;
   }
   return false;
+}
+function segmentHitsObstacle(x0, z0, x1, z1, margin){
+  const dist = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(1, Math.ceil(dist / 0.3));
+  for(let i = 1; i <= steps; i++){
+    const f = i / steps;
+    if(pointHitsObstacle(x0 + (x1 - x0)*f, z0 + (z1 - z0)*f, margin)) return true;
+  }
+  return false;
+}
+
+/* ---------- Kambario BFS flow-field (0.5 vnt. tinklelis monstrų navigacijai) ---------- */
+const NAV_CELL = 0.5;
+const NAV_W = Math.round(ROOM_W / NAV_CELL); // 28
+const NAV_H = Math.round(ROOM_H / NAV_CELL); // 40
+const navBlocked = new Uint8Array(NAV_W * NAV_H);
+const navDist = new Int16Array(NAV_W * NAV_H);
+const navQueue = new Int16Array(NAV_W * NAV_H * 2);
+let navPlayerGX = -999, navPlayerGZ = -999, navDirty = true;
+
+function worldToGrid(x, z){
+  return [
+    clamp(Math.floor((x + ROOM_W/2) / NAV_CELL), 0, NAV_W - 1),
+    clamp(Math.floor((z + ROOM_H/2) / NAV_CELL), 0, NAV_H - 1),
+  ];
+}
+function rebuildNavGrid(){
+  for(let gz = 0; gz < NAV_H; gz++){
+    const wz = -ROOM_H/2 + (gz + 0.5)*NAV_CELL;
+    for(let gx = 0; gx < NAV_W; gx++){
+      const wx = -ROOM_W/2 + (gx + 0.5)*NAV_CELL;
+      const border = Math.abs(wx) > ROOM_W/2 - 0.4 || Math.abs(wz) > ROOM_H/2 - 0.4;
+      navBlocked[gz*NAV_W + gx] = (border || pointHitsObstacle(wx, wz, 0.46)) ? 1 : 0;
+    }
+  }
+  navDirty = true;
+}
+function updateNavField(px, pz){
+  const [pgx, pgz] = worldToGrid(px, pz);
+  if(!navDirty && pgx === navPlayerGX && pgz === navPlayerGZ) return;
+  navPlayerGX = pgx; navPlayerGZ = pgz; navDirty = false;
+  navDist.fill(-1);
+  let head = 0, tail = 0;
+  const startIdx = pgz*NAV_W + pgx;
+  navDist[startIdx] = 0;
+  navQueue[tail++] = pgx; navQueue[tail++] = pgz;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  while(head < tail){
+    const cx = navQueue[head++], cz = navQueue[head++];
+    const cd = navDist[cz*NAV_W + cx];
+    for(let i = 0; i < 8; i++){
+      const dx = dirs[i][0], dz = dirs[i][1];
+      const nx = cx + dx, nz = cz + dz;
+      if(nx < 0 || nx >= NAV_W || nz < 0 || nz >= NAV_H) continue;
+      const nIdx = nz*NAV_W + nx;
+      if(navDist[nIdx] !== -1 || navBlocked[nIdx]) continue;
+      // nekertam įstrižai per sienos kampą
+      if(dx !== 0 && dz !== 0 && (navBlocked[cz*NAV_W + nx] || navBlocked[nz*NAV_W + cx])) continue;
+      navDist[nIdx] = cd + 1;
+      navQueue[tail++] = nx; navQueue[tail++] = nz;
+    }
+  }
+}
+function getNavDirection(ex, ez){
+  const [gx, gz] = worldToGrid(ex, ez);
+  let bestD = 1e9, bestGX = gx, bestGZ = gz;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[0,0]];
+  for(let i = 0; i < dirs.length; i++){
+    const dx = dirs[i][0], dz = dirs[i][1];
+    const nx = gx + dx, nz = gz + dz;
+    if(nx < 0 || nx >= NAV_W || nz < 0 || nz >= NAV_H) continue;
+    const d = navDist[nz*NAV_W + nx];
+    if(d < 0) continue;
+    if(dx !== 0 && dz !== 0 && (navBlocked[gz*NAV_W + nx] || navBlocked[nz*NAV_W + gx])) continue;
+    if(d < bestD){ bestD = d; bestGX = nx; bestGZ = nz; }
+  }
+  if(bestD < 1e9 && (bestGX !== gx || bestGZ !== gz)){
+    const tx = -ROOM_W/2 + (bestGX + 0.5)*NAV_CELL;
+    const tz = -ROOM_H/2 + (bestGZ + 0.5)*NAV_CELL;
+    const vx = tx - ex, vz = tz - ez;
+    const len = Math.hypot(vx, vz) || 1;
+    return { x: vx/len, z: vz/len };
+  }
+  const vx = playerPos.x - ex, vz = playerPos.z - ez;
+  const len = Math.hypot(vx, vz) || 1;
+  return { x: vx/len, z: vz/len };
 }
 
 /* ---------- Kambario šablonai 3D (daugiau sienų, bet platūs tarpai >= 2.4 vnt.) ---------- */
@@ -699,6 +792,7 @@ function nextRoom(){
     scene.add(wg);
     waterMeshes.push(wg);
   }
+  rebuildNavGrid();
   // nauji priešai
   for(const e of enemies3D) scene.remove(e.group);
   enemies3D = [];
@@ -963,22 +1057,31 @@ function update(dt){
   anim.bowPivot.scale.y += (bSquash - anim.bowPivot.scale.y)*kk;
   anim.bowPivot.scale.z += ((1 + draw*0.12) - anim.bowPivot.scale.z)*kk;
 
-  // MONSTRŲ atnaujinimas + animacijos
-  for(const e of enemies3D){
+  // MONSTRŲ atnaujinimas + animacijos (su BFS navigacija aplink sienas)
+  updateNavField(playerPos.x, playerPos.z);
+  for(let ei=0; ei<enemies3D.length; ei++){
+    const e = enemies3D[ei];
     if(e.dead) continue;
     e.animPhase += dt;
     if(e.hitT>0) e.hitT-=dt;
     const dx=playerPos.x-e.x, dz=playerPos.z-e.z;
     const d=Math.hypot(dx,dz);
     const ang=Math.atan2(dz,dx);
-    // pasuka link žaidėjo
-    e.group.rotation.y = -ang+Math.PI/2;
+    const clearPath = !segmentHitsObstacle(e.x, e.z, playerPos.x, playerPos.z, 0.42);
+    const hasLOS = !segmentHitsWall(e.x, e.z, playerPos.x, playerPos.z, 0.12);
+    let moveX = 0, moveZ = 0;
 
     if(e.def.ai==='chase'){
-      // seka žaidėją
+      // seka žaidėją — jei užstoja siena ar vanduo, apeina per BFS flow-field
       if(d>0.9){
-        e.x+=Math.cos(ang)*e.def.speed*dt;
-        e.z+=Math.sin(ang)*e.def.speed*dt;
+        if(clearPath){
+          moveX = Math.cos(ang); moveZ = Math.sin(ang);
+        } else {
+          const dir = getNavDirection(e.x, e.z);
+          moveX = dir.x; moveZ = dir.z;
+        }
+        e.x += moveX * e.def.speed * dt;
+        e.z += moveZ * e.def.speed * dt;
       }
       // ĖJIMO/BĖGIMO animacija
       const legSwingE=Math.sin(e.animPhase*12)*0.5;
@@ -992,10 +1095,23 @@ function update(dt){
       // šuoliavimas
       e.group.position.y=Math.abs(Math.sin(e.animPhase*12))*0.08;
     } else {
-      // shooter: laiko distanciją
+      // shooter (spider): jei siena užstoja žaidėją, apeina sieną iki matomumo linijos
       const want=5;
-      if(d<want-1){ e.x-=Math.cos(ang)*e.def.speed*dt; e.z-=Math.sin(ang)*e.def.speed*dt; }
-      else if(d>want+1){ e.x+=Math.cos(ang)*e.def.speed*dt; e.z+=Math.sin(ang)*e.def.speed*dt; }
+      if(!hasLOS){
+        const dir = getNavDirection(e.x, e.z);
+        moveX = dir.x; moveZ = dir.z;
+        e.x += moveX * e.def.speed * dt;
+        e.z += moveZ * e.def.speed * dt;
+      } else if(d<want-1){
+        moveX = -Math.cos(ang); moveZ = -Math.sin(ang);
+        e.x += moveX * e.def.speed * dt;
+        e.z += moveZ * e.def.speed * dt;
+      } else if(d>want+1){
+        if(clearPath){ moveX = Math.cos(ang); moveZ = Math.sin(ang); }
+        else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
+        e.x += moveX * e.def.speed * dt;
+        e.z += moveZ * e.def.speed * dt;
+      }
       // ŠLIAUŽIMO animacija (kojos lankstosi)
       for(let i=0;i<e.parts.legs.length;i++){
         const side=i<4?-1:1;
@@ -1003,15 +1119,31 @@ function update(dt){
         e.parts.legs[i].rotation.z=side*0.8+wig*side;
         e.parts.legs[i].rotation.x=wig*0.4;
       }
-      // šauna į žaidėją
+      // šauna į žaidėją tik kai mato (ne į sieną)
       e.shootT-=dt;
-      if(e.shootT<=0 && d<9){
+      if(e.shootT<=0 && d<9 && hasLOS){
         e.shootT=rnd(1.8,3);
         const b=new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
           new THREE.MeshStandardMaterial({ color:0xf06292, emissive:0xf06292, emissiveIntensity:0.7 }));
         b.position.set(e.x, 0.5, e.z);
         scene.add(b);
         bullets3D.push({ mesh:b, vx:Math.cos(ang)*6, vz:Math.sin(ang)*6, life:1.5, enemy:true });
+      }
+    }
+    // pasuka link judėjimo krypties (kai apeina sieną) arba link žaidėjo
+    const faceAng = (Math.hypot(moveX, moveZ) > 0.1 && !hasLOS) ? Math.atan2(moveZ, moveX) : ang;
+    e.group.rotation.y = -faceAng + Math.PI/2;
+
+    // lengvas atstūmimas tarp monstrų, kad nesusilietų kampuose
+    for(let ej=0; ej<enemies3D.length; ej++){
+      if(ej === ei || enemies3D[ej].dead) continue;
+      const o = enemies3D[ej];
+      const sx = e.x - o.x, sz = e.z - o.z;
+      const sd = Math.hypot(sx, sz);
+      if(sd > 0.001 && sd < 0.95){
+        const push = (0.95 - sd) * 2.5 * dt;
+        e.x += (sx/sd) * push;
+        e.z += (sz/sd) * push;
       }
     }
     // imp'ui: SKRIDIMO animacija (sparnai mojuoja + skrieja virš žemės)
