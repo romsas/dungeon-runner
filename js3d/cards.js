@@ -69,6 +69,11 @@ const CARDS = [
     apply: function () { G.stats.pierce += 1; }
   },
   {
+    id: 'homing', rarity: 'rare', icon: '🧲',
+    name: 'Homing Arrows', desc: 'Arrows curve toward enemies',
+    apply: function () { G.stats.homing += 1; }
+  },
+  {
     id: 'crit', rarity: 'rare', icon: '💥',
     name: 'Critical Eye', desc: '+20% Crit (2x DMG)',
     apply: function () { G.stats.critChance = Math.min(0.85, G.stats.critChance + 0.20); }

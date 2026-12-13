@@ -108,6 +108,7 @@ function resetRun(biomeIndex) {
     diagonal: 0,
     bounce: 0,
     pierce: 0,
+    homing: 0,
     shieldMax: 0,
     shield: 0,
     vampiric: 0,

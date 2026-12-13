@@ -158,6 +158,33 @@ function clearBullets() {
 function updateBullets(dt) {
   for (const b of G.bullets3D) {
     const prevX = b.mesh.position.x, prevZ = b.mesh.position.z;
+    // Homing Arrows: sklandus strėlės sukimas lanku link artimiausio dar nepataikyto priešo
+    if (!b.enemy && G.stats && G.stats.homing > 0) {
+      let best = null, bestD = 12;
+      for (const e of G.enemies3D) {
+        if (e.dead || (e.spawnT !== undefined && e.spawnT < 0.25)) continue;
+        if (b.hitIds && b.hitIds.has(e)) continue;
+        const d = Math.hypot(e.x - prevX, e.z - prevZ);
+        if (d < bestD && !segmentHitsWall(prevX, prevZ, e.x, e.z, 0.12)) {
+          bestD = d; best = e;
+        }
+      }
+      if (best) {
+        const curAng = Math.atan2(b.vz, b.vx);
+        const wantAng = Math.atan2(best.z - prevZ, best.x - prevX);
+        const diff = Math.atan2(Math.sin(wantAng - curAng), Math.cos(wantAng - curAng));
+        const maxTurn = (2.6 + G.stats.homing * 1.4) * dt;
+        const newAng = curAng + clamp(diff, -maxTurn, maxTurn);
+        const spd = Math.hypot(b.vx, b.vz);
+        b.vx = Math.cos(newAng) * spd;
+        b.vz = Math.sin(newAng) * spd;
+        b.trailT = (b.trailT || 0) + dt;
+        if (b.trailT >= 0.06) {
+          b.trailT = 0;
+          spawnParticles(prevX, 0.82, prevZ, 0x40c4ff, 1, 0.7);
+        }
+      }
+    }
     const nextX = prevX + b.vx * dt, nextZ = prevZ + b.vz * dt;
     b.life -= dt;
 
