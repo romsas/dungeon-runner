@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Dungeon Runner 3D</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #game { display:block; width:100vw; height:100vh; }
+  #hud { position:fixed; top:0; left:0; width:100%; pointer-events:none; z-index:10; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="hud"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   DUNGEON RUNNER 3D — etapas 1: pagrindas
+   ============================================================ */
+
+/* ---------- Canvas'ai ---------- */
+const cv = document.getElementById('game');
+const hud = document.getElementById('hud');
+const hx = hud.getContext('2d');
+let W=0, H=0, DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  hud.width = W*DPR; hud.height = H*DPR;
+  hud.style.width = W+'px'; hud.style.height = H+'px';
+  hx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', ()=>{ resize(); if(renderer) onResize3D(); });
+resize();
+
+/* ---------- Pagalbinės ---------- */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rndi=(a,b)=>Math.floor(rnd(a,b+1));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ============================================================
+   THREE.JS SCENA
+   ============================================================ */
+let renderer, scene, camera;
+let player3D, floorMesh;
+const ROOM_W = 14, ROOM_H = 20; // kambario dydis (x, z)
+
+function init3D(){
+  // Renderer
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+  renderer.setPixelRatio(DPR);
+  renderer.setSize(W, H);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  // Scena
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0e1226);
+  scene.fog = new THREE.Fog(0x0e1226, 18, 32);
+
+  // Kamera — iš viršaus, šiek tiek pasvirusi
+  camera = new THREE.PerspectiveCamera(50, W/H, 0.1, 100);
+  camera.position.set(0, 16, 9);
+  camera.lookAt(0, 0, 1);
+
+  // Šviesos
+  const ambient = new THREE.AmbientLight(0x404866, 0.7);
+  scene.add(ambient);
+
+  const dir = new THREE.DirectionalLight(0xfff4e0, 1.1);
+  dir.position.set(6, 14, 6);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.camera.left = -12; dir.shadow.camera.right = 12;
+  dir.shadow.camera.top = 14; dir.shadow.camera.bottom = -14;
+  scene.add(dir);
+
+  // Papildoma šviesa iš apačios (švelni)
+  const fill = new THREE.DirectionalLight(0x4466aa, 0.3);
+  fill.position.set(-4, 6, -6);
+  scene.add(fill);
+
+  // Grindys — akmenų plytelės (procedūrinė tekstūra)
+  const floorTex = makeFloorTexture();
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+  floorTex.repeat.set(ROOM_W/2, ROOM_H/2);
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9, metalness: 0.1 });
+  floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), floorMat);
+  floorMesh.rotation.x = -Math.PI/2;
+  floorMesh.receiveShadow = true;
+  scene.add(floorMesh);
+
+  // Sienos (kambario rėmas)
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.85 });
+  const wallH = 1.6, wallT = 0.5;
+  const walls = [
+    { w: ROOM_W+wallT*2, h: wallH, d: wallT, x: 0, z: -ROOM_H/2-wallT/2 },
+    { w: ROOM_W+wallT*2, h: wallH, d: wallT, x: 0, z: ROOM_H/2+wallT/2 },
+    { w: wallT, h: wallH, d: ROOM_H, x: -ROOM_W/2-wallT/2, z: 0 },
+    { w: wallT, h: wallH, d: ROOM_H, x: ROOM_W/2+wallT/2, z: 0 },
+  ];
+  for(const w of walls){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), wallMat);
+    m.position.set(w.x, wallH/2, w.z);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  }
+
+  // Žaidėjas — sferinis herojus su „ginklu"
+  player3D = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x40c4ff, roughness: 0.4, metalness: 0.2 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), bodyMat);
+  body.position.y = 0.5;
+  body.castShadow = true;
+  player3D.add(body);
+  // akys
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+  for(const sx of [-1,1]){
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), eyeMat);
+    eye.position.set(sx*0.2, 0.62, 0.42);
+    player3D.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), pupilMat);
+    pupil.position.set(sx*0.2, 0.62, 0.53);
+    player3D.add(pupil);
+  }
+  // ginklas (mažas kibulas priekyje)
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0xe1f5fe, roughness: 0.3, metalness: 0.5 });
+  const gun = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 8), gunMat);
+  gun.rotation.x = Math.PI/2;
+  gun.position.set(0, 0.45, 0.65);
+  player3D.add(gun);
+  // švytėjimas po žaidėju
+  const glowLight = new THREE.PointLight(0x40c4ff, 0.8, 4);
+  glowLight.position.set(0, 0.8, 0);
+  player3D.add(glowLight);
+
+  player3D.position.set(0, 0, ROOM_H/2 - 3);
+  scene.add(player3D);
+}
+
+function onResize3D(){
+  if(!renderer) return;
+  renderer.setSize(W, H);
+  camera.aspect = W/H;
+  camera.updateProjectionMatrix();
+}
+
+/* ---------- Procedūrinė grindų tekstūra ---------- */
+function makeFloorTexture(){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2b2e3d'; g.fillRect(0,0,256,256);
+  const s = 64;
+  for(let y=0;y<256;y+=s){
+    for(let x=0;x<256;x+=s){
+      const shades = ['#252836','#2b2e3d','#1f2230','#2e3140'];
+      g.fillStyle = shades[rndi(0,3)];
+      const off = (Math.floor(y/s)%2)*(s/2);
+      g.fillRect(x+off+2, y+2, s-4, s-4);
+      if(Math.random()<0.3){ g.fillStyle='rgba(255,255,255,0.04)'; g.fillRect(x+off+2,y+2,s-4,s-4); }
+      if(Math.random()<0.2){ g.fillStyle='rgba(0,0,0,0.2)'; g.fillRect(x+off+2,y+2,s-4,s-4); }
+    }
+  }
+  g.strokeStyle='rgba(0,0,0,0.3)'; g.lineWidth=2;
+  for(let i=0;i<5;i++){
+    let x=rnd(0,256), y=rnd(0,256);
+    g.beginPath(); g.moveTo(x,y);
+    for(let j=0;j<3;j++){ x+=rnd(-30,30); y+=rnd(-30,30); g.lineTo(x,y); }
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+/* ============================================================
+   ŽAIDIMO BŪSENA (logika kaip 2D, koordinatės 3D x/z)
+   ============================================================ */
+const run = { hp:100, maxHp:100, score:0, room:1 };
+let playerPos = { x:0, z:ROOM_H/2-3 };
+let playerAngle = Math.PI; // žiūri į „viršų" (neigiamą z)
+let shootT = 0;
+const bullets3D = [];
+
+/* ---------- Jungštikas (tas pats kaip 2D) ---------- */
+const stick={active:false, baseX:0, baseY:0, knobX:0, knobY:0, dx:0, dy:0, power:0};
+const STICK_R=99, KNOB_R=32;
+function stickCenter(){ return {x:W/2, y:H-130}; }
+function ptFromEvent(e){
+  const t=e.touches?e.touches[0]:e;
+  return {x:t.clientX,y:t.clientY};
+}
+function updateStick(){
+  const dx=stick.knobX-stick.baseX, dy=stick.knobY-stick.baseY;
+  const d=Math.hypot(dx,dy);
+  if(d>STICK_R){
+    stick.knobX=stick.baseX+dx/d*STICK_R;
+    stick.knobY=stick.baseY+dy/d*STICK_R;
+  }
+  stick.dx=(stick.knobX-stick.baseX)/STICK_R;
+  stick.dy=(stick.knobY-stick.baseY)/STICK_R;
+  stick.power=Math.min(1,Math.hypot(stick.dx,stick.dy));
+}
+function onDown(e){
+  const p=ptFromEvent(e);
+  const c=stickCenter();
+  const d=Math.hypot(p.x-c.x,p.y-c.y);
+  if(d<STICK_R*2.2){
+    stick.active=true;
+    stick.baseX=c.x; stick.baseY=c.y;
+    stick.knobX=p.x; stick.knobY=p.y;
+    updateStick();
+  }
+}
+function onMove(e){
+  if(!stick.active) return;
+  const p=ptFromEvent(e);
+  stick.knobX=p.x; stick.knobY=p.y;
+  updateStick();
+  e.preventDefault();
+}
+function onUp(){ stick.active=false; stick.dx=0; stick.dy=0; stick.power=0; }
+
+cv.addEventListener('touchstart',onDown,{passive:false});
+cv.addEventListener('touchmove',onMove,{passive:false});
+cv.addEventListener('touchend',onUp);
+cv.addEventListener('mousedown',onDown);
+cv.addEventListener('mousemove',onMove);
+cv.addEventListener('mouseup',onUp);
+
+/* ---------- Atnaujinimas ---------- */
+function update(dt){
+  // žaidėjo judesys iš jungštiko
+  if(stick.active && stick.power>0.05){
+    const ang=Math.atan2(stick.dy,stick.dx);
+    const speedMul=0.4+stick.power*0.8;
+    const s=5.5*speedMul; // 3D greitis (vienetai/sek)
+    playerPos.x+=Math.cos(ang)*s*dt;
+    playerPos.z+=Math.sin(ang)*s*dt;
+    playerAngle=ang;
+  }
+  // ribos
+  playerPos.x=clamp(playerPos.x,-ROOM_W/2+0.6,ROOM_W/2-0.6);
+  playerPos.z=clamp(playerPos.z,-ROOM_H/2+0.6,ROOM_H/2-0.6);
+
+  // 3D pozicija ir pasukimas
+  player3D.position.x=playerPos.x;
+  player3D.position.z=playerPos.z;
+  player3D.rotation.y=-playerAngle+Math.PI/2;
+  // švelnus „kvėpavimas"
+  const t=performance.now()*0.003;
+  player3D.children[0].position.y=0.5+Math.sin(t)*0.03;
+
+  // šaudymas (automatinis, į priekį)
+  shootT-=dt;
+  if(shootT<=0){
+    shootT=0.55;
+    const b=new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 8, 8),
+      new THREE.MeshStandardMaterial({ color:0xffd54a, emissive:0xffd54a, emissiveIntensity:0.8 })
+    );
+    b.position.set(playerPos.x, 0.5, playerPos.z);
+    scene.add(b);
+    bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*10, vz:Math.sin(playerAngle)*10, life:2 });
+  }
+
+  // kulkų judesys
+  for(const b of bullets3D){
+    b.mesh.position.x+=b.vx*dt;
+    b.mesh.position.z+=b.vz*dt;
+    b.life-=dt;
+    if(b.life<=0 || Math.abs(b.mesh.position.x)>ROOM_W/2 || Math.abs(b.mesh.position.z)>ROOM_H/2){
+      scene.remove(b.mesh); b.dead=true;
+    }
+  }
+  for(let i=bullets3D.length-1;i>=0;i--) if(bullets3D[i].dead) bullets3D.splice(i,1);
+
+  // kamera seka žaidėją (švelniai)
+  camera.position.x=playerPos.x*0.3;
+  camera.position.z=9+playerPos.z*0.2;
+  camera.lookAt(playerPos.x*0.5, 0, playerPos.z*0.5);
+}
+
+/* ---------- HUD (2D canvas viršuje) ---------- */
+function drawHUD(){
+  hx.clearRect(0,0,W,H);
+  // HP juosta
+  const bw=Math.min(W-40,300), bh=14, bx=(W-bw)/2, by=18;
+  hx.fillStyle='rgba(0,0,0,0.45)';
+  hx.beginPath(); hx.roundRect(bx-2,by-2,bw+4,bh+4,8); hx.fill();
+  const frac=clamp(run.hp/run.maxHp,0,1);
+  hx.fillStyle=frac>0.3?'#66bb6a':'#ef5350';
+  hx.beginPath(); hx.roundRect(bx,by,bw*frac,bh,6); hx.fill();
+  hx.fillStyle='#fff'; hx.font='bold 11px sans-serif'; hx.textAlign='center';
+  hx.fillText(Math.ceil(run.hp)+' / '+run.maxHp, W/2, by+bh-2.5);
+  // info
+  hx.textAlign='left'; hx.font='bold 14px sans-serif'; hx.fillStyle='#b0bec5';
+  hx.fillText('🏰 Ruins  •  Room '+run.room+'  (3D test)', 14, 50);
+  hx.textAlign='right'; hx.fillStyle='#ffd54a'; hx.font='bold 15px sans-serif';
+  hx.fillText('★ '+run.score, W-14, 26);
+
+  // jungštikas
+  const c=stickCenter();
+  hx.fillStyle='rgba(255,255,255,0.04)';
+  hx.beginPath(); hx.arc(c.x,c.y,STICK_R,0,Math.PI*2); hx.fill();
+  hx.strokeStyle='rgba(255,255,255,0.08)'; hx.lineWidth=1.5;
+  hx.beginPath(); hx.arc(c.x,c.y,STICK_R,0,Math.PI*2); hx.stroke();
+  const kx=stick.active?stick.knobX:c.x;
+  const ky=stick.active?stick.knobY:c.y;
+  const kg=hx.createRadialGradient(kx-5,ky-5,0,kx,ky,KNOB_R);
+  kg.addColorStop(0,'rgba(255,255,255,0.5)');
+  kg.addColorStop(1,'rgba(200,200,220,0.3)');
+  hx.fillStyle=kg;
+  hx.beginPath(); hx.arc(kx,ky,KNOB_R,0,Math.PI*2); hx.fill();
+  hx.strokeStyle='rgba(255,255,255,0.2)'; hx.lineWidth=1;
+  hx.beginPath(); hx.arc(kx,ky,KNOB_R,0,Math.PI*2); hx.stroke();
+}
+
+/* ---------- Klaidų gaustuvė ---------- */
+let lastError=null;
+function showError(msg){
+  lastError=msg;
+  hx.save();
+  hx.fillStyle='rgba(180,30,30,0.92)';
+  hx.fillRect(0,H-120,W,120);
+  hx.fillStyle='#fff'; hx.font='bold 13px monospace'; hx.textAlign='left';
+  const lines=String(msg).split('\n').slice(0,4);
+  lines.forEach((l,i)=>hx.fillText(l.slice(0,60), 10, H-96+i*20));
+  hx.restore();
+}
+window.addEventListener('error', e=>{ showError(e.message+' @'+e.lineno); });
+
+/* ---------- Ciklas ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min((now-last)/1000,0.05); last=now;
+  try{
+    update(dt);
+    renderer.render(scene, camera);
+    drawHUD();
+  }catch(err){
+    showError(err.message||err);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Startas ---------- */
+init3D();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
