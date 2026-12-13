@@ -113,30 +113,88 @@ function init3D(){
     scene.add(m);
   }
 
-  // Žaidėjas — sferinis herojus su „ginklu"
+  // Žaidėjas — žmogeliukas su lanku
   player3D = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x40c4ff, roughness: 0.4, metalness: 0.2 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), bodyMat);
-  body.position.y = 0.5;
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.6 });
+  const tunicMat = new THREE.MeshStandardMaterial({ color: 0x40c4ff, roughness: 0.5, metalness: 0.1 });
+  const hoodMat = new THREE.MeshStandardMaterial({ color: 0x2196f3, roughness: 0.5 });
+  const bowMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.4, metalness: 0.3 });
+  const stringMat = new THREE.MeshStandardMaterial({ color: 0xeceff1, roughness: 0.3 });
+
+  // kojos
+  for(const sx of [-1,1]){
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.45, 8), tunicMat);
+    leg.position.set(sx*0.14, 0.22, 0);
+    leg.castShadow = true;
+    player3D.add(leg);
+  }
+  // kūnas (tunika)
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), tunicMat);
+  body.position.y = 0.7;
   body.castShadow = true;
   player3D.add(body);
+  // diržas
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 8, 16), new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.5 }));
+  belt.rotation.x = Math.PI/2;
+  belt.position.y = 0.55;
+  player3D.add(belt);
+  // galva
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), skinMat);
+  head.position.y = 1.15;
+  head.castShadow = true;
+  player3D.add(head);
+  // gobtuvas (hood)
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16, 0, Math.PI*2, 0, Math.PI*0.6), hoodMat);
+  hood.position.y = 1.18;
+  hood.castShadow = true;
+  player3D.add(hood);
   // akys
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
   const pupilMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
   for(const sx of [-1,1]){
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), eyeMat);
-    eye.position.set(sx*0.2, 0.62, 0.42);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+    eye.position.set(sx*0.09, 1.15, 0.19);
     player3D.add(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), pupilMat);
-    pupil.position.set(sx*0.2, 0.62, 0.53);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), pupilMat);
+    pupil.position.set(sx*0.09, 1.15, 0.23);
     player3D.add(pupil);
   }
-  // ginklas (mažas kibulas priekyje)
-  const gunMat = new THREE.MeshStandardMaterial({ color: 0xe1f5fe, roughness: 0.3, metalness: 0.5 });
-  const gun = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 8), gunMat);
-  gun.rotation.x = Math.PI/2;
-  gun.position.set(0, 0.45, 0.65);
-  player3D.add(gun);
+  // kairė ranka (laiko lanką) — ištiesta į priekį
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 8), skinMat);
+  armL.rotation.x = Math.PI/2.3;
+  armL.position.set(-0.2, 0.85, 0.25);
+  player3D.add(armL);
+  // dešinė ranka (traukia lanką) — už nugaros
+  const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 8), skinMat);
+  armR.rotation.x = -Math.PI/3;
+  armR.position.set(0.22, 0.9, -0.1);
+  player3D.add(armR);
+  // LANKAS — lankas (TorusGeometry dalis)
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.035, 8, 24, Math.PI*1.2), bowMat);
+  bow.rotation.y = Math.PI/2;
+  bow.rotation.z = -Math.PI*0.1;
+  bow.position.set(-0.35, 0.85, 0.45);
+  bow.castShadow = true;
+  player3D.add(bow);
+  // lanko viršūnės (galai)
+  for(const sy of [-1,1]){
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), bowMat);
+    tip.position.set(-0.35, 0.85+sy*0.33, 0.45+sy*0.12);
+    player3D.add(tip);
+  }
+  // lanko virvė
+  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), stringMat);
+  string.position.set(-0.35, 0.85, 0.42);
+  player3D.add(string);
+  // rodyklė ant virvės (paruošta šauti)
+  const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xbcaaa4, roughness: 0.4 }));
+  arrow.rotation.x = Math.PI/2;
+  arrow.position.set(-0.35, 0.85, 0.55);
+  player3D.add(arrow);
+  const arrowTip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), new THREE.MeshStandardMaterial({ color: 0xcfd8dc, metalness: 0.6, roughness: 0.3 }));
+  arrowTip.rotation.x = Math.PI/2;
+  arrowTip.position.set(-0.35, 0.85, 0.82);
+  player3D.add(arrowTip);
   // švytėjimas po žaidėju
   const glowLight = new THREE.PointLight(0x40c4ff, 0.8, 4);
   glowLight.position.set(0, 0.8, 0);
@@ -254,19 +312,29 @@ function update(dt){
   player3D.position.x=playerPos.x;
   player3D.position.z=playerPos.z;
   player3D.rotation.y=-playerAngle+Math.PI/2;
-  // švelnus „kvėpavimas"
+  // švelnus „kvėpavimas" (visas modelis šiek tiek kyla)
   const t=performance.now()*0.003;
-  player3D.children[0].position.y=0.5+Math.sin(t)*0.03;
+  player3D.position.y=Math.sin(t)*0.03;
 
   // šaudymas (automatinis, į priekį)
   shootT-=dt;
   if(shootT<=0){
     shootT=0.55;
-    const b=new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 8, 8),
-      new THREE.MeshStandardMaterial({ color:0xffd54a, emissive:0xffd54a, emissiveIntensity:0.8 })
+    const b=new THREE.Group();
+    const shaft=new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6),
+      new THREE.MeshStandardMaterial({ color:0xbcaaa4, roughness:0.4 })
     );
-    b.position.set(playerPos.x, 0.5, playerPos.z);
+    shaft.rotation.x=Math.PI/2;
+    b.add(shaft);
+    const tip=new THREE.Mesh(
+      new THREE.ConeGeometry(0.06, 0.15, 6),
+      new THREE.MeshStandardMaterial({ color:0xffd54a, emissive:0xffd54a, emissiveIntensity:0.6 })
+    );
+    tip.rotation.x=Math.PI/2;
+    tip.position.z=0.35;
+    b.add(tip);
+    b.position.set(playerPos.x, 0.85, playerPos.z);
     scene.add(b);
     bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*10, vz:Math.sin(playerAngle)*10, life:2 });
   }
@@ -275,6 +343,7 @@ function update(dt){
   for(const b of bullets3D){
     b.mesh.position.x+=b.vx*dt;
     b.mesh.position.z+=b.vz*dt;
+    b.mesh.rotation.y=Math.atan2(b.vx,b.vz)+Math.PI;
     b.life-=dt;
     if(b.life<=0 || Math.abs(b.mesh.position.x)>ROOM_W/2 || Math.abs(b.mesh.position.z)>ROOM_H/2){
       scene.remove(b.mesh); b.dead=true;
