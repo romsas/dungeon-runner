@@ -33,23 +33,25 @@ function spawnSingleArrow(x, z, ang) {
   });
 }
 
+function fireParallelArrows(x, z, ang, count) {
+  const perpX = -Math.sin(ang), perpZ = Math.cos(ang);
+  for (let i = 0; i < count; i++) {
+    const off = (i - (count - 1) / 2) * 0.26;
+    spawnSingleArrow(x + perpX * off, z + perpZ * off, ang);
+  }
+}
+
 function firePlayerArrow(x, z, ang) {
-  const extraFront = (G.stats && G.stats.multishot) || 0;
+  const count = 1 + ((G.stats && G.stats.multishot) || 0);
   const diag = (G.stats && G.stats.diagonal) || 0;
 
-  // Priekinės strėlės (1 + multishot su lengvu poslinkiu šonu)
-  const frontCount = 1 + extraFront;
-  const perpX = -Math.sin(ang), perpZ = Math.cos(ang);
-  for (let i = 0; i < frontCount; i++) {
-    const off = (i - (frontCount - 1) / 2) * 0.28;
-    const spread = frontCount > 2 ? (i - (frontCount - 1) / 2) * 0.07 : 0;
-    spawnSingleArrow(x + perpX * off, z + perpZ * off, ang + spread);
-  }
-  // Įstrižos strėlės
+  // Lygiagrečios strėlės tiesiai į priekį (be vėduoklės)
+  fireParallelArrows(x, z, ang, count);
+  // Įstrižos strėlės taip pat dvigubinamos/dauginamos lygiagrečiai!
   for (let d = 1; d <= diag; d++) {
-    const a = 0.32 * d;
-    spawnSingleArrow(x, z, ang + a);
-    spawnSingleArrow(x, z, ang - a);
+    const a = 0.34 * d;
+    fireParallelArrows(x, z, ang + a, count);
+    fireParallelArrows(x, z, ang - a, count);
   }
   if (typeof SFX !== 'undefined') SFX.shoot();
 }

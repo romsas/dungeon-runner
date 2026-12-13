@@ -69,9 +69,9 @@ const CARDS = [
     apply: function () { G.stats.pierce += 1; }
   },
   {
-    id: 'homing', rarity: 'rare', icon: '🧲',
+    id: 'homing', rarity: 'rare', icon: '🧲', maxCount: 1,
     name: 'Homing Arrows', desc: 'Arrows curve toward enemies',
-    apply: function () { G.stats.homing += 1; }
+    apply: function () { G.stats.homing = 1; }
   },
   {
     id: 'crit', rarity: 'rare', icon: '💥',
@@ -113,6 +113,15 @@ function _cardById(id) {
   return null;
 }
 
+function _cardAllowed(card) {
+  if (!card) return false;
+  if (card.maxCount) {
+    const owned = (G.run && G.run.upgrades) ? G.run.upgrades.filter(function (id) { return id === card.id; }).length : 0;
+    if (owned >= card.maxCount) return false;
+  }
+  return true;
+}
+
 // Picks 3 unique cards. If minRarity === 'rare', only rare + epic are rolled.
 function rollOfferCards(minRarity) {
   const tiers = (minRarity === 'rare') ? ['rare', 'epic'] : ['common', 'rare', 'epic'];
@@ -133,7 +142,7 @@ function rollOfferCards(minRarity) {
     // pick a random card of that tier not already chosen
     const pool = [];
     for (let i = 0; i < CARDS.length; i++) {
-      if (CARDS[i].rarity === tier && pickedIds.indexOf(CARDS[i].id) === -1) {
+      if (CARDS[i].rarity === tier && pickedIds.indexOf(CARDS[i].id) === -1 && _cardAllowed(CARDS[i])) {
         pool.push(CARDS[i].id);
       }
     }
@@ -144,7 +153,7 @@ function rollOfferCards(minRarity) {
   // safety fallback: fill any remaining slots with unpicked cards
   if (pickedIds.length < 3) {
     for (let i = 0; i < CARDS.length && pickedIds.length < 3; i++) {
-      if (pickedIds.indexOf(CARDS[i].id) === -1) pickedIds.push(CARDS[i].id);
+      if (pickedIds.indexOf(CARDS[i].id) === -1 && _cardAllowed(CARDS[i])) pickedIds.push(CARDS[i].id);
     }
   }
 
