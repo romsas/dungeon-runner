@@ -255,8 +255,8 @@ function updateEnemies(dt, t) {
     const ang = Math.atan2(dz, dx);
     const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter';
     const clearPath = isFlyer
-      ? !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.35)
-      : !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.42);
+      ? !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.46)
+      : !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.54);
     const hasLOS = !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.12);
     let moveX = 0, moveZ = 0;
 
@@ -355,7 +355,8 @@ function updateEnemies(dt, t) {
 
     e.x = clamp(e.x, -ROOM_W / 2 + 0.5, ROOM_W / 2 - 0.5);
     e.z = clamp(e.z, -ROOM_H / 2 + 0.5, ROOM_H / 2 - 0.5);
-    resolveCircleObstacles(e, 0.4);
+    // Skraidantys (imp, frost_wisp, void_eye) skrenda virš vandens, o žemės monstrai apeina per BFS
+    resolveCircleObstacles(e, 0.4, isFlyer);
     e.group.position.x = e.x;
     e.group.position.z = e.z;
     e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.45 : 1);

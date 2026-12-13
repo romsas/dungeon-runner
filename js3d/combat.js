@@ -68,7 +68,7 @@ function fireEnemyBullet(x, z, ang, speed, isBoss) {
     vz: Math.sin(ang) * spd,
     life: isBoss ? 3.2 : 2.0,
     enemy: true,
-    dmg: isBoss ? 14 : 8,
+    dmg: isBoss ? 18 : 8,
   });
 }
 
@@ -143,13 +143,14 @@ function updateBullets(dt) {
         const dx = nextX - e.x, dz = nextZ - e.z;
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const isCrit = Math.random() < (G.stats.critChance || 0);
-          const dmg = Math.round((G.stats.dmg || 10) * (isCrit ? 2 : 1));
+          const dmg = (G.stats.dmg || 10) * (isCrit ? 2 : 1);
+          const dmgLabel = Math.round(dmg * 10) / 10;
           e.hp -= dmg;
           e.hitT = 0.15;
           if (b.hitIds) b.hitIds.add(e);
 
           spawnParticles(e.x, 0.7, e.z, isCrit ? 0xffd54f : 0xffffff, isCrit ? 9 : 5, 3.5);
-          spawnFloatingText(e.x, 1.35, e.z, isCrit ? `-${dmg}!` : `-${dmg}`, isCrit ? '#ffd54f' : '#ffffff', isCrit ? 1.25 : 0.95);
+          spawnFloatingText(e.x, 1.35, e.z, isCrit ? `-${dmgLabel}!` : `-${dmgLabel}`, isCrit ? '#ffd54f' : '#ffffff', isCrit ? 1.25 : 0.95);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
           if (e.hp <= 0) {

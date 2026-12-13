@@ -4,10 +4,10 @@
    ============================================================ */
 
 const META_SHOP = [
-  { key: 'hp',     icon: '❤️', name: 'Base HP',     desc: '+15 Max HP',      baseCost: 20, step: 15, maxLv: 10 },
-  { key: 'dmg',    icon: '⚔️', name: 'Base DMG',    desc: '+15% Damage',     baseCost: 25, step: 20, maxLv: 10 },
-  { key: 'magnet', icon: '🧲', name: 'Gold Magnet', desc: '+0.8 Pull Range', baseCost: 15, step: 15, maxLv: 6 },
-  { key: 'crit',   icon: '💥', name: 'Base Crit',   desc: '+5% Crit Chance', baseCost: 30, step: 25, maxLv: 6 },
+  { key: 'hp',     icon: '❤️', name: 'Base HP',     desc: '+1% Max HP',      baseCost: 20, step: 15, maxLv: 25 },
+  { key: 'dmg',    icon: '⚔️', name: 'Base DMG',    desc: '+1% Damage',      baseCost: 25, step: 20, maxLv: 25 },
+  { key: 'magnet', icon: '🧲', name: 'Gold Magnet', desc: '+1% Pull Range',  baseCost: 15, step: 15, maxLv: 25 },
+  { key: 'crit',   icon: '💥', name: 'Base Crit',   desc: '+1% Crit Chance', baseCost: 30, step: 25, maxLv: 25 },
 ];
 
 function getMetaCost(item) {

@@ -95,14 +95,14 @@ function persistSave() {
 function resetRun(biomeIndex) {
   if (typeof biomeIndex === 'number') G.biomeIdx = biomeIndex;
   const m = G.save.meta;
-  const baseHp = 100 + m.hp * 15;
+  const baseHp = Math.round(100 * (1 + m.hp * 0.01));
   G.stats = {
     maxHp: baseHp,
-    dmg: Math.round(10 * (1 + m.dmg * 0.15)),
+    dmg: 10 * (1 + m.dmg * 0.01),
     shootCd: 0.48,
     moveSpeed: 5.5,
     arrowSpeed: 14,
-    critChance: m.crit * 0.05,
+    critChance: m.crit * 0.01,
     multishot: 0,
     diagonal: 0,
     bounce: 0,
@@ -111,7 +111,7 @@ function resetRun(biomeIndex) {
     shield: 0,
     vampiric: 0,
     regen: 0,
-    magnet: 2.5 + m.magnet * 0.8,
+    magnet: 2.5 * (1 + m.magnet * 0.01),
   };
   G.run = {
     hp: baseHp,

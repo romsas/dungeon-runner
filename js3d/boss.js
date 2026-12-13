@@ -5,11 +5,11 @@
    ============================================================ */
 
 const BOSS_DEFS = {
-  bone_king:     { id: 'bone_king',     title: '👑 BONE KING',     hp: 280, r: 0.95, speed: 1.50, color: 0xe0d8c8, accent: 0xffd54f, score: 250 },
-  magma_golem:   { id: 'magma_golem',   title: '🌋 MAGMA GOLEM',   hp: 380, r: 1.05, speed: 1.35, color: 0x5d2a22, accent: 0xff6d00, score: 350 },
-  ice_titan:     { id: 'ice_titan',     title: '🧊 ICE TITAN',     hp: 420, r: 1.00, speed: 1.60, color: 0x80deea, accent: 0x00e5ff, score: 400 },
-  thorn_queen:   { id: 'thorn_queen',   title: '🌿 THORN QUEEN',   hp: 480, r: 1.00, speed: 1.45, color: 0x2e7d32, accent: 0xe040fb, score: 450 },
-  void_overlord: { id: 'void_overlord', title: '🌑 VOID OVERLORD', hp: 580, r: 1.05, speed: 1.70, color: 0x5e35b1, accent: 0x7c4dff, score: 600 },
+  bone_king:     { id: 'bone_king',     title: '👑 BONE KING',     hp: 650,  r: 0.95, speed: 1.80, color: 0xe0d8c8, accent: 0xffd54f, score: 250 },
+  magma_golem:   { id: 'magma_golem',   title: '🌋 MAGMA GOLEM',   hp: 900,  r: 1.05, speed: 1.65, color: 0x5d2a22, accent: 0xff6d00, score: 350 },
+  ice_titan:     { id: 'ice_titan',     title: '🧊 ICE TITAN',     hp: 1050, r: 1.00, speed: 1.90, color: 0x80deea, accent: 0x00e5ff, score: 400 },
+  thorn_queen:   { id: 'thorn_queen',   title: '🌿 THORN QUEEN',   hp: 1250, r: 1.00, speed: 1.75, color: 0x2e7d32, accent: 0xe040fb, score: 450 },
+  void_overlord: { id: 'void_overlord', title: '🌑 VOID OVERLORD', hp: 1550, r: 1.05, speed: 2.05, color: 0x5e35b1, accent: 0x7c4dff, score: 600 },
 };
 
 function buildProceduralBossMesh(def) {
@@ -142,44 +142,48 @@ function executeBossAttack(e) {
 
   if (id === 'bone_king') {
     if (!p2) {
-      // 5 kulkų vėduoklė su aiškiais tarpais
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.24, 5.8, true);
+      // 7 kulkų vėduoklė su aiškiais tarpais
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.5, true);
     } else {
-      // 10 kulkų 360° žiedas (36° tarpai)
+      // 12 kulkų 360° žiedas + antras pasuktas žiedas po 0.36s
       const base = e.spiralAngle;
-      e.spiralAngle += 0.31;
-      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 10, 5.3, true);
+      e.spiralAngle += 0.26;
+      for (let i = 0; i < 12; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 12, 6.0, true);
+      e.pendingSecondVolley = 0.36;
     }
   } else if (id === 'magma_golem') {
     if (!p2) {
-      for (const off of [-0.28, 0, 0.28]) fireEnemyBullet(e.x, e.z, ang + off, 5.9, true);
+      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.23, 6.6, true);
     } else {
       const base = e.spiralAngle;
-      e.spiralAngle += 0.39;
-      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 8, 5.4, true);
-      e.pendingSecondVolley = 0.38;
+      e.spiralAngle += 0.31;
+      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 10, 6.2, true);
+      e.pendingSecondVolley = 0.34;
     }
   } else if (id === 'ice_titan') {
     if (!p2) {
-      for (let i = 0; i < 4; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI) / 2, 6.2, true);
-      e.pendingSecondVolley = 0.45;
+      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI) / 4, 6.8, true);
+      e.pendingSecondVolley = 0.42;
     } else {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.26, 6.0, true);
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true);
+      e.pendingSecondVolley = 0.38;
     }
   } else if (id === 'thorn_queen') {
     if (!p2) {
-      for (const off of [-0.22, 0, 0.22]) fireEnemyBullet(e.x, e.z, ang + off, 5.7, true);
+      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.21, 6.4, true);
     } else {
-      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI * 2) / 8 + 0.2, 5.1, true);
+      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI * 2) / 10 + 0.16, 5.9, true);
+      e.pendingSecondVolley = 0.38;
     }
   } else {
     // void_overlord
     if (!p2) {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.25, 6.0, true);
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true);
     } else {
       const base = e.spiralAngle;
-      e.spiralAngle += 0.26;
-      for (let i = 0; i < 12; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 12, 5.4, true);
+      e.spiralAngle += 0.22;
+      for (let i = 0; i < 14; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 14, 6.1, true);
+      e.pendingSecondVolley = 0.36;
     }
   }
   spawnParticles(e.x, 1.0, e.z, e.def.accent, 10, 4);
@@ -207,14 +211,14 @@ function updateBoss(e, dt, t) {
     if (typeof SFX !== 'undefined') SFX.bossWarn();
   }
 
-  // Antra uždelsta salvė (Magma Golem / Ice Titan)
+  // Antra uždelsta salvė (pasukta faze, kad liktų tarpai prabėgti)
   if (e.pendingSecondVolley > 0) {
     e.pendingSecondVolley -= dt;
     if (e.pendingSecondVolley <= 0) {
-      if (e.bossId === 'ice_titan') {
-        for (let i = 0; i < 4; i++) fireEnemyBullet(e.x, e.z, Math.PI / 4 + (i * Math.PI) / 2, 6.2, true);
-      } else {
-        for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, e.spiralAngle + (i * Math.PI * 2) / 8, 5.4, true);
+      const n = e.bossId === 'void_overlord' ? 14 : (e.bossId === 'bone_king' ? 12 : (e.bossId === 'ice_titan' ? 8 : 10));
+      const off = Math.PI / n;
+      for (let i = 0; i < n; i++) {
+        fireEnemyBullet(e.x, e.z, e.spiralAngle + off + (i * Math.PI * 2) / n, 6.0, true);
       }
     }
   }
@@ -242,29 +246,29 @@ function updateBoss(e, dt, t) {
         executeBossAttack(e);
       }
       e.pendingAttack = null;
-      e.attackCd = e.phase === 2 ? 1.55 : 2.1;
+      e.attackCd = e.phase === 2 ? 1.05 : 1.45;
     }
   } else {
     // Judėjimas (BFS aplink kolonas)
     const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
     const d = Math.hypot(dx, dz);
     const ang = Math.atan2(dz, dx);
-    const spd = e.def.speed * (e.phase === 2 ? 1.25 : 1.0);
+    const spd = e.def.speed * (e.phase === 2 ? 1.30 : 1.0);
 
-    if (d > 2.2) {
+    if (d > 1.8) {
       const clear = !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.65);
       const dir = clear ? { x: Math.cos(ang), z: Math.sin(ang) } : getNavDirection(e.x, e.z);
       e.x += dir.x * spd * dt;
       e.z += dir.z * spd * dt;
     }
-    if (d < e.def.r + 0.48) damagePlayer(15);
+    if (d < e.def.r + 0.55) damagePlayer(20);
 
     e.group.rotation.y = -ang + Math.PI / 2;
 
-    // Atakos laikmatis → paleidžiam 0.6s telegraph
+    // Atakos laikmatis → paleidžiam 0.55s telegraph
     e.attackCd -= dt;
     if (e.attackCd <= 0) {
-      e.telegraphT = e.phase === 2 ? 0.65 : 0.60;
+      e.telegraphT = e.phase === 2 ? 0.55 : 0.52;
       e.pendingAttack = 'shoot';
       if (typeof SFX !== 'undefined') SFX.bossWarn();
     }

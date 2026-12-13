@@ -359,13 +359,15 @@ function buildRoomMeshes(content) {
   }
 }
 
-function resolveCircleObstacles(pos, margin) {
-  for (const w of G.roomContent.waters) {
-    const dx = pos.x - w.x, dz = pos.z - w.z;
-    const hw = w.w / 2 + margin, hd = w.d / 2 + margin;
-    if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
-      if (Math.abs(dx) / hw > Math.abs(dz) / hd) pos.x = w.x + (Math.sign(dx) || 1) * hw;
-      else pos.z = w.z + (Math.sign(dz) || 1) * hd;
+function resolveCircleObstacles(pos, margin, ignoreWater) {
+  if (!ignoreWater) {
+    for (const w of G.roomContent.waters) {
+      const dx = pos.x - w.x, dz = pos.z - w.z;
+      const hw = w.w / 2 + margin, hd = w.d / 2 + margin;
+      if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
+        if (Math.abs(dx) / hw > Math.abs(dz) / hd) pos.x = w.x + (Math.sign(dx) || 1) * hw;
+        else pos.z = w.z + (Math.sign(dz) || 1) * hd;
+      }
     }
   }
   for (const w of G.roomContent.walls) {
