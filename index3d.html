@@ -113,6 +113,25 @@ function init3D(){
     scene.add(m);
   }
 
+  // Kambario turinys: kliūčių sienos + vanduo (šablonai)
+  roomContent = generateRoomContent(run.room);
+  for(const c of roomContent.walls){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), wallMat);
+    m.position.set(c.x, 0.6, c.z);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  }
+  for(const w of roomContent.waters){
+    const wg = new THREE.Mesh(
+      new THREE.PlaneGeometry(w.w, w.d),
+      new THREE.MeshStandardMaterial({ color:0x1e88e5, transparent:true, opacity:0.65, roughness:0.2, metalness:0.1 })
+    );
+    wg.rotation.x = -Math.PI/2;
+    wg.position.set(w.x, 0.02, w.z);
+    scene.add(wg);
+    waterMeshes.push(wg);
+  }
+
   /* ============================================================
      ŽAIDĖJAS — hierarchinis „pivot" rigas
 
@@ -546,7 +565,73 @@ function makeFloorTexture(){
    ŽAIDIMO BŪSENA (logika kaip 2D, koordinatės 3D x/z)
    ============================================================ */
 const run = { hp:100, maxHp:100, score:0, room:1 };
+let roomCleared = false;
 let enemies3D = [];
+let roomContent = { walls:[], waters:[] };
+let waterMeshes = [];
+
+/* ---------- Kambario šablonai 3D ---------- */
+function generateRoomContent(room){
+  const walls=[], waters=[];
+  const cx0=0, cz0=-2; // kambario centras (troškelių zonoje)
+  const safeZ=ROOM_H/2-3; // žaidėjo pradžia
+  const T=0.5; // sienos storis
+
+  if(room<=3){
+    // lengvi: arena arba kryžius
+    if(Math.random()<0.5){
+      // arena — laisva erdvė
+    } else {
+      walls.push({x:cx0-2.5,z:cz0-2,w:T,d:2.5});
+      walls.push({x:cx0+2.5,z:cz0-2,w:T,d:2.5});
+      walls.push({x:cx0-1.5,z:cz0+1.5,w:2.5,d:T});
+      walls.push({x:cx0+1.5,z:cz0+1.5,w:2.5,d:T});
+    }
+  } else if(room<=6){
+    const pick=Math.random();
+    if(pick<0.4){
+      // ratos
+      walls.push({x:cx0-3.5,z:cz0-1.5,w:T,d:2});
+      walls.push({x:cx0+3.5,z:cz0-1.5,w:T,d:2});
+      walls.push({x:cx0-2,z:cz0+2,w:2,d:T});
+      walls.push({x:cx0+2,z:cz0+2,w:2,d:T});
+    } else if(pick<0.7){
+      // kampai
+      walls.push({x:-ROOM_W/2+1.5,z:cz0-2.5,w:T,d:3});
+      walls.push({x:ROOM_W/2-1.5,z:cz0-2.5,w:T,d:3});
+      if(Math.random()<0.5) walls.push({x:cx0,z:cz0+3,w:3.5,d:T});
+    } else {
+      // vandens salelės
+      waters.push({x:cx0-2.5,z:cz0-1,w:2.5,d:2.5});
+      waters.push({x:cx0+2.5,z:cz0-1,w:2.5,d:2.5});
+      walls.push({x:cx0,z:cz0-1,w:T,d:3.5});
+    }
+  } else {
+    const pick=Math.random();
+    if(pick<0.5){
+      // labirintas
+      walls.push({x:-ROOM_W/2+2,z:cz0-3,w:T,d:3.5});
+      walls.push({x:ROOM_W/2-2,z:cz0-3,w:T,d:3.5});
+      walls.push({x:cx0-2.5,z:cz0,w:2.5,d:T});
+      walls.push({x:cx0+2.5,z:cz0,w:2.5,d:T});
+      walls.push({x:cx0,z:cz0+3,w:3.5,d:T});
+      if(Math.random()<0.6) walls.push({x:cx0-4,z:cz0+1,w:T,d:2.5});
+    } else {
+      // vandens kanalas + sienos
+      waters.push({x:0,z:cz0,w:ROOM_W-3,d:2});
+      walls.push({x:cx0-2.5,z:cz0-3,w:T,d:2});
+      walls.push({x:cx0+2.5,z:cz0-3,w:T,d:2});
+      walls.push({x:cx0-2.5,z:cz0+3,w:T,d:2});
+      walls.push({x:cx0+2.5,z:cz0+3,w:T,d:2});
+    }
+  }
+
+  // filtruojam sienas, kad neliptų ant žaidėjo pradžios
+  return {
+    walls: walls.filter(w=>!(Math.abs(w.x)<1.5 && w.z>safeZ-2)),
+    waters
+  };
+}
 let playerPos = { x:0, z:ROOM_H/2-3 };
 let playerAngle = Math.PI; // žiūri į „viršų" (neigiamą z)
 let shootT = 0;
@@ -598,6 +683,55 @@ cv.addEventListener('mousedown',onDown);
 cv.addEventListener('mousemove',onMove);
 cv.addEventListener('mouseup',onUp);
 
+/* ---------- Kitas kambarys ---------- */
+function nextRoom(){
+  // pašalinam seną turinį iš scenos
+  for(const c of roomContent.walls){
+    scene.traverse(o=>{ if(o.geometry && o.geometry.type==='BoxGeometry' && Math.abs(o.position.y-0.6)<0.1) scene.remove(o); });
+  }
+  for(const w of waterMeshes) scene.remove(w);
+  waterMeshes=[];
+  // naujas turinys
+  roomContent = generateRoomContent(run.room);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.85 });
+  for(const c of roomContent.walls){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), wallMat);
+    m.position.set(c.x, 0.6, c.z);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  }
+  for(const w of roomContent.waters){
+    const wg = new THREE.Mesh(
+      new THREE.PlaneGeometry(w.w, w.d),
+      new THREE.MeshStandardMaterial({ color:0x1e88e5, transparent:true, opacity:0.65, roughness:0.2, metalness:0.1 })
+    );
+    wg.rotation.x = -Math.PI/2;
+    wg.position.set(w.x, 0.02, w.z);
+    scene.add(wg);
+    waterMeshes.push(wg);
+  }
+  // nauji priešai
+  for(const e of enemies3D) scene.remove(e.group);
+  enemies3D = [];
+  const enemyDefs = [
+    { type:'skeleton', color:0xd8d0c0, r:0.45, hp:35, speed:1.6, dmg:12, score:15, ai:'chase' },
+    { type:'spider',   color:0x5e4a78, r:0.38, hp:22, speed:2.4, dmg:8,  score:20, ai:'shooter' },
+    { type:'imp',      color:0xef5350, r:0.3,  hp:12, speed:3.2, dmg:6,  score:10, ai:'chase' },
+  ];
+  const count = 3 + Math.floor(run.room*0.8);
+  for(let i=0;i<count;i++){
+    const def = enemyDefs[i % enemyDefs.length];
+    const e = makeEnemy3D(def);
+    e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
+    e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.2);
+    e.hp = def.hp * (1+(run.room-1)*0.15);
+    e.maxHp = e.hp;
+    enemies3D.push(e);
+    scene.add(e.group);
+  }
+  roomCleared = false;
+}
+
 /* ---------- Atnaujinimas ---------- */
 function update(dt){
   const anim = player3D.userData.anim;
@@ -615,6 +749,31 @@ function update(dt){
   // ribos
   playerPos.x=clamp(playerPos.x,-ROOM_W/2+0.6,ROOM_W/2-0.6);
   playerPos.z=clamp(playerPos.z,-ROOM_H/2+0.6,ROOM_H/2-0.6);
+  // vandens zonos — neleidžia įeiti
+  for(const w of roomContent.waters){
+    const dx=playerPos.x-w.x, dz=playerPos.z-w.z;
+    const hw=w.w/2+0.4, hd=w.d/2+0.4;
+    if(Math.abs(dx)<hw && Math.abs(dz)<hd){
+      // išstūmiam iš vandens
+      if(Math.abs(dx)/hw > Math.abs(dz)/hd){
+        playerPos.x = w.x + Math.sign(dx)*hw;
+      } else {
+        playerPos.z = w.z + Math.sign(dz)*hd;
+      }
+    }
+  }
+  // kliūčių sienos — neleidžia įeiti
+  for(const w of roomContent.walls){
+    const dx=playerPos.x-w.x, dz=playerPos.z-w.z;
+    const hw=w.w/2+0.4, hd=w.d/2+0.4;
+    if(Math.abs(dx)<hw && Math.abs(dz)<hd){
+      if(Math.abs(dx)/hw > Math.abs(dz)/hd){
+        playerPos.x = w.x + Math.sign(dx)*hw;
+      } else {
+        playerPos.z = w.z + Math.sign(dz)*hd;
+      }
+    }
+  }
 
   /* ============================================================
      ŠAUDYMAS — automatiškai į artimiausią priešą
@@ -865,6 +1024,23 @@ function update(dt){
     // ribos
     e.x=clamp(e.x,-ROOM_W/2+0.5,ROOM_W/2-0.5);
     e.z=clamp(e.z,-ROOM_H/2+0.5,ROOM_H/2-0.5);
+    // vandens/sienų vengimas
+    for(const w of roomContent.walls){
+      const dx=e.x-w.x, dz=e.z-w.z;
+      const hw=w.w/2+0.4, hd=w.d/2+0.4;
+      if(Math.abs(dx)<hw && Math.abs(dz)<hd){
+        if(Math.abs(dx)/hw > Math.abs(dz)/hd) e.x = w.x + Math.sign(dx)*hw;
+        else e.z = w.z + Math.sign(dz)*hd;
+      }
+    }
+    for(const w of roomContent.waters){
+      const dx=e.x-w.x, dz=e.z-w.z;
+      const hw=w.w/2+0.4, hd=w.d/2+0.4;
+      if(Math.abs(dx)<hw && Math.abs(dz)<hd){
+        if(Math.abs(dx)/hw > Math.abs(dz)/hd) e.x = w.x + Math.sign(dx)*hw;
+        else e.z = w.z + Math.sign(dz)*hd;
+      }
+    }
     e.group.position.x=e.x;
     e.group.position.z=e.z;
     // hit flash
@@ -877,6 +1053,14 @@ function update(dt){
 
   // mirusių monsterų valymas
   enemies3D = enemies3D.filter(e=>!e.dead);
+
+  // kambario pabaiga — visi priešai nužudyti
+  if(enemies3D.length===0 && !roomCleared){
+    roomCleared = true;
+    run.score += 50;
+    run.room++;
+    setTimeout(()=>{ nextRoom(); }, 800);
+  }
 
   // kulkų judesys + pataikymai
   for(const b of bullets3D){
