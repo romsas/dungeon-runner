@@ -206,36 +206,36 @@ function init3D(){
   mouth.position.set(0, 1.12, 0.16);
   player3D.add(mouth);
 
-  // KAIRĖ RANKA (laiko lanką — ištiesta į priekį)
-  const upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
-  upperArmL.rotation.x = Math.PI/2.5;
-  upperArmL.position.set(-0.25, 0.85, 0.15);
-  player3D.add(upperArmL);
-  
-  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), skinMat);
-  forearmL.rotation.x = Math.PI/2.2;
-  forearmL.position.set(-0.3, 0.75, 0.35);
-  player3D.add(forearmL);
-  
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
-  handL.position.set(-0.32, 0.7, 0.5);
-  player3D.add(handL);
-
-  // DEŠINĖ RANKA (traukia lanką — už nugaros, sulenktas alkūnė)
+  // DEŠINĖ RANKA (laiko lanką — ištiesta į priekį)
   const upperArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
-  upperArmR.rotation.x = -Math.PI/4;
-  upperArmR.rotation.z = -Math.PI/6;
-  upperArmR.position.set(0.25, 0.9, -0.05);
+  upperArmR.rotation.x = Math.PI/2.5;
+  upperArmR.position.set(0.25, 0.85, 0.15);
   player3D.add(upperArmR);
   
-  const forearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.25, 8), skinMat);
-  forearmR.rotation.x = -Math.PI/2.5;
-  forearmR.position.set(0.2, 0.95, -0.2);
+  const forearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), skinMat);
+  forearmR.rotation.x = Math.PI/2.2;
+  forearmR.position.set(0.3, 0.75, 0.35);
   player3D.add(forearmR);
   
   const handR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
-  handR.position.set(0.15, 1.0, -0.3);
+  handR.position.set(0.32, 0.7, 0.5);
   player3D.add(handR);
+
+  // KAIRĖ RANKA (traukia lanką — už nugaros, sulenktas alkūnė)
+  const upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), tunicMat);
+  upperArmL.rotation.x = -Math.PI/4;
+  upperArmL.rotation.z = Math.PI/6;
+  upperArmL.position.set(-0.25, 0.9, -0.05);
+  player3D.add(upperArmL);
+  
+  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.25, 8), skinMat);
+  forearmL.rotation.x = -Math.PI/2.5;
+  forearmL.position.set(-0.2, 0.95, -0.2);
+  player3D.add(forearmL);
+  
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
+  handL.position.set(-0.15, 1.0, -0.3);
+  player3D.add(handL);
 
   // LANKAS (didelis, realistiškas)
   const bowGroup = new THREE.Group();
@@ -280,8 +280,8 @@ function init3D(){
     bowGroup.add(fletch);
   }
   
-  bowGroup.position.set(-0.35, 0.75, 0.5);
-  bowGroup.rotation.y = -0.2;
+  bowGroup.position.set(0.35, 0.75, 0.5);
+  bowGroup.rotation.y = 0.2;
   player3D.add(bowGroup);
 
   // švytėjimas po žaidėju
@@ -296,8 +296,8 @@ function init3D(){
     isMoving: false,
     lastShoot: 0,
     bowGroup: bowGroup,  // lanko group
-    handR: handR,        // dešinė ranka (traukia)
-    forearmR: forearmR,
+    handL: handL,        // kairė ranka (traukia)
+    forearmL: forearmL,
     thighL: player3D.children[0], thighR: player3D.children[2],
     shinL: player3D.children[1], shinR: player3D.children[3],
     torso: torso, head: head,
@@ -494,14 +494,14 @@ function update(dt){
     // traukimo fazė (0-0.15s): ranka traukia atgal
     // paleidimo fazė (0.15-0.3s): ranka grįžta
     const drawAmount = shootAge < 0.15 ? shootAge/0.15 : 1-(shootAge-0.15)/0.15;
-    anim.handR.position.z = -0.3 - drawAmount*0.15; // traukia atgal
-    anim.forearmR.rotation.x = -Math.PI/2.5 - drawAmount*0.3;
+    anim.handL.position.z = -0.3 - drawAmount*0.15; // traukia atgal
+    anim.forearmL.rotation.x = -Math.PI/2.5 - drawAmount*0.3;
     // lanko gyna įtempia (vizualiai — lankas šiek tiek pasilenkia)
     anim.bowGroup.scale.x = 1 - drawAmount*0.1;
   } else {
     // grįžta į pradinę padėtį
-    anim.handR.position.z *= 0.9;
-    anim.forearmR.rotation.x *= 0.9;
+    anim.handL.position.z *= 0.9;
+    anim.forearmL.rotation.x *= 0.9;
     anim.bowGroup.scale.x *= 0.95;
     if(anim.bowGroup.scale.x < 0.99) anim.bowGroup.scale.x = 1;
   }
