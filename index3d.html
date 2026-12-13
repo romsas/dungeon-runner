@@ -305,6 +305,128 @@ function init3D(){
     torso: torso, head: head,
   };
 
+  // ============ MONSTRAI ============
+  enemies3D = [];
+  const enemyDefs = [
+    { type:'skeleton', color:0xd8d0c0, r:0.45, hp:35, speed:1.6, dmg:12, score:15, ai:'chase' },
+    { type:'spider',   color:0x5e4a78, r:0.38, hp:22, speed:2.4, dmg:8,  score:20, ai:'shooter' },
+    { type:'imp',      color:0xef5350, r:0.3,  hp:12, speed:3.2, dmg:6,  score:10, ai:'chase' },
+  ];
+  const count = 4;
+  for(let i=0;i<count;i++){
+    const def = enemyDefs[i % enemyDefs.length];
+    const e = makeEnemy3D(def);
+    e.x = rnd(-ROOM_W/2+1.5, ROOM_W/2-1.5);
+    e.z = rnd(-ROOM_H/2+1.5, ROOM_H/2*0.3);
+    e.hp = def.hp; e.maxHp = def.hp;
+    enemies3D.push(e);
+    scene.add(e.group);
+  }
+}
+
+/* ---------- Monsteras 3D ---------- */
+function makeEnemy3D(def){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color:def.color, roughness:0.6 });
+  const darkMat = new THREE.MeshStandardMaterial({ color:0x1a1a1a, roughness:0.3 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color:0xff3d3d, emissive:0xff3d3d, emissiveIntensity:0.8 });
+  const parts = { legs:[], arms:[], body:null, eyes:[] };
+
+  if(def.type==='skeleton'){
+    // kaukolė
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(def.r, 16, 16), mat);
+    skull.position.y = 0.75; skull.castShadow = true;
+    g.add(skull); parts.body = skull;
+    // žandikaulis
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(def.r*0.6, 12, 12), mat);
+    jaw.position.set(0, 0.55, 0.1); jaw.scale.set(1, 0.7, 1);
+    g.add(jaw);
+    // akys (šviečiančios)
+    for(const sx of [-1,1]){
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+      eye.position.set(sx*0.16, 0.78, 0.38);
+      g.add(eye); parts.eyes.push(eye);
+    }
+    // kojos (kaulas)
+    for(const sx of [-1,1]){
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.5, 8), mat);
+      leg.position.set(sx*0.15, 0.25, 0);
+      leg.castShadow = true;
+      g.add(leg); parts.legs.push(leg);
+    }
+    // rankos (kaulas, mostuoja einant)
+    for(const sx of [-1,1]){
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.4, 8), mat);
+      arm.position.set(sx*0.4, 0.6, 0);
+      g.add(arm); parts.arms.push(arm);
+    }
+  } else if(def.type==='spider'){
+    // pilvas
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(def.r, 16, 16), mat);
+    belly.position.y = 0.4; belly.scale.set(1.1, 0.8, 1.2); belly.castShadow = true;
+    g.add(belly); parts.body = belly;
+    // galva
+    const head = new THREE.Mesh(new THREE.SphereGeometry(def.r*0.6, 12, 12), mat);
+    head.position.set(0, 0.45, 0.4);
+    g.add(head);
+    // 6 akys
+    for(const [ax,ay] of [[-0.15,0.55],[0.15,0.55],[-0.25,0.45],[0.25,0.45],[-0.1,0.62],[0.1,0.62]]){
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), new THREE.MeshStandardMaterial({ color:0xffd54a, emissive:0xffd54a, emissiveIntensity:0.6 }));
+      eye.position.set(ax, ay, 0.62);
+      g.add(eye); parts.eyes.push(eye);
+    }
+    // 8 kojos (šliaužimo animacija)
+    for(let i=0;i<8;i++){
+      const side = i<4?-1:1;
+      const idx = i%4;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.5, 6), darkMat);
+      leg.position.set(side*0.35, 0.3, (idx-1.5)*0.2);
+      leg.rotation.z = side*0.8;
+      g.add(leg); parts.legs.push(leg);
+    }
+  } else { // imp
+    // kūnas
+    const body = new THREE.Mesh(new THREE.SphereGeometry(def.r, 16, 16), mat);
+    body.position.y = 0.45; body.castShadow = true;
+    g.add(body); parts.body = body;
+    // ragai
+    for(const sx of [-1,1]){
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 6), new THREE.MeshStandardMaterial({ color:0x8b0000, roughness:0.5 }));
+      horn.position.set(sx*0.15, 0.75, 0);
+      horn.rotation.z = sx*-0.3;
+      g.add(horn);
+    }
+    // akys (ugnies)
+    for(const sx of [-1,1]){
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshStandardMaterial({ color:0xffeb3b, emissive:0xffeb3b, emissiveIntensity:1 }));
+      eye.position.set(sx*0.12, 0.5, 0.25);
+      g.add(eye); parts.eyes.push(eye);
+    }
+    // kojos (trumpos, greitai bėga)
+    for(const sx of [-1,1]){
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 8), mat);
+      leg.position.set(sx*0.12, 0.15, 0);
+      g.add(leg); parts.legs.push(leg);
+    }
+    // sparnai (skraido!)
+    const wingMat = new THREE.MeshStandardMaterial({ color:0xc62828, roughness:0.5, side:THREE.DoubleSide, transparent:true, opacity:0.9 });
+    for(const sx of [-1,1]){
+      const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), wingMat);
+      wing.position.set(sx*0.35, 0.55, -0.1);
+      wing.rotation.y = sx*0.5;
+      g.add(wing); parts.arms.push(wing);
+    }
+    // uodega
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.01, 0.4, 6), mat);
+    tail.position.set(0, 0.35, -0.35);
+    tail.rotation.x = Math.PI/3;
+    g.add(tail);
+  }
+
+  return { group:g, parts, def, x:0, z:0, hp:def.hp, maxHp:def.hp,
+           hitT:0, animPhase:rnd(0,10), shootT:rnd(1.5,3), dead:false };
+}
+
   player3D.position.set(0, 0, ROOM_H/2 - 3);
   scene.add(player3D);
 }
@@ -347,6 +469,7 @@ function makeFloorTexture(){
    ŽAIDIMO BŪSENA (logika kaip 2D, koordinatės 3D x/z)
    ============================================================ */
 const run = { hp:100, maxHp:100, score:0, room:1 };
+let enemies3D = [];
 let playerPos = { x:0, z:ROOM_H/2-3 };
 let playerAngle = Math.PI; // žiūri į „viršų" (neigiamą z)
 let shootT = 0;
@@ -490,6 +613,77 @@ function update(dt){
     bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*14, vz:Math.sin(playerAngle)*14, life:3 });
   }
 
+  // MONSTRŲ atnaujinimas + animacijos
+  for(const e of enemies3D){
+    if(e.dead) continue;
+    e.animPhase += dt;
+    if(e.hitT>0) e.hitT-=dt;
+    const dx=playerPos.x-e.x, dz=playerPos.z-e.z;
+    const d=Math.hypot(dx,dz);
+    const ang=Math.atan2(dz,dx);
+    // pasuka link žaidėjo
+    e.group.rotation.y = -ang+Math.PI/2;
+
+    if(e.def.ai==='chase'){
+      // seka žaidėją
+      if(d>0.9){
+        e.x+=Math.cos(ang)*e.def.speed*dt;
+        e.z+=Math.sin(ang)*e.def.speed*dt;
+      }
+      // ĖJIMO/BĖGIMO animacija
+      const legSwing=Math.sin(e.animPhase*12)*0.5;
+      e.parts.legs[0].rotation.x=legSwing;
+      e.parts.legs[1].rotation.x=-legSwing;
+      if(e.parts.arms.length===2 && e.def.type==='skeleton'){
+        // skeleto rankos mostuoja
+        e.parts.arms[0].rotation.x=-legSwing*0.6;
+        e.parts.arms[1].rotation.x=legSwing*0.6;
+      }
+      // šuoliavimas
+      e.group.position.y=Math.abs(Math.sin(e.animPhase*12))*0.08;
+    } else {
+      // shooter: laiko distanciją
+      const want=5;
+      if(d<want-1){ e.x-=Math.cos(ang)*e.def.speed*dt; e.z-=Math.sin(ang)*e.def.speed*dt; }
+      else if(d>want+1){ e.x+=Math.cos(ang)*e.def.speed*dt; e.z+=Math.sin(ang)*e.def.speed*dt; }
+      // ŠLIAUŽIMO animacija (kojos lankstosi)
+      for(let i=0;i<e.parts.legs.length;i++){
+        const side=i<4?-1:1;
+        const wig=Math.sin(e.animPhase*10+i*1.5)*0.3;
+        e.parts.legs[i].rotation.z=side*0.8+wig*side;
+        e.parts.legs[i].rotation.x=wig*0.4;
+      }
+      // šauna į žaidėją
+      e.shootT-=dt;
+      if(e.shootT<=0 && d<9){
+        e.shootT=rnd(1.8,3);
+        const b=new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
+          new THREE.MeshStandardMaterial({ color:0xf06292, emissive:0xf06292, emissiveIntensity:0.7 }));
+        b.position.set(e.x, 0.5, e.z);
+        scene.add(b);
+        bullets3D.push({ mesh:b, vx:Math.cos(ang)*6, vz:Math.sin(ang)*6, life:2.5, enemy:true });
+      }
+    }
+    // imp'ui: SKRIDIMO animacija (sparnai mojuoja + skrieja virš žemės)
+    if(e.def.type==='imp'){
+      const flap=Math.sin(e.animPhase*20)*0.6;
+      e.parts.arms[0].rotation.y=0.5+flap;
+      e.parts.arms[1].rotation.y=-0.5-flap;
+      e.group.position.y=0.15+Math.sin(e.animPhase*4)*0.08; // skrieja
+    }
+    // ribos
+    e.x=clamp(e.x,-ROOM_W/2+0.5,ROOM_W/2-0.5);
+    e.z=clamp(e.z,-ROOM_H/2+0.5,ROOM_H/2-0.5);
+    e.group.position.x=e.x;
+    e.group.position.z=e.z;
+    // hit flash
+    if(e.hitT>0){
+      e.group.scale.setScalar(1+e.hitT*0.5);
+    } else {
+      e.group.scale.setScalar(1);
+    }
+  }
+
   // LANKO GYNOS animacija (po šaudymo)
   const shootAge = t - anim.lastShoot;
   if(shootAge < 0.35){
@@ -515,12 +709,36 @@ function update(dt){
     anim.bowGroup.children[4].position.z += (0.15-anim.bowGroup.children[4].position.z)*0.2;
   }
 
-  // kulkų judesys
+  // kulkų judesys + pataikymai
   for(const b of bullets3D){
     b.mesh.position.x+=b.vx*dt;
     b.mesh.position.z+=b.vz*dt;
     b.mesh.rotation.y=Math.atan2(b.vx,b.vz)+Math.PI;
     b.life-=dt;
+    if(!b.enemy){
+      // žaidėjo kulos — tikrina monsterus
+      for(const e of enemies3D){
+        if(e.dead) continue;
+        const dx=b.mesh.position.x-e.x, dz=b.mesh.position.z-e.z;
+        if(Math.hypot(dx,dz)<e.def.r+0.15){
+          e.hp-=10; e.hitT=0.15;
+          b.dead=true;
+          if(e.hp<=0){
+            e.dead=true; run.score+=e.def.score;
+            scene.remove(e.group);
+          }
+          break;
+        }
+      }
+    } else {
+      // priešų kulos — tikrina žaidėją
+      const dx=b.mesh.position.x-playerPos.x, dz=b.mesh.position.z-playerPos.z;
+      if(Math.hypot(dx,dz)<0.5){
+        b.dead=true;
+        run.hp-=8;
+        if(run.hp<0) run.hp=0;
+      }
+    }
     if(b.life<=0 || Math.abs(b.mesh.position.x)>ROOM_W/2 || Math.abs(b.mesh.position.z)>ROOM_H/2){
       scene.remove(b.mesh); b.dead=true;
     }
