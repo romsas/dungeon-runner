@@ -1,163 +1,276 @@
 'use strict';
 /* ============================================================
-   js3d/enemies.js — 3D monstrų modeliai, spawn ir BFS navigacija
+   js3d/enemies.js — 10 skirtingų 3D monstrų rūšių, 1–3 bangos (waves),
+                     ⊗ spawn žymekliai, 0.6s spawn animacija ir BFS navigacija
    ============================================================ */
 
-const ENEMY_DEFS = [
-  { type: 'skeleton', r: 0.45, hp: 35, speed: 1.6, dmg: 12, score: 15, ai: 'chase' },
-  { type: 'spider',   r: 0.38, hp: 22, speed: 2.4, dmg: 8,  score: 20, ai: 'shooter' },
-  { type: 'imp',      r: 0.30, hp: 12, speed: 3.2, dmg: 6,  score: 10, ai: 'chase' },
-];
+const ENEMY_DEFS = {
+  skeleton:       { type: 'skeleton',       r: 0.45, hp: 35, speed: 1.7, dmg: 12, score: 15, ai: 'chase' },
+  spider:         { type: 'spider',         r: 0.38, hp: 24, speed: 2.3, dmg: 8,  score: 20, ai: 'shooter' },
+  imp:            { type: 'imp',            r: 0.30, hp: 15, speed: 3.1, dmg: 7,  score: 12, ai: 'fly_chase' },
+  fire_elemental: { type: 'fire_elemental', r: 0.40, hp: 32, speed: 2.0, dmg: 10, score: 25, ai: 'fan_shooter' },
+  lava_brute:     { type: 'lava_brute',     r: 0.56, hp: 68, speed: 1.25, dmg: 16, score: 30, ai: 'chase' },
+  ice_golem:      { type: 'ice_golem',      r: 0.48, hp: 46, speed: 1.5, dmg: 11, score: 25, ai: 'fast_shooter' },
+  frost_wisp:     { type: 'frost_wisp',     r: 0.32, hp: 20, speed: 3.3, dmg: 8,  score: 18, ai: 'fly_chase' },
+  spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 38, speed: 1.4, dmg: 10, score: 25, ai: 'cross_shooter' },
+  thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 34, speed: 2.9, dmg: 12, score: 22, ai: 'chase' },
+  void_eye:       { type: 'void_eye',       r: 0.40, hp: 42, speed: 2.1, dmg: 11, score: 32, ai: 'blink_shooter' },
+};
 
 function makeEnemy3D(def) {
   const g = new THREE.Group();
-  const mat = SHARED.enemyMats[def.type];
+  const mat = SHARED.enemyMats[def.type] || SHARED.enemyMats.skeleton;
   const parts = { legs: [], arms: [], body: null, eyes: [] };
 
+  // Jei užkrautas Blender .glb modelis — naudojam jį
+  if (typeof cloneAssetModel === 'function') {
+    const glb = cloneAssetModel(def.type);
+    if (glb) {
+      g.add(glb);
+      parts.body = glb;
+      return {
+        group: g, parts, def, x: 0, z: 0,
+        hp: def.hp, maxHp: def.hp,
+        hitT: 0, animPhase: rnd(0, 10), shootT: rnd(1.4, 2.6),
+        spawnT: 0, dead: false, isBoss: false,
+      };
+    }
+  }
+
   if (def.type === 'skeleton') {
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(def.r, 14, 14), mat);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(def.r, 12, 12), mat);
     skull.position.y = 0.75; skull.castShadow = true;
     g.add(skull); parts.body = skull;
-
     const jaw = new THREE.Mesh(new THREE.SphereGeometry(def.r * 0.6, 10, 10), mat);
-    jaw.position.set(0, 0.55, 0.1); jaw.scale.set(1, 0.7, 1);
-    g.add(jaw);
-
+    jaw.position.set(0, 0.55, 0.1); jaw.scale.set(1, 0.7, 1); g.add(jaw);
     for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), SHARED.redEyeMat);
-      eye.position.set(sx * 0.16, 0.78, 0.38);
-      g.add(eye); parts.eyes.push(eye);
-    }
-    for (const sx of [-1, 1]) {
+      eye.position.set(sx * 0.16, 0.78, 0.38); g.add(eye);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.5, 8), mat);
-      leg.position.set(sx * 0.15, 0.25, 0); leg.castShadow = true;
-      g.add(leg); parts.legs.push(leg);
-    }
-    for (const sx of [-1, 1]) {
+      leg.position.set(sx * 0.15, 0.25, 0); leg.castShadow = true; g.add(leg); parts.legs.push(leg);
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.4, 8), mat);
-      arm.position.set(sx * 0.4, 0.6, 0);
-      g.add(arm); parts.arms.push(arm);
+      arm.position.set(sx * 0.4, 0.6, 0); g.add(arm); parts.arms.push(arm);
     }
   } else if (def.type === 'spider') {
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(def.r, 14, 14), mat);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(def.r, 12, 12), mat);
     belly.position.y = 0.4; belly.scale.set(1.1, 0.8, 1.2); belly.castShadow = true;
     g.add(belly); parts.body = belly;
-
     const head = new THREE.Mesh(new THREE.SphereGeometry(def.r * 0.6, 10, 10), mat);
-    head.position.set(0, 0.45, 0.4);
-    g.add(head);
-
-    for (const [ax, ay] of [[-0.15, 0.55], [0.15, 0.55], [-0.25, 0.45], [0.25, 0.45], [-0.1, 0.62], [0.1, 0.62]]) {
+    head.position.set(0, 0.45, 0.4); g.add(head);
+    for (const [ax, ay] of [[-0.15, 0.55], [0.15, 0.55], [-0.25, 0.45], [0.25, 0.45]]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), SHARED.spiderEyeMat);
-      eye.position.set(ax, ay, 0.62);
-      g.add(eye); parts.eyes.push(eye);
+      eye.position.set(ax, ay, 0.62); g.add(eye);
     }
     for (let i = 0; i < 8; i++) {
-      const side = i < 4 ? -1 : 1;
-      const idx = i % 4;
+      const side = i < 4 ? -1 : 1, idx = i % 4;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.5, 6), SHARED.darkMat);
-      leg.position.set(side * 0.35, 0.3, (idx - 1.5) * 0.2);
-      leg.rotation.z = side * 0.8;
+      leg.position.set(side * 0.35, 0.3, (idx - 1.5) * 0.2); leg.rotation.z = side * 0.8;
       g.add(leg); parts.legs.push(leg);
     }
-  } else {
-    const body = new THREE.Mesh(new THREE.SphereGeometry(def.r, 14, 14), mat);
-    body.position.y = 0.45; body.castShadow = true;
-    g.add(body); parts.body = body;
-
+  } else if (def.type === 'imp') {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(def.r, 12, 12), mat);
+    body.position.y = 0.45; body.castShadow = true; g.add(body); parts.body = body;
     for (const sx of [-1, 1]) {
       const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 6), SHARED.impHornMat);
-      horn.position.set(sx * 0.15, 0.75, 0); horn.rotation.z = sx * -0.3;
-      g.add(horn);
-    }
-    for (const sx of [-1, 1]) {
+      horn.position.set(sx * 0.15, 0.75, 0); horn.rotation.z = sx * -0.3; g.add(horn);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), SHARED.impEyeMat);
-      eye.position.set(sx * 0.12, 0.5, 0.25);
-      g.add(eye); parts.eyes.push(eye);
-    }
-    for (const sx of [-1, 1]) {
+      eye.position.set(sx * 0.12, 0.5, 0.25); g.add(eye);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 8), mat);
-      leg.position.set(sx * 0.12, 0.15, 0);
-      g.add(leg); parts.legs.push(leg);
-    }
-    for (const sx of [-1, 1]) {
+      leg.position.set(sx * 0.12, 0.15, 0); g.add(leg); parts.legs.push(leg);
       const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), SHARED.impWingMat);
-      wing.position.set(sx * 0.35, 0.55, -0.1); wing.rotation.y = sx * 0.5;
-      g.add(wing); parts.arms.push(wing);
+      wing.position.set(sx * 0.35, 0.55, -0.1); wing.rotation.y = sx * 0.5; g.add(wing); parts.arms.push(wing);
     }
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.01, 0.4, 6), mat);
-    tail.position.set(0, 0.35, -0.35); tail.rotation.x = Math.PI / 3;
-    g.add(tail);
+  } else if (def.type === 'fire_elemental') {
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(def.r, 1), mat);
+    core.position.y = 0.75; core.castShadow = true; g.add(core); parts.body = core;
+    for (const sx of [-1, 1]) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), SHARED.impEyeMat);
+      orb.position.set(sx * 0.48, 0.75, 0); g.add(orb); parts.arms.push(orb);
+    }
+  } else if (def.type === 'lava_brute') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.65), mat);
+    torso.position.y = 0.78; torso.castShadow = true; g.add(torso); parts.body = torso;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), mat);
+    head.position.set(0, 1.32, 0.06); g.add(head);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), SHARED.impEyeMat);
+      eye.position.set(sx * 0.12, 1.34, 0.27); g.add(eye);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.28), mat);
+      leg.position.set(sx * 0.24, 0.21, 0); g.add(leg); parts.legs.push(leg);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.58, 0.24), mat);
+      arm.position.set(sx * 0.56, 0.72, 0.1); g.add(arm); parts.arms.push(arm);
+    }
+  } else if (def.type === 'ice_golem') {
+    const body = new THREE.Mesh(new THREE.DodecahedronGeometry(def.r, 0), mat);
+    body.position.y = 0.72; body.castShadow = true; g.add(body); parts.body = body;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 5), mat);
+    spike.position.set(0, 1.25, 0); g.add(spike);
+    for (const sx of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.42, 6), mat);
+      leg.position.set(sx * 0.2, 0.21, 0); g.add(leg); parts.legs.push(leg);
+    }
+  } else if (def.type === 'frost_wisp') {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(def.r, 12, 12), mat);
+    orb.position.y = 0.8; g.add(orb); parts.body = orb;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 16), mat);
+    ring.position.y = 0.8; ring.rotation.x = Math.PI / 2; g.add(ring); parts.arms.push(ring);
+  } else if (def.type === 'spore_spitter') {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 8), SHARED.enemyMats.skeleton);
+    stem.position.y = 0.28; g.add(stem);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.48, 10), mat);
+    cap.position.y = 0.72; cap.castShadow = true; g.add(cap); parts.body = cap;
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), SHARED.spiderEyeMat);
+      eye.position.set(sx * 0.13, 0.42, 0.2); g.add(eye);
+    }
+  } else if (def.type === 'thorn_stalker') {
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.9, 7), mat);
+    body.position.y = 0.62; body.castShadow = true; g.add(body); parts.body = body;
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), SHARED.redEyeMat);
+      eye.position.set(sx * 0.12, 0.75, 0.24); g.add(eye);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 6), mat);
+      leg.position.set(sx * 0.16, 0.2, 0); g.add(leg); parts.legs.push(leg);
+    }
+  } else {
+    // void_eye
+    const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(def.r, 14, 14), mat);
+    eyeBall.position.y = 0.85; eyeBall.castShadow = true; g.add(eyeBall); parts.body = eyeBall;
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), SHARED.impEyeMat);
+    pupil.position.set(0, 0.85, def.r * 0.82); g.add(pupil);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 6, 18), mat);
+    halo.position.y = 0.85; g.add(halo); parts.arms.push(halo);
   }
 
   return {
     group: g, parts, def, x: 0, z: 0,
     hp: def.hp, maxHp: def.hp,
-    hitT: 0, animPhase: rnd(0, 10), shootT: rnd(1.5, 3), dead: false,
+    hitT: 0, animPhase: rnd(0, 10), shootT: rnd(1.3, 2.5),
+    spawnT: 0, dead: false, isBoss: false,
   };
 }
 
 function disposeEnemyMesh(e) {
   G.scene.remove(e.group);
-  e.group.traverse((obj) => {
-    if (obj.geometry) obj.geometry.dispose();
+  if (e.telegraphRing) G.scene.remove(e.telegraphRing);
+  if (e.teleDestRing) G.scene.remove(e.teleDestRing);
+}
+
+function findSafeSpawnPoint() {
+  for (let tries = 0; tries < 30; tries++) {
+    const x = rnd(-ROOM_W / 2 + 1.5, ROOM_W / 2 - 1.5);
+    const z = rnd(-ROOM_H / 2 + 1.8, ROOM_H / 2 * 0.35);
+    const farFromPlayer = Math.hypot(x - G.playerPos.x, z - G.playerPos.z) > 3.2;
+    if (farFromPlayer && !pointHitsObstacle(x, z, 0.65)) return { x, z };
+  }
+  return { x: rnd(-3, 3), z: -4 };
+}
+
+function spawnMinionAt(type, x, z) {
+  const def = ENEMY_DEFS[type] || ENEMY_DEFS.imp;
+  const e = makeEnemy3D(def);
+  const scale = 1 + (G.biomeIdx * 0.45) + (G.run.room - 1) * 0.12;
+  e.x = x; e.z = z;
+  e.hp = Math.round(def.hp * scale);
+  e.maxHp = e.hp;
+  e.spawnT = 0;
+  e.group.position.set(x, 0, z);
+  e.group.scale.setScalar(0.01);
+  G.enemies3D.push(e);
+  G.scene.add(e.group);
+  spawnParticles(x, 0.4, z, 0xff5252, 8, 3.5);
+  return e;
+}
+
+/* ---------- 1–3 bangų (waves) sistema su raudonais ⊗ žymekliais ---------- */
+function startRoomWaves(room, biome) {
+  for (const e of G.enemies3D) disposeEnemyMesh(e);
+  G.enemies3D = [];
+  G.boss = null;
+
+  const isBossRoom = room >= biome.rooms;
+  if (isBossRoom && typeof spawnBoss3D === 'function') {
+    G.wave = 1;
+    G.waveTotal = 1;
+    const pts = [{ x: 0, z: -ROOM_H / 2 + 4.2, isBoss: true }];
+    scheduleWaveMarkers(pts, 1.5, () => {
+      if (G.mode !== 'PLAY') return;
+      spawnBoss3D(biome.boss, 1 + G.biomeIdx * 0.35);
+    });
+    return;
+  }
+
+  // 1–3 bangos priklausomai nuo kambario numerio
+  G.wave = 1;
+  G.waveTotal = room <= 2 ? rndi(1, 2) : (room <= 6 ? 2 : rndi(2, 3));
+  triggerCurrentWave(room, biome);
+}
+
+function triggerCurrentWave(room, biome) {
+  const pool = biome.enemies || ['skeleton', 'spider', 'imp'];
+  const count = clamp(2 + Math.floor(room * 0.45) + (G.wave - 1), 2, 6);
+  const spawnList = [];
+  for (let i = 0; i < count; i++) {
+    const pt = findSafeSpawnPoint();
+    const type = pool[rndi(0, pool.length - 1)];
+    spawnList.push({ x: pt.x, z: pt.z, type });
+  }
+  scheduleWaveMarkers(spawnList, 1.5, (pts) => {
+    if (G.mode !== 'PLAY') return;
+    for (const p of pts) {
+      spawnMinionAt(p.type, p.x, p.z);
+    }
   });
 }
 
-function spawnRoomEnemies(room) {
-  for (const e of G.enemies3D) disposeEnemyMesh(e);
-  G.enemies3D = [];
-
-  const count = 3 + Math.floor(room * 0.8);
-  for (let i = 0; i < count; i++) {
-    const def = ENEMY_DEFS[i % ENEMY_DEFS.length];
-    const e = makeEnemy3D(def);
-    for (let tries = 0; tries < 25; tries++) {
-      e.x = rnd(-ROOM_W / 2 + 1.5, ROOM_W / 2 - 1.5);
-      e.z = rnd(-ROOM_H / 2 + 1.5, ROOM_H / 2 * 0.2);
-      if (!pointHitsObstacle(e.x, e.z, 0.6)) break;
-    }
-    e.hp = def.hp * (1 + (room - 1) * 0.15);
-    e.maxHp = e.hp;
-    e.group.position.set(e.x, 0, e.z);
-    G.enemies3D.push(e);
-    G.scene.add(e.group);
-  }
-}
-
-function updateEnemies(dt) {
+function updateEnemies(dt, t) {
   updateNavField(G.playerPos.x, G.playerPos.z);
 
   for (let ei = 0; ei < G.enemies3D.length; ei++) {
     const e = G.enemies3D[ei];
     if (e.dead) continue;
+
+    // Boso atnaujinimas deleguojamas boss.js
+    if (e.isBoss && typeof updateBoss === 'function') {
+      updateBoss(e, dt, t);
+      continue;
+    }
+
+    // 0.6s sklandi spawn (atsiradimo) animacija — tuo metu monstras dar nešaudo
+    if (e.spawnT < 0.6) {
+      e.spawnT = Math.min(0.6, e.spawnT + dt);
+      const u = e.spawnT / 0.6;
+      // lengvas "pop" (overshoot ease-out)
+      const s = u < 0.75 ? (u / 0.75) * 1.12 : 1.12 - ((u - 0.75) / 0.25) * 0.12;
+      e.group.scale.setScalar(Math.max(0.01, s));
+      e.group.position.set(e.x, (1 - u) * -0.35, e.z);
+      continue;
+    }
+
     e.animPhase += dt;
     if (e.hitT > 0) e.hitT -= dt;
 
     const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
     const d = Math.hypot(dx, dz);
     const ang = Math.atan2(dz, dx);
-    const clearPath = !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.42);
+    const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter';
+    const clearPath = isFlyer
+      ? !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.35)
+      : !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.42);
     const hasLOS = !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.12);
     let moveX = 0, moveZ = 0;
 
-    if (e.def.ai === 'chase') {
-      if (d > 0.9) {
+    if (e.def.ai === 'chase' || e.def.ai === 'fly_chase') {
+      if (d > 0.85) {
         if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
         else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
         e.x += moveX * e.def.speed * dt;
         e.z += moveZ * e.def.speed * dt;
       }
-      const legSwingE = Math.sin(e.animPhase * 12) * 0.5;
-      e.parts.legs[0].rotation.x = legSwingE;
-      e.parts.legs[1].rotation.x = -legSwingE;
-      if (e.parts.arms.length === 2 && e.def.type === 'skeleton') {
-        e.parts.arms[0].rotation.x = -legSwingE * 0.6;
-        e.parts.arms[1].rotation.x = legSwingE * 0.6;
-      }
-      e.group.position.y = Math.abs(Math.sin(e.animPhase * 12)) * 0.08;
+      // Kontaktinė žala priartėjus
+      if (d < e.def.r + 0.45) damagePlayer(e.def.dmg);
     } else {
-      const want = 5;
+      const want = 5.2;
       if (!hasLOS) {
         const dir = getNavDirection(e.x, e.z);
         moveX = dir.x; moveZ = dir.z;
@@ -167,34 +280,64 @@ function updateEnemies(dt) {
         moveX = -Math.cos(ang); moveZ = -Math.sin(ang);
         e.x += moveX * e.def.speed * dt;
         e.z += moveZ * e.def.speed * dt;
-      } else if (d > want + 1) {
+      } else if (d > want + 1.2) {
         if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
         else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
         e.x += moveX * e.def.speed * dt;
         e.z += moveZ * e.def.speed * dt;
       }
-      for (let i = 0; i < e.parts.legs.length; i++) {
+
+      e.shootT -= dt;
+      if (e.shootT <= 0 && d < 10 && hasLOS) {
+        if (e.def.ai === 'fan_shooter') {
+          e.shootT = rnd(2.1, 3.0);
+          for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6, false);
+        } else if (e.def.ai === 'fast_shooter') {
+          e.shootT = rnd(1.8, 2.6);
+          fireEnemyBullet(e.x, e.z, ang, 8.2, false);
+        } else if (e.def.ai === 'cross_shooter') {
+          e.shootT = rnd(2.2, 3.2);
+          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2, false);
+        } else if (e.def.ai === 'blink_shooter') {
+          e.shootT = rnd(2.0, 2.9);
+          fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2, false);
+          fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2, false);
+        } else {
+          e.shootT = rnd(1.8, 2.8);
+          fireEnemyBullet(e.x, e.z, ang, 6.0, false);
+        }
+      }
+    }
+
+    // Animacijos pagal tipą
+    if (e.parts.legs.length === 2) {
+      const sw = Math.sin(e.animPhase * 12) * 0.5;
+      e.parts.legs[0].rotation.x = sw;
+      e.parts.legs[1].rotation.x = -sw;
+      if (e.parts.arms.length === 2 && (e.def.type === 'skeleton' || e.def.type === 'lava_brute')) {
+        e.parts.arms[0].rotation.x = -sw * 0.6;
+        e.parts.arms[1].rotation.x = sw * 0.6;
+      }
+      e.group.position.y = Math.abs(Math.sin(e.animPhase * 12)) * 0.08;
+    } else if (e.parts.legs.length === 8) {
+      for (let i = 0; i < 8; i++) {
         const side = i < 4 ? -1 : 1;
         const wig = Math.sin(e.animPhase * 10 + i * 1.5) * 0.3;
         e.parts.legs[i].rotation.z = side * 0.8 + wig * side;
-        e.parts.legs[i].rotation.x = wig * 0.4;
       }
-      e.shootT -= dt;
-      if (e.shootT <= 0 && d < 9 && hasLOS) {
-        e.shootT = rnd(1.8, 3);
-        fireEnemyBullet(e.x, e.z, ang);
-      }
+    }
+    if (e.def.type === 'imp' && e.parts.arms.length === 2) {
+      const flap = Math.sin(e.animPhase * 20) * 0.6;
+      e.parts.arms[0].rotation.y = 0.5 + flap;
+      e.parts.arms[1].rotation.y = -0.5 - flap;
+      e.group.position.y = 0.16 + Math.sin(e.animPhase * 4) * 0.08;
+    } else if (e.def.type === 'fire_elemental' || e.def.type === 'frost_wisp' || e.def.type === 'void_eye') {
+      e.group.position.y = 0.18 + Math.sin(e.animPhase * 5) * 0.1;
+      if (e.parts.body) e.parts.body.rotation.y += dt * 1.8;
     }
 
     const faceAng = (Math.hypot(moveX, moveZ) > 0.1 && !hasLOS) ? Math.atan2(moveZ, moveX) : ang;
     e.group.rotation.y = -faceAng + Math.PI / 2;
-
-    if (e.def.type === 'imp') {
-      const flap = Math.sin(e.animPhase * 20) * 0.6;
-      e.parts.arms[0].rotation.y = 0.5 + flap;
-      e.parts.arms[1].rotation.y = -0.5 - flap;
-      e.group.position.y = 0.15 + Math.sin(e.animPhase * 4) * 0.08;
-    }
 
     // Lengvas atstūmimas tarp monstrų
     for (let ej = 0; ej < G.enemies3D.length; ej++) {
@@ -214,15 +357,35 @@ function updateEnemies(dt) {
     resolveCircleObstacles(e, 0.4);
     e.group.position.x = e.x;
     e.group.position.z = e.z;
-    e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.5 : 1);
+    e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.45 : 1);
   }
 
   G.enemies3D = G.enemies3D.filter((e) => !e.dead);
 
-  if (G.enemies3D.length === 0 && !G.roomCleared) {
-    G.roomCleared = true;
-    G.run.score += 50;
-    G.run.room++;
-    setTimeout(() => { try { nextRoom(); } catch (err) { showError(err.message || err); } }, 800);
+  // Bangos / kambario užbaigimas (tik kai nėra aktyvių ⊗ spawn žymeklių)
+  if (G.mode === 'PLAY' && G.enemies3D.length === 0 && FX.spawnMarkers.length === 0 && !G.roomCleared) {
+    if (G.wave < G.waveTotal) {
+      G.wave++;
+      spawnFloatingText(G.playerPos.x, 1.8, G.playerPos.z, `WAVE ${G.wave}/${G.waveTotal}`, '#ff8a65', 1.15);
+      triggerCurrentWave(G.run.room, getCurrentBiome());
+    } else {
+      G.roomCleared = true;
+      G.run.score += 50;
+      persistSave();
+      const biome = getCurrentBiome();
+      if (G.run.room >= biome.rooms) {
+        // Biomas nugalėtas!
+        if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {
+          G.save.unlocked = G.biomeIdx + 2;
+        }
+        const bestKey = biome.id;
+        G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
+        persistSave();
+        G.mode = 'VICTORY';
+        if (typeof SFX !== 'undefined') SFX.victory();
+      } else {
+        setPortalOpen(true);
+      }
+    }
   }
 }

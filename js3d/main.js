@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   js3d/main.js — Scenos inicializavimas, kambarių kaita ir ciklas
+   js3d/main.js — Scenos inicializavimas, kambarių/kortelių/Campfire eiga ir ciklas
    ============================================================ */
 
 function resize() {
@@ -23,14 +23,79 @@ function onResize3D() {
 window.addEventListener('resize', () => { resize(); onResize3D(); });
 resize();
 
-function nextRoom() {
+function startNewRun(biomeIndex) {
+  resetRun(biomeIndex);
+  const biome = getCurrentBiome();
+  applyBiomeTheme(biome);
+  G.mode = 'PLAY';
+  enterRoom(1);
+}
+
+function triggerGameOver() {
+  const biome = getCurrentBiome();
+  G.save.best[biome.id] = Math.max(G.save.best[biome.id] || 0, G.run.score);
+  persistSave();
+  G.mode = 'GAMEOVER';
+  G.stick.active = false;
+  if (typeof SFX !== 'undefined') SFX.gameOver();
+}
+
+function enterRoom(roomNum) {
+  G.run.room = roomNum;
+  const biome = getCurrentBiome();
+  const isBossRoom = roomNum >= biome.rooms;
+  const isCampfireRoom = roomNum === Math.floor(biome.rooms / 2);
+
+  // Grąžinam žaidėją į apatinę starto zoną + atstatom skydą ir regen
+  G.playerPos.x = 0;
+  G.playerPos.z = ROOM_H / 2 - 3;
+  G.playerAngle = Math.PI;
+  G.stats.shield = G.stats.shieldMax;
+  if (roomNum > 1 && G.stats.regen > 0) {
+    G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.regen);
+  }
+
   clearRoomMeshes();
   clearBullets();
-  G.roomContent = generateRoomContent(G.run.room);
+  clearCoins();
+  clearFX();
+  clearCampfireProp();
+  setPortalOpen(false);
+  G.roomCleared = false;
+
+  G.roomContent = generateRoomContent(roomNum, isBossRoom, isCampfireRoom);
   buildRoomMeshes(G.roomContent);
   rebuildNavGrid();
-  spawnRoomEnemies(G.run.room);
-  G.roomCleared = false;
+
+  if (isCampfireRoom) {
+    for (const e of G.enemies3D) disposeEnemyMesh(e);
+    G.enemies3D = [];
+    buildCampfireProp();
+    G.mode = 'CAMPFIRE';
+    return;
+  }
+
+  G.mode = 'PLAY';
+  startRoomWaves(roomNum, biome);
+}
+
+function onEnterPortal() {
+  if (!G.portalOpen || G.mode !== 'PLAY') return;
+  setPortalOpen(false);
+  G.stick.active = false;
+  // Po kiekvieno kambario (išskyrus prieš pat Campfire) duodam pasirinkti kortelę
+  const biome = getCurrentBiome();
+  const nextR = G.run.room + 1;
+  if (nextR !== Math.floor(biome.rooms / 2) && typeof rollOfferCards === 'function') {
+    rollOfferCards();
+    G.mode = 'CARDS';
+  } else {
+    enterRoom(nextR);
+  }
+}
+
+function advanceAfterCard() {
+  enterRoom(G.run.room + 1);
 }
 
 function init3D() {
@@ -50,17 +115,18 @@ function init3D() {
   G.camera.position.set(0, 16, 9);
   G.camera.lookAt(0, 0, 1);
 
-  G.scene.add(new THREE.AmbientLight(0x404866, 0.7));
+  G.ambientLight = new THREE.AmbientLight(0x404866, 0.75);
+  G.scene.add(G.ambientLight);
 
-  const dir = new THREE.DirectionalLight(0xfff4e0, 1.1);
-  dir.position.set(6, 14, 6);
-  dir.castShadow = true;
-  dir.shadow.mapSize.set(1024, 1024);
-  dir.shadow.camera.left = -12; dir.shadow.camera.right = 12;
-  dir.shadow.camera.top = 14; dir.shadow.camera.bottom = -14;
-  G.scene.add(dir);
+  G.dirLight = new THREE.DirectionalLight(0xfff4e0, 1.1);
+  G.dirLight.position.set(6, 14, 6);
+  G.dirLight.castShadow = true;
+  G.dirLight.shadow.mapSize.set(1024, 1024);
+  G.dirLight.shadow.camera.left = -12; G.dirLight.shadow.camera.right = 12;
+  G.dirLight.shadow.camera.top = 14; G.dirLight.shadow.camera.bottom = -14;
+  G.scene.add(G.dirLight);
 
-  const fill = new THREE.DirectionalLight(0x4466aa, 0.3);
+  const fill = new THREE.DirectionalLight(0x4466aa, 0.35);
   fill.position.set(-4, 6, -6);
   G.scene.add(fill);
 
@@ -89,20 +155,35 @@ function init3D() {
     G.scene.add(m);
   }
 
+  buildTopPortalArch();
+  initTargetRing();
+
   G.player3D = buildPlayer3D();
   G.scene.add(G.player3D);
   initJoystick();
+  initUIInput();
+
+  if (typeof applyBiomeTheme === 'function') applyBiomeTheme(getCurrentBiome());
+  if (typeof loadAllAssets === 'function') loadAllAssets();
 }
 
 function update(dt) {
   const t = performance.now() * 0.001;
-  updatePlayer(dt, t);
-  updateEnemies(dt);
-  updateBullets(dt);
+  if (G.mode === 'PLAY') {
+    updatePlayer(dt, t);
+    updateEnemies(dt, t);
+    updateBullets(dt);
+    updateCoins(dt);
+    updatePortal(dt, t);
+  } else {
+    updatePlayer(dt, t);
+  }
+  updateFX(dt, t);
 
-  // Kamera švelniai seka žaidėją
-  G.camera.position.x = G.playerPos.x * 0.3;
-  G.camera.position.z = 9 + G.playerPos.z * 0.2;
+  const sx = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
+  const sz = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
+  G.camera.position.x = G.playerPos.x * 0.3 + sx;
+  G.camera.position.z = 9 + G.playerPos.z * 0.2 + sz;
   G.camera.lookAt(G.playerPos.x * 0.5, 0, G.playerPos.z * 0.5);
 }
 
@@ -111,10 +192,6 @@ function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
   try {
-    if (!G.gameStarted) {
-      G.gameStarted = true;
-      nextRoom();
-    }
     update(dt);
     G.renderer.render(G.scene, G.camera);
     drawHUD();

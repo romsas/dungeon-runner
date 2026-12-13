@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   js3d/state.js — Konstantos, pagalbinės, bendra būsena ir GPU resursai
+   js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
 const ROOM_W = 14;
@@ -16,36 +16,122 @@ const cv = document.getElementById('game');
 const hud = document.getElementById('hud');
 const hx = hud.getContext('2d');
 
+function loadSave() {
+  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } };
+  try {
+    const raw = localStorage.getItem('dr3d_save');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        unlocked: Math.max(1, parsed.unlocked || 1),
+        gold: parsed.gold || 0,
+        best: parsed.best || {},
+        meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0 }, parsed.meta || {}),
+      };
+    }
+  } catch (e) {}
+  return def;
+}
+
 const G = {
   W: 0,
   H: 0,
   DPR: 1,
+  ctx: hx,
   renderer: null,
   scene: null,
   camera: null,
   player3D: null,
   floorMesh: null,
+  ambientLight: null,
+  dirLight: null,
 
-  run: { hp: 100, maxHp: 100, score: 0, room: 1 },
+  mode: 'MENU', // 'MENU' | 'PLAY' | 'CARDS' | 'CAMPFIRE' | 'GAMEOVER' | 'VICTORY'
+  save: loadSave(),
+  biomeIdx: 0,
+  muted: false,
+
+  run: { hp: 100, maxHp: 100, score: 0, room: 1, kills: 0, goldEarned: 0, upgrades: [] },
+  stats: {},
+  wave: 1,
+  waveTotal: 1,
   roomCleared: false,
-  gameStarted: false,
+  portalOpen: false,
+  portalGroup: null,
+  portalVortex: null,
+  portalRing: null,
+  portalLight: null,
+  campfireGroup: null,
+  targetRing: null,
+  targetEnemy: null,
 
   enemies3D: [],
+  boss: null,
   bullets3D: [],
+  coins3D: [],
   roomContent: { walls: [], waters: [] },
   wallMeshes: [],
   waterMeshes: [],
 
   playerPos: { x: 0, z: ROOM_H / 2 - 3 },
-  playerAngle: Math.PI, // žiūri į viršų (-z)
+  playerAngle: Math.PI,
   shootT: 0.15,
+  invulnT: 0,
+  damageFlash: 0,
+  shake: 0,
 
   stick: { active: false, baseX: 0, baseY: 0, knobX: 0, knobY: 0, dx: 0, dy: 0, power: 0 },
+  uiButtons: [],
+  offerCards: [],
   lastError: null,
 };
 
-// Bendri Three.js geometrijos ir medžiagų resursai (0 GPU nutekėjimų per šūvius/kambarius)
-const SHARED = {};
+function persistSave() {
+  try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
+}
+
+function resetRun(biomeIndex) {
+  if (typeof biomeIndex === 'number') G.biomeIdx = biomeIndex;
+  const m = G.save.meta;
+  const baseHp = 100 + m.hp * 15;
+  G.stats = {
+    maxHp: baseHp,
+    dmg: Math.round(10 * (1 + m.dmg * 0.15)),
+    shootCd: 0.48,
+    moveSpeed: 5.5,
+    arrowSpeed: 14,
+    critChance: m.crit * 0.05,
+    multishot: 0,
+    diagonal: 0,
+    bounce: 0,
+    pierce: 0,
+    shieldMax: 0,
+    shield: 0,
+    vampiric: 0,
+    regen: 0,
+    magnet: 2.5 + m.magnet * 0.8,
+  };
+  G.run = {
+    hp: baseHp,
+    maxHp: baseHp,
+    score: 0,
+    room: 1,
+    kills: 0,
+    goldEarned: 0,
+    upgrades: [],
+  };
+  G.playerPos.x = 0;
+  G.playerPos.z = ROOM_H / 2 - 3;
+  G.playerAngle = Math.PI;
+  G.shootT = 0.15;
+  G.invulnT = 0;
+  G.damageFlash = 0;
+  G.shake = 0;
+  G.boss = null;
+}
+
+// Bendri Three.js geometrijos ir medžiagų resursai (0 GPU nutekėjimų)
+const SHARED = { particleMats: {} };
 function initSharedResources() {
   SHARED.wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.85 });
   SHARED.waterMat = new THREE.MeshStandardMaterial({
@@ -60,13 +146,44 @@ function initSharedResources() {
   SHARED.fletchGeo = new THREE.PlaneGeometry(0.12, 0.18);
   SHARED.fletchMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.6, side: THREE.DoubleSide });
 
-  // Priešų kulka
-  SHARED.enemyBulletGeo = new THREE.SphereGeometry(0.1, 8, 8);
+  // Priešų kulkos
+  SHARED.enemyBulletGeo = new THREE.SphereGeometry(0.11, 8, 8);
   SHARED.enemyBulletMat = new THREE.MeshStandardMaterial({
-    color: 0xf06292, emissive: 0xf06292, emissiveIntensity: 0.7,
+    color: 0xf06292, emissive: 0xf06292, emissiveIntensity: 0.75,
+  });
+  SHARED.bossBulletGeo = new THREE.SphereGeometry(0.16, 10, 10);
+  SHARED.bossBulletMat = new THREE.MeshStandardMaterial({
+    color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 0.9,
   });
 
-  // Bendros priešų dalys
+  // FX / Spawn / Taikinys / Monetos / Portalas
+  SHARED.particleGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  SHARED.spawnRingGeo = new THREE.RingGeometry(0.42, 0.56, 24);
+  SHARED.spawnBarGeo = new THREE.PlaneGeometry(0.68, 0.11);
+  SHARED.spawnMat = new THREE.MeshBasicMaterial({
+    color: 0xff2a2a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false,
+  });
+  SHARED.targetRingGeo = new THREE.RingGeometry(0.5, 0.64, 24);
+  SHARED.targetRingMat = new THREE.MeshBasicMaterial({
+    color: 0xffeb3b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
+  });
+  SHARED.telegraphGeo = new THREE.RingGeometry(0.7, 1.0, 28);
+  SHARED.telegraphMat = new THREE.MeshBasicMaterial({
+    color: 0xff1744, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false,
+  });
+  SHARED.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
+  SHARED.coinMat = new THREE.MeshStandardMaterial({
+    color: 0xffd54f, emissive: 0xffa000, emissiveIntensity: 0.45, metalness: 0.7, roughness: 0.25,
+  });
+  SHARED.portalStoneMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.85 });
+  SHARED.portalVortexMat = new THREE.MeshBasicMaterial({
+    color: 0x00e5ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide,
+  });
+  SHARED.portalRingMat = new THREE.MeshBasicMaterial({
+    color: 0x80d8ff, transparent: true, opacity: 0.95, side: THREE.DoubleSide,
+  });
+
+  // Priešų medžiagos
   SHARED.darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3 });
   SHARED.redEyeMat = new THREE.MeshStandardMaterial({ color: 0xff3d3d, emissive: 0xff3d3d, emissiveIntensity: 0.8 });
   SHARED.spiderEyeMat = new THREE.MeshStandardMaterial({ color: 0xffd54a, emissive: 0xffd54a, emissiveIntensity: 0.6 });
@@ -79,5 +196,19 @@ function initSharedResources() {
     skeleton: new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.6 }),
     spider: new THREE.MeshStandardMaterial({ color: 0x5e4a78, roughness: 0.6 }),
     imp: new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.6 }),
+    fire_elemental: new THREE.MeshStandardMaterial({ color: 0xff6d00, emissive: 0xff3d00, emissiveIntensity: 0.6, roughness: 0.3 }),
+    lava_brute: new THREE.MeshStandardMaterial({ color: 0x4e2722, emissive: 0xbf360c, emissiveIntensity: 0.3, roughness: 0.8 }),
+    ice_golem: new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00acc1, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.3 }),
+    frost_wisp: new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x4fc3f7, emissiveIntensity: 0.7, transparent: true, opacity: 0.88 }),
+    spore_spitter: new THREE.MeshStandardMaterial({ color: 0x7cb342, emissive: 0x33691e, emissiveIntensity: 0.25, roughness: 0.6 }),
+    thorn_stalker: new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.7 }),
+    void_eye: new THREE.MeshStandardMaterial({ color: 0x7e57c2, emissive: 0x651fff, emissiveIntensity: 0.6, roughness: 0.3 }),
   };
+}
+
+function getParticleMat(hex) {
+  if (!SHARED.particleMats[hex]) {
+    SHARED.particleMats[hex] = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.95 });
+  }
+  return SHARED.particleMats[hex];
 }

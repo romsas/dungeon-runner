@@ -1,0 +1,200 @@
+'use strict';
+/* ============================================================
+   js3d/fx.js — 3D dalelės, kylantys žalos skaičiai, raudoni ⊗ spawn žymekliai, taikinio žiedas
+   ============================================================ */
+
+const FX = {
+  particles: [],
+  texts: [],
+  spawnMarkers: [],
+};
+
+function spawnParticles(x, y, z, colorHex, count, speed) {
+  const mat = getParticleMat(colorHex);
+  const spd = speed || 4;
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(SHARED.particleGeo, mat);
+    m.position.set(x, y, z);
+    const ang = Math.random() * Math.PI * 2;
+    const v = spd * (0.4 + Math.random() * 0.8);
+    G.scene.add(m);
+    FX.particles.push({
+      mesh: m,
+      vx: Math.cos(ang) * v,
+      vy: 1.8 + Math.random() * 3.0,
+      vz: Math.sin(ang) * v,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+    });
+  }
+}
+
+function spawnFloatingText(wx, wy, wz, text, color, scale) {
+  FX.texts.push({
+    wx, wy, wz,
+    text: String(text),
+    color: color || '#ffffff',
+    scale: scale || 1,
+    life: 0.75,
+    maxLife: 0.75,
+  });
+}
+
+/* ---------- Raudoni apskritimai su X (⊗) kur atsiras monstrai ---------- */
+function makeSpawnMarkerGroup(x, z) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(SHARED.spawnRingGeo, SHARED.spawnMat);
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+
+  const bar1 = new THREE.Mesh(SHARED.spawnBarGeo, SHARED.spawnMat);
+  bar1.rotation.x = -Math.PI / 2;
+  bar1.rotation.z = Math.PI / 4;
+  g.add(bar1);
+
+  const bar2 = new THREE.Mesh(SHARED.spawnBarGeo, SHARED.spawnMat);
+  bar2.rotation.x = -Math.PI / 2;
+  bar2.rotation.z = -Math.PI / 4;
+  g.add(bar2);
+
+  g.position.set(x, 0.04, z);
+  G.scene.add(g);
+  return g;
+}
+
+function scheduleWaveMarkers(spawnList, delaySec, onReady) {
+  const markers = [];
+  for (const pt of spawnList) {
+    markers.push(makeSpawnMarkerGroup(pt.x, pt.z));
+  }
+  FX.spawnMarkers.push({
+    spawnList,
+    markers,
+    t: 0,
+    delay: delaySec || 1.5,
+    onReady,
+  });
+}
+
+function clearFX() {
+  for (const p of FX.particles) G.scene.remove(p.mesh);
+  FX.particles.length = 0;
+  FX.texts.length = 0;
+  for (const sm of FX.spawnMarkers) {
+    for (const m of sm.markers) G.scene.remove(m);
+  }
+  FX.spawnMarkers.length = 0;
+}
+
+function initTargetRing() {
+  const ring = new THREE.Mesh(SHARED.targetRingGeo, SHARED.targetRingMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  ring.visible = false;
+  G.scene.add(ring);
+  G.targetRing = ring;
+}
+
+function updateFX(dt, t) {
+  // Dalelės
+  for (let i = FX.particles.length - 1; i >= 0; i--) {
+    const p = FX.particles[i];
+    p.life -= dt;
+    p.vy -= 9.5 * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y = Math.max(0.06, p.mesh.position.y + p.vy * dt);
+    p.mesh.position.z += p.vz * dt;
+    p.mesh.rotation.x += 6 * dt;
+    p.mesh.rotation.y += 5 * dt;
+    const s = clamp(p.life / p.maxLife, 0.01, 1);
+    p.mesh.scale.setScalar(s);
+    if (p.life <= 0) {
+      G.scene.remove(p.mesh);
+      FX.particles.splice(i, 1);
+    }
+  }
+
+  // Kylantys tekstai
+  for (let i = FX.texts.length - 1; i >= 0; i--) {
+    const tx = FX.texts[i];
+    tx.life -= dt;
+    tx.wy += 1.4 * dt;
+    if (tx.life <= 0) FX.texts.splice(i, 1);
+  }
+
+  // Raudoni ⊗ spawn žymekliai
+  for (let i = FX.spawnMarkers.length - 1; i >= 0; i--) {
+    const sm = FX.spawnMarkers[i];
+    sm.t += dt;
+    const frac = clamp(sm.t / sm.delay, 0, 1);
+    const pulse = 0.88 + Math.sin(sm.t * 14) * 0.16;
+    for (const m of sm.markers) {
+      m.scale.setScalar(pulse * (0.7 + frac * 0.4));
+      m.rotation.y = sm.t * 1.6;
+    }
+    if (sm.t >= sm.delay) {
+      for (const m of sm.markers) G.scene.remove(m);
+      FX.spawnMarkers.splice(i, 1);
+      if (sm.onReady) sm.onReady(sm.spawnList);
+    }
+  }
+
+  // Taikinio žiedas po pasirinktu priešu
+  if (G.targetRing) {
+    if (G.mode === 'PLAY' && G.targetEnemy && !G.targetEnemy.dead) {
+      G.targetRing.visible = true;
+      G.targetRing.position.x = G.targetEnemy.x;
+      G.targetRing.position.z = G.targetEnemy.z;
+      const rScale = (G.targetEnemy.def.r / 0.4) * (1 + Math.sin(t * 8) * 0.08);
+      G.targetRing.scale.setScalar(rScale);
+    } else {
+      G.targetRing.visible = false;
+    }
+  }
+
+  if (G.damageFlash > 0) G.damageFlash = Math.max(0, G.damageFlash - dt * 2.8);
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 3.5);
+}
+
+const _projV = new THREE.Vector3();
+function project3DToScreen(wx, wy, wz) {
+  _projV.set(wx, wy, wz).project(G.camera);
+  return {
+    x: (_projV.x * 0.5 + 0.5) * G.W,
+    y: (-_projV.y * 0.5 + 0.5) * G.H,
+  };
+}
+
+function drawFX2D() {
+  // Sužeistų monstrų mini HP juostelės virš galvų
+  for (const e of G.enemies3D) {
+    if (e.dead || e.isBoss || e.hp >= e.maxHp || e.spawnT < 0.6) continue;
+    const p = project3DToScreen(e.x, 1.35, e.z);
+    const bw = 34, bh = 5;
+    hx.fillStyle = 'rgba(0,0,0,0.65)';
+    hx.fillRect(p.x - bw / 2 - 1, p.y - 1, bw + 2, bh + 2);
+    hx.fillStyle = '#ef5350';
+    hx.fillRect(p.x - bw / 2, p.y, bw * clamp(e.hp / e.maxHp, 0, 1), bh);
+  }
+
+  // Kylantys žalos skaičiai
+  for (const tx of FX.texts) {
+    const p = project3DToScreen(tx.wx, tx.wy, tx.wz);
+    const alpha = clamp(tx.life / tx.maxLife, 0, 1);
+    hx.save();
+    hx.globalAlpha = alpha;
+    hx.font = `bold ${Math.round(16 * tx.scale)}px sans-serif`;
+    hx.textAlign = 'center';
+    hx.fillStyle = 'rgba(0,0,0,0.7)';
+    hx.fillText(tx.text, p.x + 1.5, p.y + 1.5);
+    hx.fillStyle = tx.color;
+    hx.fillText(tx.text, p.x, p.y);
+    hx.restore();
+  }
+
+  // Raudonas ekrano blyksnis gavus žalos
+  if (G.damageFlash > 0) {
+    hx.fillStyle = `rgba(255, 30, 30, ${G.damageFlash * 0.35})`;
+    hx.fillRect(0, 0, G.W, G.H);
+  }
+}

@@ -274,16 +274,17 @@ function initJoystick() {
 
 /* ---------- Žaidėjo judesys, Stop-to-Shoot ir animacijos ---------- */
 function updatePlayer(dt, t) {
+  if (G.invulnT > 0) G.invulnT = Math.max(0, G.invulnT - dt);
   const anim = G.player3D.userData.anim;
-  const isMoving = G.stick.active && G.stick.power > 0.05;
+  const isMoving = G.mode === 'PLAY' && G.stick.active && G.stick.power > 0.05;
   anim.isMoving = isMoving;
 
   if (isMoving) {
     const moveAng = Math.atan2(G.stick.dy, G.stick.dx);
-    const speed = 5.5 * (0.4 + G.stick.power * 0.8);
+    const baseSpd = (G.stats && G.stats.moveSpeed) ? G.stats.moveSpeed : 5.5;
+    const speed = baseSpd * (0.4 + G.stick.power * 0.8);
     G.playerPos.x += Math.cos(moveAng) * speed * dt;
     G.playerPos.z += Math.sin(moveAng) * speed * dt;
-    // Bėgant žiūri į judėjimo kryptį; sustojus iškart pasiruošęs šauti (0.10s uždelsimas)
     G.playerAngle = moveAng;
     G.shootT = Math.min(G.shootT, 0.10);
   }
@@ -292,26 +293,27 @@ function updatePlayer(dt, t) {
   G.playerPos.z = clamp(G.playerPos.z, -ROOM_H / 2 + 0.6, ROOM_H / 2 - 0.6);
   resolveCircleObstacles(G.playerPos, 0.4);
 
-  // STOP-TO-SHOOT: taikosi ir šaudo tik kai STOVI
-  if (!isMoving) {
-    let target = null, tDist = 1e9;
-    let visibleTarget = null, vDist = 1e9;
-    for (const e of G.enemies3D) {
-      if (e.dead) continue;
-      const d = Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z);
-      if (d < tDist) { tDist = d; target = e; }
-      if (d < vDist && !segmentHitsWall(G.playerPos.x, G.playerPos.z, e.x, e.z, 0.12)) {
-        vDist = d; visibleTarget = e;
-      }
+  // Surandam artimiausią priešą (taikinio žiedui + Stop-to-Shoot)
+  let target = null, tDist = 1e9;
+  let visibleTarget = null, vDist = 1e9;
+  for (const e of G.enemies3D) {
+    if (e.dead || (e.spawnT !== undefined && e.spawnT < 0.35)) continue;
+    const d = Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z);
+    if (d < tDist) { tDist = d; target = e; }
+    if (d < vDist && !segmentHitsWall(G.playerPos.x, G.playerPos.z, e.x, e.z, 0.12)) {
+      vDist = d; visibleTarget = e;
     }
-    const aimTarget = visibleTarget || target;
-    if (aimTarget) {
-      G.playerAngle = Math.atan2(aimTarget.z - G.playerPos.z, aimTarget.x - G.playerPos.x);
+  }
+  G.targetEnemy = visibleTarget || target;
+
+  // STOP-TO-SHOOT: taikosi ir šaudo tik kai STOVI
+  if (!isMoving && G.mode === 'PLAY') {
+    if (G.targetEnemy) {
+      G.playerAngle = Math.atan2(G.targetEnemy.z - G.playerPos.z, G.targetEnemy.x - G.playerPos.x);
     }
     G.shootT -= dt;
-    // Šauna tik kai turi tiesiogiai matomą priešą (nešaudo į sieną)
     if (G.shootT <= 0 && visibleTarget) {
-      G.shootT = 0.48;
+      G.shootT = (G.stats && G.stats.shootCd) ? G.stats.shootCd : 0.48;
       anim.lastShoot = t;
       const ang = Math.atan2(visibleTarget.z - G.playerPos.z, visibleTarget.x - G.playerPos.x);
       firePlayerArrow(G.playerPos.x, G.playerPos.z, ang);

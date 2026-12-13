@@ -1,19 +1,18 @@
 'use strict';
 /* ============================================================
-   js3d/rooms.js — Grindys, kambario šablonai, kolizijos ir BFS navigacija
+   js3d/rooms.js — Grindys, 3D arka-portalas, šablonai, kolizijos ir BFS navigacija
    ============================================================ */
 
-/* ---------- Procedūrinė grindų tekstūra ---------- */
-function makeFloorTexture() {
+function makeFloorTexture(shades) {
+  const palette = shades || ['#252836', '#2b2e3d', '#1f2230', '#2e3140'];
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#2b2e3d'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = palette[1] || '#2b2e3d'; g.fillRect(0, 0, 256, 256);
   const s = 64;
   for (let y = 0; y < 256; y += s) {
     for (let x = 0; x < 256; x += s) {
-      const shades = ['#252836', '#2b2e3d', '#1f2230', '#2e3140'];
-      g.fillStyle = shades[rndi(0, 3)];
+      g.fillStyle = palette[rndi(0, palette.length - 1)];
       const off = (Math.floor(y / s) % 2) * (s / 2);
       g.fillRect(x + off + 2, y + 2, s - 4, s - 4);
       if (Math.random() < 0.3) { g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(x + off + 2, y + 2, s - 4, s - 4); }
@@ -27,7 +26,119 @@ function makeFloorTexture() {
     for (let j = 0; j < 3; j++) { x += rnd(-30, 30); y += rnd(-30, 30); g.lineTo(x, y); }
     g.stroke();
   }
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(ROOM_W / 2, ROOM_H / 2);
+  return tex;
+}
+
+/* ---------- 3D akmeninė arka-durys + atsiveriantis portalas viršuje ---------- */
+function buildTopPortalArch() {
+  const g = new THREE.Group();
+  g.position.set(0, 0, -ROOM_H / 2 + 0.12);
+
+  // Kairė ir dešinė kolonos + viršutinė sija (visada matoma kaip durų arka)
+  const colGeo = new THREE.BoxGeometry(0.45, 2.2, 0.55);
+  const colL = new THREE.Mesh(colGeo, SHARED.portalStoneMat);
+  colL.position.set(-1.15, 1.1, 0); colL.castShadow = true;
+  g.add(colL);
+  const colR = new THREE.Mesh(colGeo, SHARED.portalStoneMat);
+  colR.position.set(1.15, 1.1, 0); colR.castShadow = true;
+  g.add(colR);
+
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.45, 0.65), SHARED.portalStoneMat);
+  lintel.position.set(0, 2.25, 0); lintel.castShadow = true;
+  g.add(lintel);
+
+  // Uždara tamsi durų plokštė (matoma kol portalas uždarytas)
+  const closedDoor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 2.0),
+    new THREE.MeshStandardMaterial({ color: 0x141824, roughness: 0.9 })
+  );
+  closedDoor.position.set(0, 1.0, 0.05);
+  g.add(closedDoor);
+  g.userData.closedDoor = closedDoor;
+
+  // Besisukantis švytintis portalas (atsiveria išvalius kambarį)
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(0.92, 24), SHARED.portalVortexMat);
+  vortex.position.set(0, 1.05, 0.14);
+  vortex.visible = false;
+  g.add(vortex);
+
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.96, 24), SHARED.portalRingMat);
+  ring.position.set(0, 1.05, 0.16);
+  ring.visible = false;
+  g.add(ring);
+
+  const light = new THREE.PointLight(0x00e5ff, 0, 7);
+  light.position.set(0, 1.2, 0.9);
+  g.add(light);
+
+  G.scene.add(g);
+  G.portalGroup = g;
+  G.portalVortex = vortex;
+  G.portalRing = ring;
+  G.portalLight = light;
+}
+
+function setPortalOpen(open) {
+  G.portalOpen = open;
+  if (!G.portalGroup) return;
+  G.portalVortex.visible = open;
+  G.portalRing.visible = open;
+  G.portalGroup.userData.closedDoor.visible = !open;
+  G.portalLight.intensity = open ? 1.8 : 0;
+  if (open) {
+    spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 18, 4.5);
+    if (typeof SFX !== 'undefined') SFX.portal();
+    spawnFloatingText(0, 2.3, -ROOM_H / 2 + 0.6, 'PORTAL OPEN!', '#80d8ff', 1.15);
+  }
+}
+
+function updatePortal(dt, t) {
+  if (!G.portalOpen || !G.portalGroup) return;
+  G.portalRing.rotation.z = t * 2.4;
+  G.portalVortex.scale.setScalar(0.95 + Math.sin(t * 5) * 0.06);
+  if (Math.random() < dt * 8) {
+    spawnParticles(rnd(-0.7, 0.7), rnd(0.4, 1.6), -ROOM_H / 2 + 0.4, 0x80d8ff, 1, 1.2);
+  }
+  // Žaidėjas įeina į portalą viršuje
+  if (Math.hypot(G.playerPos.x, G.playerPos.z - (-ROOM_H / 2 + 0.9)) < 1.35) {
+    onEnterPortal();
+  }
+}
+
+/* ---------- Campfire poilsio kambario laužas ---------- */
+function buildCampfireProp() {
+  clearCampfireProp();
+  const g = new THREE.Group();
+  const logMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+  for (let i = 0; i < 4; i++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6), logMat);
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = (i * Math.PI) / 4;
+    log.position.y = 0.09;
+    g.add(log);
+  }
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.75, 7),
+    new THREE.MeshBasicMaterial({ color: 0xff9100 })
+  );
+  flame.position.y = 0.45;
+  g.add(flame);
+  const light = new THREE.PointLight(0xff9100, 1.8, 9);
+  light.position.set(0, 1.0, 0);
+  g.add(light);
+  g.position.set(0, 0, -1.5);
+  G.scene.add(g);
+  G.campfireGroup = g;
+}
+
+function clearCampfireProp() {
+  if (!G.campfireGroup) return;
+  G.scene.remove(G.campfireGroup);
+  G.campfireGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  G.campfireGroup = null;
 }
 
 /* ---------- Kliūčių kolizijų pagalbinės ---------- */
@@ -66,7 +177,7 @@ function segmentHitsObstacle(x0, z0, x1, z1, margin) {
   return false;
 }
 
-/* ---------- BFS flow-field navigacija (28×40 tinklelis, 0.5 vnt. langelis) ---------- */
+/* ---------- BFS flow-field navigacija (28×40 tinklelis) ---------- */
 const NAV_CELL = 0.5;
 const NAV_W = Math.round(ROOM_W / NAV_CELL);
 const NAV_H = Math.round(ROOM_H / NAV_CELL);
@@ -143,9 +254,19 @@ function getNavDirection(ex, ez) {
   return { x: vx / len, z: vz / len };
 }
 
-/* ---------- Kambario šablonai (6–7 sienos, platūs praėjimai >= 2.4 vnt.) ---------- */
-function generateRoomContent(room) {
+/* ---------- Kambario šablonai ---------- */
+function generateRoomContent(room, isBossRoom, isCampfireRoom) {
   const walls = [], waters = [];
+  if (isCampfireRoom) return { walls, waters };
+  if (isBossRoom) {
+    // Boso arena: 4 kampinės kolonos uždangai + labai plati centrinė erdvė išvengimui
+    walls.push({ x: -4.2, z: -4.2, w: 1.3, d: 1.3 });
+    walls.push({ x:  4.2, z: -4.2, w: 1.3, d: 1.3 });
+    walls.push({ x: -4.2, z:  2.8, w: 1.3, d: 1.3 });
+    walls.push({ x:  4.2, z:  2.8, w: 1.3, d: 1.3 });
+    return { walls, waters };
+  }
+
   const T = 0.6;
   const pool = room === 1 ? [0, 1, 2, 4] : [0, 1, 2, 3, 4, 5];
   const tpl = pool[Math.floor(Math.random() * pool.length)];
@@ -215,9 +336,16 @@ function clearRoomMeshes() {
 
 function buildRoomMeshes(content) {
   for (const c of content.walls) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), SHARED.wallMat);
-    m.position.set(c.x, 0.6, c.z);
-    m.castShadow = true; m.receiveShadow = true;
+    let m;
+    if (typeof cloneAssetModel === 'function' && cloneAssetModel('wall_pillar')) {
+      m = cloneAssetModel('wall_pillar');
+      m.scale.set(c.w, 1.2, c.d);
+      m.position.set(c.x, 0, c.z);
+    } else {
+      m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), SHARED.wallMat);
+      m.position.set(c.x, 0.6, c.z);
+      m.castShadow = true; m.receiveShadow = true;
+    }
     G.scene.add(m);
     G.wallMeshes.push(m);
   }
