@@ -241,12 +241,15 @@ function init3D(){
   // LANKAS — vertikali XY plokštumoje, priešais krūtinę, dešinė ranka laiko vidurį
   const bowGroup = new THREE.Group();
 
-  // lanko lenkta dalis: toras XY plokštumoje (skylė žiūri į priekį +z)
+  // lanko lenkta dalis: lankas VERTIKALUS — galai viršuje/apačioje (±y),
+  // lankas išlenktas į PRIEKĮ (+z). Naudojame pivot grupę, kad pasukimas būtų tikslus.
   const bowCurve = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.03, 8, 32, Math.PI), bowMat);
-  // pasukam taip, kad lankas būtų išlenktas PRIEKIN (kaip tikras lankas, žiūrint iš šono)
-  bowCurve.rotation.z = -Math.PI/2; // lenkiasi į priekį (+z pusė)
+  bowCurve.rotation.x = Math.PI/2;   // lankas išlenkiamas į priekį (+z), galai lieka ±x
   bowCurve.castShadow = true;
-  bowGroup.add(bowCurve);
+  const bowPivot = new THREE.Group();
+  bowPivot.rotation.z = Math.PI/2;   // pasukam galus iš ±x į ±y (vertikalus lankas)
+  bowPivot.add(bowCurve);
+  bowGroup.add(bowPivot);
 
   // lanko galai (kuriais tempiama gyna)
   const tipTop = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), bowMat);
