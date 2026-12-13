@@ -260,19 +260,32 @@ function updateBoss(e, dt, t) {
     }
   }
 
-  // Netikėta bet saugi teleportacija (Void Overlord — visada >= 4.0 vnt. nuo žaidėjo)
+  // Teleportacija su pažymėta nusileidimo vieta (gali taikytis tiesiai į žaidėją!)
   if (e.bossId === 'void_overlord') {
-    e.teleCd -= dt;
-    if (e.teleCd <= 0) {
-      e.teleCd = e.phase === 2 ? 4.5 : 6.0;
-      for (let tries = 0; tries < 20; tries++) {
-        const tx = rnd(-ROOM_W / 2 + 2.0, ROOM_W / 2 - 2.0);
-        const tz = rnd(-ROOM_H / 2 + 2.5, ROOM_H / 2 - 3.5);
-        if (Math.hypot(tx - G.playerPos.x, tz - G.playerPos.z) >= 4.0 && !pointHitsObstacle(tx, tz, 1.1)) {
-          spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 14, 4.5);
-          e.x = tx; e.z = tz;
-          spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 16, 4.5);
-          break;
+    if (e.teleDest) {
+      e.telegraphT -= dt;
+      e.teleDestRing.visible = true;
+      e.teleDestRing.position.set(e.teleDest.x, 0.06, e.teleDest.z);
+      e.teleDestRing.scale.setScalar(1.15 + Math.sin(t * 22) * 0.2);
+      if (e.telegraphT <= 0) {
+        e.teleDestRing.visible = false;
+        spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 14, 4.5);
+        e.x = e.teleDest.x; e.z = e.teleDest.z;
+        e.teleDest = null;
+        spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 20, 5.5);
+        if (Math.hypot(G.playerPos.x - e.x, G.playerPos.z - e.z) < 1.35) {
+          damagePlayer(20);
+        }
+      }
+    } else {
+      e.teleCd -= dt;
+      if (e.teleCd <= 0) {
+        e.teleCd = e.phase === 2 ? 4.5 : 6.0;
+        const tx = clamp(G.playerPos.x + rnd(-0.6, 0.6), -ROOM_W / 2 + 1.4, ROOM_W / 2 - 1.4);
+        const tz = clamp(G.playerPos.z + rnd(-0.6, 0.6), -ROOM_H / 2 + 1.6, ROOM_H / 2 - 1.6);
+        if (!pointHitsObstacle(tx, tz, 0.9)) {
+          e.teleDest = { x: tx, z: tz };
+          e.telegraphT = 0.70;
         }
       }
     }
