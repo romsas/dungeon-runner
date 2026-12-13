@@ -177,7 +177,15 @@ function initSharedResources() {
     voidRingMat: new THREE.MeshBasicMaterial({ color: 0xb388ff }),
     boneGeo: new THREE.CylinderGeometry(0.05, 0.05, 0.42, 6),
     boneMat: new THREE.MeshStandardMaterial({ color: 0xf5f5dc, emissive: 0xffd54f, emissiveIntensity: 0.45 }),
+    bombGeo: new THREE.SphereGeometry(0.22, 10, 10),
+    bombMat: new THREE.MeshStandardMaterial({ color: 0x261210, emissive: 0xff5722, emissiveIntensity: 0.9, roughness: 0.4 }),
   };
+  SHARED.meteorGeo = new THREE.DodecahedronGeometry(0.55, 0);
+  SHARED.meteorFireMat = new THREE.MeshStandardMaterial({ color: 0x3e1a12, emissive: 0xff3d00, emissiveIntensity: 1.2, roughness: 0.6 });
+  SHARED.meteorVoidMat = new THREE.MeshStandardMaterial({ color: 0x1e0e3a, emissive: 0x7c4dff, emissiveIntensity: 1.3, roughness: 0.4 });
+  SHARED.meteorRingGeo = new THREE.RingGeometry(1.15, 1.42, 28);
+  SHARED.meteorRingFireMat = new THREE.MeshBasicMaterial({ color: 0xff5722, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  SHARED.meteorRingVoidMat = new THREE.MeshBasicMaterial({ color: 0xb388ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 
   // FX / Spawn / Taikinys / Monetos / Portalas
   SHARED.particleGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
@@ -226,6 +234,12 @@ function initSharedResources() {
     spore_spitter: new THREE.MeshStandardMaterial({ color: 0x7cb342, emissive: 0x33691e, emissiveIntensity: 0.25, roughness: 0.6 }),
     thorn_stalker: new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.7 }),
     void_eye: new THREE.MeshStandardMaterial({ color: 0x7e57c2, emissive: 0x651fff, emissiveIntensity: 0.6, roughness: 0.3 }),
+    ember_mage: new THREE.MeshStandardMaterial({ color: 0x8e1b1b, emissive: 0xff5722, emissiveIntensity: 0.35, roughness: 0.6 }),
+    magma_bomber: new THREE.MeshStandardMaterial({ color: 0x4e2722, emissive: 0xff6d00, emissiveIntensity: 0.4, roughness: 0.8 }),
+    cryo_archer: new THREE.MeshStandardMaterial({ color: 0x4fc3f7, emissive: 0x00b0ff, emissiveIntensity: 0.3, roughness: 0.3 }),
+    blizzard_orb: new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 0.75, roughness: 0.2 }),
+    vine_lancer: new THREE.MeshStandardMaterial({ color: 0x33691e, emissive: 0x64dd17, emissiveIntensity: 0.2, roughness: 0.7 }),
+    void_weaver: new THREE.MeshStandardMaterial({ color: 0x4527a0, emissive: 0x7c4dff, emissiveIntensity: 0.6, roughness: 0.3 }),
   };
 }
 

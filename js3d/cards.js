@@ -47,20 +47,20 @@ const CARDS = [
     apply: function () { G.stats.regen += 15; }
   },
 
-  // ---------- RARE (6) ----------
+  // ---------- RARE (7) ----------
   {
-    id: 'double', rarity: 'rare', icon: '🔱',
-    name: 'Front Arrow', desc: '+1 Parallel Arrow',
-    apply: function () { G.stats.multishot += 1; }
+    id: 'double', rarity: 'rare', icon: '🔱', maxCount: 2,
+    name: 'Front Arrow', desc: '+1 Parallel Arrow (-20% DMG)',
+    apply: function () { G.stats.multishot += 1; G.stats.dmg *= 0.80; }
   },
   {
-    id: 'burst', rarity: 'rare', icon: '🏹',
-    name: 'Multishot Burst', desc: '+1 Rapid Follow-up Shot',
-    apply: function () { G.stats.burst += 1; }
+    id: 'burst', rarity: 'rare', icon: '🏹', maxCount: 2,
+    name: 'Multishot Burst', desc: '+1 Rapid Shot (-15% DMG)',
+    apply: function () { G.stats.burst += 1; G.stats.dmg *= 0.85; G.stats.shootCd *= 1.12; }
   },
   {
-    id: 'diagonal', rarity: 'rare', icon: '✦',
-    name: 'Diagonal Arrows', desc: '+2 Side Arrows',
+    id: 'diagonal', rarity: 'rare', icon: '✦', maxCount: 2,
+    name: 'Diagonal Arrows', desc: '+2 Side Arrows (75% DMG)',
     apply: function () { G.stats.diagonal += 1; }
   },
   {
@@ -91,9 +91,9 @@ const CARDS = [
 
   // ---------- EPIC (3) ----------
   {
-    id: 'triple', rarity: 'epic', icon: '🌟',
-    name: 'Triple Volley', desc: '+2 Front Arrows',
-    apply: function () { G.stats.multishot += 2; }
+    id: 'triple', rarity: 'epic', icon: '🌟', maxCount: 1,
+    name: 'Triple Volley', desc: '+2 Parallel Arrows (-28% DMG)',
+    apply: function () { G.stats.multishot += 2; G.stats.dmg *= 0.72; }
   },
   {
     id: 'vampiric', rarity: 'epic', icon: '🩸',

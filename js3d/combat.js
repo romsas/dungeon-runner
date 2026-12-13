@@ -3,7 +3,7 @@
    js3d/combat.js — Strėlės (multishot, bounce, pierce, crit), priešų kulkos ir žala
    ============================================================ */
 
-function spawnSingleArrow(x, z, ang) {
+function spawnSingleArrow(x, z, ang, dmgMul) {
   const b = new THREE.Group();
   const shaft = new THREE.Mesh(SHARED.arrowShaftGeo, SHARED.arrowShaftMat);
   shaft.rotation.x = Math.PI / 2;
@@ -27,17 +27,18 @@ function spawnSingleArrow(x, z, ang) {
     vz: Math.sin(ang) * spd,
     life: 3.0,
     enemy: false,
+    dmgMul: dmgMul != null ? dmgMul : 1.0,
     bouncesLeft: (G.stats && G.stats.bounce) || 0,
     pierceLeft: (G.stats && G.stats.pierce) || 0,
     hitIds: new Set(),
   });
 }
 
-function fireParallelArrows(x, z, ang, count) {
+function fireParallelArrows(x, z, ang, count, dmgMul) {
   const perpX = -Math.sin(ang), perpZ = Math.cos(ang);
   for (let i = 0; i < count; i++) {
     const off = (i - (count - 1) / 2) * 0.26;
-    spawnSingleArrow(x + perpX * off, z + perpZ * off, ang);
+    spawnSingleArrow(x + perpX * off, z + perpZ * off, ang, dmgMul);
   }
 }
 
@@ -47,11 +48,12 @@ function firePlayerArrow(x, z, ang) {
   const burstExtra = (G.stats && G.stats.burst) || 0;
 
   function fireVolley(px, pz, a0) {
-    fireParallelArrows(px, pz, a0, count);
+    fireParallelArrows(px, pz, a0, count, 1.0);
     for (let d = 1; d <= diag; d++) {
       const da = 0.34 * d;
-      fireParallelArrows(px, pz, a0 + da, count);
-      fireParallelArrows(px, pz, a0 - da, count);
+      // Įstrižos strėlės daro 75% pagrindinės strėlės žalos (Archero balansas)
+      fireParallelArrows(px, pz, a0 + da, count, 0.75);
+      fireParallelArrows(px, pz, a0 - da, count, 0.75);
     }
     if (typeof SFX !== 'undefined') SFX.shoot();
   }
@@ -72,6 +74,7 @@ function firePlayerArrow(x, z, ang) {
 const PROJ_TRAIL_COLORS = {
   venom: 0x76ff03,
   fire: 0xff6d00,
+  bomb: 0xff5722,
   ice: 0x80deea,
   spore: 0xe040fb,
   void: 0xb388ff,
@@ -86,14 +89,17 @@ function buildEnemyProjectileMesh(style, isBoss) {
 
   if (style === 'venom') {
     const drop = new THREE.Mesh(P.venomGeo, P.venomMat);
-    drop.scale.set(0.85, 0.85, 1.45); // ištęstas spjūvio lašas
+    drop.scale.set(0.85, 0.85, 1.45);
     g.add(drop);
   } else if (style === 'fire') {
     g.add(new THREE.Mesh(P.fireCoreGeo, P.fireCoreMat));
     g.add(new THREE.Mesh(P.fireAuraGeo, P.fireAuraMat));
+  } else if (style === 'bomb') {
+    g.add(new THREE.Mesh(P.bombGeo, P.bombMat));
+    g.add(new THREE.Mesh(P.fireAuraGeo, P.fireAuraMat));
   } else if (style === 'ice') {
     const shard = new THREE.Mesh(P.iceGeo, P.iceMat);
-    shard.rotation.x = Math.PI / 2; // smaigalys į priekį
+    shard.rotation.x = Math.PI / 2;
     g.add(shard);
   } else if (style === 'spore') {
     g.add(new THREE.Mesh(P.sporeGeo, P.sporeMat));
@@ -116,11 +122,11 @@ function buildEnemyProjectileMesh(style, isBoss) {
   return g;
 }
 
-function fireEnemyBullet(x, z, ang, speed, isBoss, style) {
+function fireEnemyBullet(x, z, ang, speed, isBoss, style, opts) {
+  const o = opts || {};
   const spd = speed || 6;
   const st = style || 'default';
   const b = buildEnemyProjectileMesh(st, isBoss);
-  // Išspjaunama šiek tiek priešais monstrą (iš burnos/priekio)
   const mx = x + Math.cos(ang) * 0.35;
   const mz = z + Math.sin(ang) * 0.35;
   b.position.set(mx, 0.58, mz);
@@ -131,13 +137,20 @@ function fireEnemyBullet(x, z, ang, speed, isBoss, style) {
     mesh: b,
     vx: Math.cos(ang) * spd,
     vz: Math.sin(ang) * spd,
-    life: isBoss ? 3.2 : 2.1,
+    life: o.life || (isBoss ? 3.5 : 2.6),
     enemy: true,
-    dmg: isBoss ? 18 : 8,
+    dmg: o.dmg || (isBoss ? 18 : 8),
     style: st,
     trailHex,
     trailT: 0,
     age: 0,
+    homingTurn: o.homingTurn || 0,
+    bouncesLeft: o.bouncesLeft || 0,
+    splitAfter: o.splitAfter || 0,
+    boomerangDist: o.boomerangDist || 0,
+    boomerangOwner: o.owner || null,
+    traveled: 0,
+    returning: false,
   });
 }
 
@@ -200,15 +213,62 @@ function updateBullets(dt) {
         }
       }
     }
+    // Priešo lėtai sekantis šūvis (homingTurn — labai lėtas, lengvai išvengiamas lankas)
+    if (b.enemy && b.homingTurn > 0) {
+      const curAng = Math.atan2(b.vz, b.vx);
+      const wantAng = Math.atan2(G.playerPos.z - prevZ, G.playerPos.x - prevX);
+      const diff = Math.atan2(Math.sin(wantAng - curAng), Math.cos(wantAng - curAng));
+      const maxT = b.homingTurn * dt;
+      const newAng = curAng + clamp(diff, -maxT, maxT);
+      const spd = Math.hypot(b.vx, b.vz);
+      b.vx = Math.cos(newAng) * spd;
+      b.vz = Math.sin(newAng) * spd;
+    }
+
+    // Bumeranginis kaulas (Bone King): nuskrenda boomerangDist ir grįžta pas bosą
+    if (b.enemy && b.boomerangDist > 0) {
+      const stepD = Math.hypot(b.vx * dt, b.vz * dt);
+      b.traveled += stepD;
+      if (!b.returning && b.traveled >= b.boomerangDist) {
+        b.returning = true;
+      }
+      if (b.returning && b.boomerangOwner && !b.boomerangOwner.dead) {
+        const tx = b.boomerangOwner.x, tz = b.boomerangOwner.z;
+        const backAng = Math.atan2(tz - prevZ, tx - prevX);
+        const spd = Math.hypot(b.vx, b.vz);
+        b.vx = Math.cos(backAng) * spd;
+        b.vz = Math.sin(backAng) * spd;
+        if (Math.hypot(tx - prevX, tz - prevZ) < 0.9) {
+          G.scene.remove(b.mesh);
+          b.dead = true;
+          continue;
+        }
+      }
+    }
+
     const nextX = prevX + b.vx * dt, nextZ = prevZ + b.vz * dt;
     b.life -= dt;
 
-    // Sienų kolizija (su atšokimu jei žaidėjas turi Bouncing Arrows)
-    let hitWall = segmentHitsWall(prevX, prevZ, nextX, nextZ, 0.12);
+    // Sprogstanti bomba (Magma Bomber / Magma Golem): subyra į 6 kibirkštis ratu
+    function explodeBombAt(ex, ez) {
+      spawnParticles(ex, 0.65, ez, 0xff5722, 14, 4.5);
+      for (let k = 0; k < 6; k++) {
+        fireEnemyBullet(ex, ez, (k * Math.PI * 2) / 6, 5.2, false, 'fire', { life: 1.4, dmg: 8 });
+      }
+    }
+    if (b.enemy && b.splitAfter > 0 && (b.age || 0) >= b.splitAfter) {
+      explodeBombAt(prevX, prevZ);
+      G.scene.remove(b.mesh);
+      b.dead = true;
+      continue;
+    }
+
+    // Sienų kolizija (su atšokimu tiek žaidėjo Bouncing Arrows, tiek priešo Cryo Archer / Ice Titan!)
+    let hitWall = !b.returning && segmentHitsWall(prevX, prevZ, nextX, nextZ, 0.12);
     let hitOuterX = Math.abs(nextX) > ROOM_W / 2 - 0.1;
     let hitOuterZ = Math.abs(nextZ) > ROOM_H / 2 - 0.1;
 
-    if (!b.enemy && b.bouncesLeft > 0 && (hitWall || hitOuterX || hitOuterZ)) {
+    if (b.bouncesLeft > 0 && (hitWall || hitOuterX || hitOuterZ)) {
       b.bouncesLeft--;
       if (hitOuterX) b.vx = -b.vx;
       else if (hitOuterZ) b.vz = -b.vz;
@@ -216,14 +276,15 @@ function updateBullets(dt) {
         const hitX = segmentHitsWall(prevX, prevZ, nextX, prevZ, 0.12);
         if (hitX) b.vx = -b.vx; else b.vz = -b.vz;
       }
-      spawnParticles(prevX, 0.8, prevZ, 0xffeb3b, 4, 2.5);
+      spawnParticles(prevX, 0.8, prevZ, b.enemy ? 0x80deea : 0xffeb3b, 5, 2.8);
       b.mesh.position.x = prevX;
       b.mesh.position.z = prevZ;
       continue;
     }
 
     if (hitWall || hitOuterX || hitOuterZ) {
-      spawnParticles(prevX, 0.75, prevZ, b.enemy ? 0xf06292 : 0xcfd8dc, 3, 2);
+      if (b.enemy && b.splitAfter > 0) explodeBombAt(prevX, prevZ);
+      else spawnParticles(prevX, 0.75, prevZ, b.enemy ? (b.trailHex || 0xf06292) : 0xcfd8dc, 3, 2);
       G.scene.remove(b.mesh);
       b.dead = true;
       continue;
@@ -258,7 +319,7 @@ function updateBullets(dt) {
         const dx = nextX - e.x, dz = nextZ - e.z;
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const isCrit = Math.random() < (G.stats.critChance || 0);
-          const dmg = (G.stats.dmg || 10) * (isCrit ? 2 : 1);
+          const dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 2 : 1);
           const dmgLabel = Math.round(dmg * 10) / 10;
           e.hp -= dmg;
           e.hitT = 0.15;

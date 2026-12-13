@@ -5,16 +5,23 @@
    ============================================================ */
 
 const ENEMY_DEFS = {
-  skeleton:       { type: 'skeleton',       r: 0.45, hp: 35, speed: 1.7, dmg: 12, score: 15, ai: 'chase' },
-  spider:         { type: 'spider',         r: 0.38, hp: 24, speed: 2.3, dmg: 8,  score: 20, ai: 'shooter' },
-  imp:            { type: 'imp',            r: 0.30, hp: 15, speed: 3.1, dmg: 7,  score: 12, ai: 'fly_chase' },
-  fire_elemental: { type: 'fire_elemental', r: 0.40, hp: 32, speed: 2.0, dmg: 10, score: 25, ai: 'fan_shooter' },
+  skeleton:       { type: 'skeleton',       r: 0.45, hp: 35, speed: 1.70, dmg: 12, score: 15, ai: 'chase' },
+  spider:         { type: 'spider',         r: 0.38, hp: 24, speed: 2.30, dmg: 8,  score: 20, ai: 'shooter' },
+  imp:            { type: 'imp',            r: 0.30, hp: 15, speed: 3.10, dmg: 7,  score: 12, ai: 'fly_chase' },
+  fire_elemental: { type: 'fire_elemental', r: 0.40, hp: 32, speed: 2.00, dmg: 10, score: 25, ai: 'fan_shooter' },
   lava_brute:     { type: 'lava_brute',     r: 0.56, hp: 68, speed: 1.25, dmg: 16, score: 30, ai: 'chase' },
-  ice_golem:      { type: 'ice_golem',      r: 0.48, hp: 46, speed: 1.5, dmg: 11, score: 25, ai: 'fast_shooter' },
-  frost_wisp:     { type: 'frost_wisp',     r: 0.32, hp: 20, speed: 3.3, dmg: 8,  score: 18, ai: 'fly_chase' },
-  spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 38, speed: 1.4, dmg: 10, score: 25, ai: 'cross_shooter' },
-  thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 34, speed: 2.9, dmg: 12, score: 22, ai: 'chase' },
-  void_eye:       { type: 'void_eye',       r: 0.40, hp: 42, speed: 2.1, dmg: 11, score: 32, ai: 'blink_shooter' },
+  ice_golem:      { type: 'ice_golem',      r: 0.48, hp: 46, speed: 1.50, dmg: 11, score: 25, ai: 'fast_shooter' },
+  frost_wisp:     { type: 'frost_wisp',     r: 0.32, hp: 20, speed: 3.30, dmg: 8,  score: 18, ai: 'fly_chase' },
+  spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 38, speed: 1.40, dmg: 10, score: 25, ai: 'cross_shooter' },
+  thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 34, speed: 2.90, dmg: 12, score: 22, ai: 'chase' },
+  void_eye:       { type: 'void_eye',       r: 0.40, hp: 42, speed: 2.10, dmg: 11, score: 32, ai: 'blink_shooter' },
+  // 6 nauji monstrai su unikaliomis atakomis
+  ember_mage:     { type: 'ember_mage',     r: 0.42, hp: 36, speed: 1.65, dmg: 10, score: 28, ai: 'homing_slow' },
+  magma_bomber:   { type: 'magma_bomber',   r: 0.46, hp: 44, speed: 1.45, dmg: 12, score: 30, ai: 'split_bomb' },
+  cryo_archer:    { type: 'cryo_archer',    r: 0.40, hp: 36, speed: 1.85, dmg: 10, score: 28, ai: 'bounce_shot' },
+  blizzard_orb:   { type: 'blizzard_orb',   r: 0.38, hp: 34, speed: 2.00, dmg: 10, score: 28, ai: 'spiral_shooter' },
+  vine_lancer:    { type: 'vine_lancer',    r: 0.42, hp: 40, speed: 2.05, dmg: 10, score: 30, ai: 'burst_shooter' },
+  void_weaver:    { type: 'void_weaver',    r: 0.42, hp: 46, speed: 2.15, dmg: 11, score: 35, ai: 'homing_blink' },
 };
 
 function makeEnemy3D(def) {
@@ -169,10 +176,17 @@ function findSafeSpawnPoint() {
 function spawnMinionAt(type, x, z) {
   const def = ENEMY_DEFS[type] || ENEMY_DEFS.imp;
   const e = makeEnemy3D(def);
-  const scale = 1 + (G.biomeIdx * 0.45) + (G.run.room - 1) * 0.12;
+  // 1 biomas (biomeIdx=0) lieka lengvas; nuo 2 biomo pasikartojantys ir nauji monstrai švelniai stiprėja
+  const hpScale = G.biomeIdx === 0
+    ? (1 + (G.run.room - 1) * 0.12)
+    : (1 + G.biomeIdx * 0.22 + (G.run.room - 1) * 0.10);
   e.x = x; e.z = z;
-  e.hp = Math.round(def.hp * scale);
+  e.hp = Math.round(def.hp * hpScale);
   e.maxHp = e.hp;
+  e.fireRateMul = G.biomeIdx === 0 ? 1.0 : Math.pow(0.88, G.biomeIdx); // ~12% greičiau už kiekvieną biomą
+  e.bulletSpdMul = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.06);
+  e.baseScale = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.04);
+  e.spiralPhase = rnd(0, Math.PI * 2);
   e.spawnT = 0;
   e.group.position.set(x, 0, z);
   e.group.scale.setScalar(0.01);
@@ -253,7 +267,7 @@ function updateEnemies(dt, t) {
     const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
     const d = Math.hypot(dx, dz);
     const ang = Math.atan2(dz, dx);
-    const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter';
+    const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter' || e.def.ai === 'spiral_shooter' || e.def.ai === 'homing_blink';
     const clearPath = isFlyer
       ? !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.46)
       : !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.54);
@@ -289,24 +303,61 @@ function updateEnemies(dt, t) {
       }
 
       e.shootT -= dt;
-      if (e.shootT <= 0 && d < 10 && hasLOS) {
-        e.shootAnimT = 0.28; // išspjovimo / šūvio animacija
+      if (e.shootT <= 0 && d < 10.5 && hasLOS) {
+        e.shootAnimT = 0.28;
+        const fr = e.fireRateMul || 1.0;
+        const bSpd = e.bulletSpdMul || 1.0;
         if (e.def.ai === 'fan_shooter') {
-          e.shootT = rnd(2.1, 3.0);
-          for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6, false, 'fire');
+          e.shootT = rnd(2.1, 3.0) * fr;
+          for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6 * bSpd, false, 'fire');
         } else if (e.def.ai === 'fast_shooter') {
-          e.shootT = rnd(1.8, 2.6);
-          fireEnemyBullet(e.x, e.z, ang, 8.2, false, 'ice');
+          e.shootT = rnd(1.8, 2.6) * fr;
+          fireEnemyBullet(e.x, e.z, ang, 8.0 * bSpd, false, 'ice');
         } else if (e.def.ai === 'cross_shooter') {
-          e.shootT = rnd(2.2, 3.2);
-          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2, false, 'spore');
+          e.shootT = rnd(2.2, 3.2) * fr;
+          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2 * bSpd, false, 'spore');
         } else if (e.def.ai === 'blink_shooter') {
-          e.shootT = rnd(2.0, 2.9);
-          fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2, false, 'void');
-          fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2, false, 'void');
+          e.shootT = rnd(2.0, 2.9) * fr;
+          fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2 * bSpd, false, 'void');
+          fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2 * bSpd, false, 'void');
+        } else if (e.def.ai === 'homing_slow') {
+          // Ember Mage: 1 lėtai sekantis ugnies kamuolys (lengvai išvengiamas lanku)
+          e.shootT = rnd(2.4, 3.2) * fr;
+          fireEnemyBullet(e.x, e.z, ang, 4.7 * bSpd, false, 'fire', { homingTurn: 1.15, life: 3.1 });
+        } else if (e.def.ai === 'split_bomb') {
+          // Magma Bomber: lėta bomba, kuri po 1.05s sprogsta į 6 kibirkštis
+          e.shootT = rnd(2.6, 3.5) * fr;
+          fireEnemyBullet(e.x, e.z, ang, 4.4 * bSpd, false, 'bomb', { splitAfter: 1.05, life: 2.2 });
+        } else if (e.def.ai === 'bounce_shot') {
+          // Cryo Archer: ledo ietis, 1 kartą atšokanti nuo sienos
+          e.shootT = rnd(2.0, 2.8) * fr;
+          fireEnemyBullet(e.x, e.z, ang, 6.8 * bSpd, false, 'ice', { bouncesLeft: 1, life: 3.0 });
+        } else if (e.def.ai === 'spiral_shooter') {
+          // Blizzard Orb: besisukanti 3 spindulių spiralė
+          e.shootT = rnd(2.1, 2.8) * fr;
+          e.spiralPhase = (e.spiralPhase || 0) + 0.45;
+          for (let k = 0; k < 3; k++) {
+            fireEnemyBullet(e.x, e.z, e.spiralPhase + (k * Math.PI * 2) / 3, 5.1 * bSpd, false, 'ice', { life: 2.8 });
+          }
+        } else if (e.def.ai === 'burst_shooter') {
+          // Vine Lancer: 3 nuodų spjūviai iš eilės per 0.14s
+          e.shootT = rnd(2.4, 3.2) * fr;
+          const sx = e.x, sz = e.z, sa = ang;
+          fireEnemyBullet(sx, sz, sa, 6.4 * bSpd, false, 'venom');
+          for (let k = 1; k <= 2; k++) {
+            setTimeout(() => {
+              if (G.mode !== 'PLAY' || e.dead) return;
+              fireEnemyBullet(e.x, e.z, sa, 6.4 * bSpd, false, 'venom');
+            }, k * 140);
+          }
+        } else if (e.def.ai === 'homing_blink') {
+          // Void Weaver: 2 lėtai sekančios sferos iš šonų (±0.45 rad)
+          e.shootT = rnd(2.5, 3.4) * fr;
+          fireEnemyBullet(e.x, e.z, ang - 0.45, 4.6 * bSpd, false, 'void', { homingTurn: 1.05, life: 3.2 });
+          fireEnemyBullet(e.x, e.z, ang + 0.45, 4.6 * bSpd, false, 'void', { homingTurn: 1.05, life: 3.2 });
         } else {
-          e.shootT = rnd(1.8, 2.8);
-          fireEnemyBullet(e.x, e.z, ang, 6.0, false, 'venom');
+          e.shootT = rnd(1.8, 2.8) * fr;
+          fireEnemyBullet(e.x, e.z, ang, 6.0 * bSpd, false, 'venom');
         }
       }
     }
@@ -360,15 +411,16 @@ function updateEnemies(dt, t) {
     resolveCircleObstacles(e, 0.4, isFlyer);
     e.group.position.x = e.x;
     e.group.position.z = e.z;
-    // Išspjovimo (spit/recoil) ir pataikymo animacija
+    // Išspjovimo (spit/recoil) ir pataikymo animacija (+ subtilus biomo mastelis)
+    const bs = e.baseScale || 1.0;
     if (e.shootAnimT > 0) {
       e.shootAnimT = Math.max(0, e.shootAnimT - dt);
-      const sp = Math.sin((e.shootAnimT / 0.28) * Math.PI); // 0 -> 1 -> 0
-      e.group.scale.set(1 - sp * 0.16, 1 - sp * 0.10, 1 + sp * 0.34);
+      const sp = Math.sin((e.shootAnimT / 0.28) * Math.PI);
+      e.group.scale.set(bs * (1 - sp * 0.16), bs * (1 - sp * 0.10), bs * (1 + sp * 0.34));
       e.group.rotation.x = sp * 0.24;
     } else {
       e.group.rotation.x *= 0.8;
-      e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.45 : 1);
+      e.group.scale.setScalar(bs * (e.hitT > 0 ? 1 + e.hitT * 0.45 : 1));
     }
   }
 

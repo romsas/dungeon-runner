@@ -7,7 +7,33 @@ const FX = {
   particles: [],
   texts: [],
   spawnMarkers: [],
+  meteors: [],
 };
+
+/* ---------- Krentantys 3D meteoritai iš dangaus (Magma Golem / Void Overlord) ---------- */
+function spawnMeteor(x, z, delaySec, isVoid, dmg) {
+  const ringMat = isVoid ? SHARED.meteorRingVoidMat : SHARED.meteorRingFireMat;
+  const rockMat = isVoid ? SHARED.meteorVoidMat : SHARED.meteorFireMat;
+  const ring = new THREE.Mesh(SHARED.meteorRingGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, 0.05, z);
+  G.scene.add(ring);
+
+  const rock = new THREE.Mesh(SHARED.meteorGeo, rockMat);
+  rock.position.set(x, 16, z);
+  rock.visible = false;
+  G.scene.add(rock);
+
+  FX.meteors.push({
+    x, z,
+    t: 0,
+    delay: delaySec || 0.85,
+    isVoid: !!isVoid,
+    dmg: dmg || 22,
+    ring,
+    rock,
+  });
+}
 
 function spawnParticles(x, y, z, colorHex, count, speed) {
   const mat = getParticleMat(colorHex);
@@ -84,6 +110,11 @@ function clearFX() {
     for (const m of sm.markers) G.scene.remove(m);
   }
   FX.spawnMarkers.length = 0;
+  for (const mt of FX.meteors) {
+    G.scene.remove(mt.ring);
+    G.scene.remove(mt.rock);
+  }
+  FX.meteors.length = 0;
 }
 
 function initTargetRing() {
@@ -136,6 +167,38 @@ function updateFX(dt, t) {
       for (const m of sm.markers) G.scene.remove(m);
       FX.spawnMarkers.splice(i, 1);
       if (sm.onReady) sm.onReady(sm.spawnList);
+    }
+  }
+
+  // Krentantys 3D meteoritai
+  for (let i = FX.meteors.length - 1; i >= 0; i--) {
+    const mt = FX.meteors[i];
+    mt.t += dt;
+    const frac = clamp(mt.t / mt.delay, 0, 1);
+    mt.ring.scale.setScalar(0.55 + frac * 0.45 + Math.sin(mt.t * 20) * 0.06);
+    mt.ring.rotation.z = mt.t * 2.5;
+    // Paskutines 0.35s meteoritas matomai krenta iš dangaus
+    const fallStart = Math.max(0, mt.delay - 0.35);
+    if (mt.t >= fallStart) {
+      mt.rock.visible = true;
+      const fu = clamp((mt.t - fallStart) / 0.35, 0, 1);
+      mt.rock.position.y = 14 * (1 - fu * fu) + 0.45;
+      mt.rock.rotation.x += 8 * dt;
+      mt.rock.rotation.y += 6 * dt;
+      if (Math.random() < 0.7) {
+        spawnParticles(mt.x, mt.rock.position.y, mt.z, mt.isVoid ? 0xb388ff : 0xff6d00, 1, 1.5);
+      }
+    }
+    if (mt.t >= mt.delay) {
+      G.scene.remove(mt.ring);
+      G.scene.remove(mt.rock);
+      FX.meteors.splice(i, 1);
+      spawnParticles(mt.x, 0.5, mt.z, mt.isVoid ? 0x7c4dff : 0xff3d00, 22, 6.2);
+      G.shake = Math.max(G.shake, 0.25);
+      if (typeof SFX !== 'undefined') SFX.hit();
+      if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - mt.x, G.playerPos.z - mt.z) < 1.48) {
+        damagePlayer(mt.dmg);
+      }
     }
   }
 

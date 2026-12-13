@@ -143,6 +143,18 @@ const BOSS_PROJ_STYLE = {
   void_overlord: 'void',
 };
 
+function spawnMeteorRain(count, isVoid, dmg) {
+  // 1 meteoritas taikosi į žaidėjo vietą (kad verstų pajudėti), kiti — aplinkui
+  const mx0 = clamp(G.playerPos.x + rnd(-0.6, 0.6), -ROOM_W / 2 + 1.5, ROOM_W / 2 - 1.5);
+  const mz0 = clamp(G.playerPos.z + rnd(-0.6, 0.6), -ROOM_H / 2 + 1.8, ROOM_H / 2 - 1.8);
+  spawnMeteor(mx0, mz0, 0.88, isVoid, dmg);
+  for (let i = 1; i < count; i++) {
+    const mx = rnd(-ROOM_W / 2 + 1.6, ROOM_W / 2 - 1.6);
+    const mz = rnd(-ROOM_H / 2 + 2.0, ROOM_H / 2 - 2.0);
+    spawnMeteor(mx, mz, 0.85 + i * 0.12, isVoid, dmg);
+  }
+}
+
 function executeBossAttack(e) {
   const ang = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
   const id = e.bossId;
@@ -151,46 +163,59 @@ function executeBossAttack(e) {
   e.shootAnimT = 0.32;
 
   if (id === 'bone_king') {
-    if (!p2) {
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.5, true, st);
-    } else {
-      const base = e.spiralAngle;
-      e.spiralAngle += 0.26;
-      for (let i = 0; i < 12; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 12, 6.0, true, st);
-      e.pendingSecondVolley = 0.36;
+    // Firminė ataka: BUMERANGINIAI KAULAI (nuskrenda 6.8 vnt. ir grįžta pas bosą!)
+    const n = p2 ? 5 : 3;
+    const half = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      const off = (i - half) * 0.34;
+      fireEnemyBullet(e.x, e.z, ang + off, 6.8, true, 'bone', {
+        boomerangDist: 6.8, owner: e, life: 4.5, dmg: 18,
+      });
     }
   } else if (id === 'magma_golem') {
-    if (!p2) {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.23, 6.6, true, st);
-    } else {
-      const base = e.spiralAngle;
-      e.spiralAngle += 0.31;
-      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 10, 6.2, true, st);
-      e.pendingSecondVolley = 0.34;
+    // Firminė ataka: KRENTANTYS 3D METEORITAI + 2 fazėje sprogstančios bombos!
+    spawnMeteorRain(p2 ? 5 : 3, false, 22);
+    if (p2) {
+      fireEnemyBullet(e.x, e.z, ang - 0.3, 4.6, true, 'bomb', { splitAfter: 1.05, life: 2.4 });
+      fireEnemyBullet(e.x, e.z, ang + 0.3, 4.6, true, 'bomb', { splitAfter: 1.05, life: 2.4 });
     }
   } else if (id === 'ice_titan') {
-    if (!p2) {
-      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI) / 4, 6.8, true, st);
-      e.pendingSecondVolley = 0.42;
-    } else {
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true, st);
-      e.pendingSecondVolley = 0.38;
+    // Firminė ataka: ATŠOKANČIOS LEDO IETYS (bouncesLeft: 1) + 2 fazėje kryžius
+    const n = p2 ? 7 : 5;
+    const half = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.28, 6.9, true, 'ice', {
+        bouncesLeft: 1, life: 3.6, dmg: 16,
+      });
     }
+    if (p2) e.pendingSecondVolley = 0.42;
   } else if (id === 'thorn_queen') {
-    if (!p2) {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.21, 6.4, true, st);
-    } else {
-      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI * 2) / 10 + 0.16, 5.9, true, st);
-      e.pendingSecondVolley = 0.38;
+    // Firminė ataka: LĖTAI SEKANČIOS NUODŲ SFEROS + 2 fazėje 4 šūvių burst serija!
+    for (const off of [-0.42, 0, 0.42]) {
+      fireEnemyBullet(e.x, e.z, ang + off, 4.8, true, 'spore', {
+        homingTurn: 1.05, life: 3.4, dmg: 16,
+      });
+    }
+    if (p2) {
+      for (let k = 1; k <= 3; k++) {
+        setTimeout(() => {
+          if (G.mode !== 'PLAY' || e.dead) return;
+          const aNow = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
+          fireEnemyBullet(e.x, e.z, aNow, 6.8, true, 'venom', { life: 2.6, dmg: 15 });
+        }, k * 140);
+      }
     }
   } else {
-    if (!p2) {
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true, st);
+    // Void Overlord: lanko plazmos sferos + 2 fazėje PLAZMOS METEORITŲ LIETUS!
+    for (const off of [-0.5, 0.5]) {
+      fireEnemyBullet(e.x, e.z, ang + off, 5.0, true, 'void', {
+        homingTurn: 1.05, life: 3.5, dmg: 18,
+      });
+    }
+    if (p2) {
+      spawnMeteorRain(4, true, 22);
     } else {
-      const base = e.spiralAngle;
-      e.spiralAngle += 0.22;
-      for (let i = 0; i < 14; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 14, 6.1, true, st);
-      e.pendingSecondVolley = 0.36;
+      fireEnemyBullet(e.x, e.z, ang, 6.6, true, 'void', { bouncesLeft: 1, life: 3.2 });
     }
   }
   spawnParticles(e.x, 1.0, e.z, e.def.accent, 10, 4);
@@ -218,15 +243,13 @@ function updateBoss(e, dt, t) {
     if (typeof SFX !== 'undefined') SFX.bossWarn();
   }
 
-  // Antra uždelsta salvė (pasukta faze, kad liktų tarpai prabėgti)
+  // Antra uždelsta salvė (Ice Titan besisukantis kryžius)
   if (e.pendingSecondVolley > 0) {
     e.pendingSecondVolley -= dt;
     if (e.pendingSecondVolley <= 0) {
-      const n = e.bossId === 'void_overlord' ? 14 : (e.bossId === 'bone_king' ? 12 : (e.bossId === 'ice_titan' ? 8 : 10));
-      const off = Math.PI / n;
-      const st = BOSS_PROJ_STYLE[e.bossId] || 'default';
-      for (let i = 0; i < n; i++) {
-        fireEnemyBullet(e.x, e.z, e.spiralAngle + off + (i * Math.PI * 2) / n, 6.0, true, st);
+      e.spiralAngle += 0.4;
+      for (let i = 0; i < 4; i++) {
+        fireEnemyBullet(e.x, e.z, e.spiralAngle + (i * Math.PI) / 2, 6.5, true, 'ice', { bouncesLeft: 1, life: 3.2 });
       }
     }
   }
