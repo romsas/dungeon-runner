@@ -321,22 +321,32 @@ function update(dt){
   if(shootT<=0){
     shootT=0.55;
     const b=new THREE.Group();
+    // strėlės kotilas (ilgesnis, tamsesnis)
     const shaft=new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6),
-      new THREE.MeshStandardMaterial({ color:0xbcaaa4, roughness:0.4 })
+      new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6),
+      new THREE.MeshStandardMaterial({ color:0x8d6e63, roughness:0.5 })
     );
     shaft.rotation.x=Math.PI/2;
     b.add(shaft);
+    // metalinis antgalis
     const tip=new THREE.Mesh(
-      new THREE.ConeGeometry(0.06, 0.15, 6),
-      new THREE.MeshStandardMaterial({ color:0xffd54a, emissive:0xffd54a, emissiveIntensity:0.6 })
+      new THREE.ConeGeometry(0.05, 0.18, 6),
+      new THREE.MeshStandardMaterial({ color:0xcfd8dc, metalness:0.7, roughness:0.2 })
     );
     tip.rotation.x=Math.PI/2;
-    tip.position.z=0.35;
+    tip.position.z=0.45;
     b.add(tip);
+    // plunksnos gale (X formos)
+    const fletchMat=new THREE.MeshStandardMaterial({ color:0xef5350, roughness:0.6, side:THREE.DoubleSide });
+    for(const rot of [0, Math.PI/2]){
+      const fletch=new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.18), fletchMat);
+      fletch.rotation.z=rot;
+      fletch.position.z=-0.35;
+      b.add(fletch);
+    }
     b.position.set(playerPos.x, 0.85, playerPos.z);
     scene.add(b);
-    bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*10, vz:Math.sin(playerAngle)*10, life:2 });
+    bullets3D.push({ mesh:b, vx:Math.cos(playerAngle)*14, vz:Math.sin(playerAngle)*14, life:3 });
   }
 
   // kulkų judesys
