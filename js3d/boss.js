@@ -223,85 +223,56 @@ function updateBoss(e, dt, t) {
     }
   }
 
-  // Telegraph fazė (0.6s vizualus įspėjimas prieš šūvį — žaidėjas visada spėja pasitraukti)
-  if (e.telegraphT > 0) {
-    e.telegraphT -= dt;
-    e.telegraphRing.visible = true;
-    e.telegraphRing.position.set(e.x, 0.06, e.z);
-    e.telegraphRing.scale.setScalar(1.25 + Math.sin(t * 24) * 0.2);
-    if (e.teleDest) {
-      e.teleDestRing.visible = true;
-      e.teleDestRing.position.set(e.teleDest.x, 0.06, e.teleDest.z);
-      e.teleDestRing.scale.setScalar(1.1 + Math.sin(t * 22) * 0.18);
-    }
-    if (e.telegraphT <= 0) {
-      e.telegraphRing.visible = false;
-      e.teleDestRing.visible = false;
-      if (e.pendingAttack === 'teleport' && e.teleDest) {
-        spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 14, 4.5);
-        e.x = e.teleDest.x; e.z = e.teleDest.z;
-        e.teleDest = null;
-        spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 16, 4.5);
-      } else {
-        executeBossAttack(e);
-      }
-      e.pendingAttack = null;
-      e.attackCd = e.phase === 2 ? 1.05 : 1.45;
-    }
-  } else {
-    // Judėjimas (BFS aplink kolonas)
-    const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
-    const d = Math.hypot(dx, dz);
-    const ang = Math.atan2(dz, dx);
-    const spd = e.def.speed * (e.phase === 2 ? 1.30 : 1.0);
+  // Judėjimas (BFS aplink kolonas)
+  const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
+  const d = Math.hypot(dx, dz);
+  const ang = Math.atan2(dz, dx);
+  const spd = e.def.speed * (e.phase === 2 ? 1.30 : 1.0);
 
-    if (d > 1.8) {
-      const clear = !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.65);
-      const dir = clear ? { x: Math.cos(ang), z: Math.sin(ang) } : getNavDirection(e.x, e.z);
-      e.x += dir.x * spd * dt;
-      e.z += dir.z * spd * dt;
+  if (d > 1.8) {
+    const clear = !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.65);
+    const dir = clear ? { x: Math.cos(ang), z: Math.sin(ang) } : getNavDirection(e.x, e.z);
+    e.x += dir.x * spd * dt;
+    e.z += dir.z * spd * dt;
+  }
+  if (d < e.def.r + 0.55) damagePlayer(20);
+
+  e.group.rotation.y = -ang + Math.PI / 2;
+
+  // Ataka be išankstinio pranešimo / žiedo (staigmena žaidėjui)
+  e.attackCd -= dt;
+  if (e.attackCd <= 0) {
+    executeBossAttack(e);
+    e.attackCd = e.phase === 2 ? 1.25 : 1.75;
+  }
+
+  // Padėjėjų iškvietimas (Bone King / Thorn Queen 2 fazėje)
+  if (e.phase === 2 && (e.bossId === 'bone_king' || e.bossId === 'thorn_queen')) {
+    e.summonCd -= dt;
+    if (e.summonCd <= 0 && G.enemies3D.length < 4) {
+      e.summonCd = 7.5;
+      const mType = e.bossId === 'bone_king' ? 'imp' : 'thorn_stalker';
+      const pts = [findSafeSpawnPoint(), findSafeSpawnPoint()].map((p) => ({ x: p.x, z: p.z, type: mType }));
+      scheduleWaveMarkers(pts, 1.3, (list) => {
+        if (G.mode !== 'PLAY') return;
+        for (const p of list) spawnMinionAt(p.type, p.x, p.z);
+      });
     }
-    if (d < e.def.r + 0.55) damagePlayer(20);
+  }
 
-    e.group.rotation.y = -ang + Math.PI / 2;
-
-    // Atakos laikmatis → paleidžiam 0.55s telegraph
-    e.attackCd -= dt;
-    if (e.attackCd <= 0) {
-      e.telegraphT = e.phase === 2 ? 0.55 : 0.52;
-      e.pendingAttack = 'shoot';
-      if (typeof SFX !== 'undefined') SFX.bossWarn();
-    }
-
-    // Padėjėjų iškvietimas (Bone King / Thorn Queen 2 fazėje)
-    if (e.phase === 2 && (e.bossId === 'bone_king' || e.bossId === 'thorn_queen')) {
-      e.summonCd -= dt;
-      if (e.summonCd <= 0 && G.enemies3D.length < 4) {
-        e.summonCd = 7.5;
-        const mType = e.bossId === 'bone_king' ? 'imp' : 'thorn_stalker';
-        const pts = [findSafeSpawnPoint(), findSafeSpawnPoint()].map((p) => ({ x: p.x, z: p.z, type: mType }));
-        scheduleWaveMarkers(pts, 1.3, (list) => {
-          if (G.mode !== 'PLAY') return;
-          for (const p of list) spawnMinionAt(p.type, p.x, p.z);
-        });
-      }
-    }
-
-    // Saugi teleportacija (Void Overlord — visada >= 4.0 vnt. nuo žaidėjo su 0.6s įspėjimu)
-    if (e.bossId === 'void_overlord') {
-      e.teleCd -= dt;
-      if (e.teleCd <= 0 && e.telegraphT <= 0) {
-        e.teleCd = e.phase === 2 ? 4.8 : 6.2;
-        for (let tries = 0; tries < 20; tries++) {
-          const tx = rnd(-ROOM_W / 2 + 2.0, ROOM_W / 2 - 2.0);
-          const tz = rnd(-ROOM_H / 2 + 2.5, ROOM_H / 2 - 3.5);
-          if (Math.hypot(tx - G.playerPos.x, tz - G.playerPos.z) >= 4.0 && !pointHitsObstacle(tx, tz, 1.1)) {
-            e.teleDest = { x: tx, z: tz };
-            e.telegraphT = 0.60;
-            e.pendingAttack = 'teleport';
-            if (typeof SFX !== 'undefined') SFX.bossWarn();
-            break;
-          }
+  // Netikėta bet saugi teleportacija (Void Overlord — visada >= 4.0 vnt. nuo žaidėjo)
+  if (e.bossId === 'void_overlord') {
+    e.teleCd -= dt;
+    if (e.teleCd <= 0) {
+      e.teleCd = e.phase === 2 ? 4.5 : 6.0;
+      for (let tries = 0; tries < 20; tries++) {
+        const tx = rnd(-ROOM_W / 2 + 2.0, ROOM_W / 2 - 2.0);
+        const tz = rnd(-ROOM_H / 2 + 2.5, ROOM_H / 2 - 3.5);
+        if (Math.hypot(tx - G.playerPos.x, tz - G.playerPos.z) >= 4.0 && !pointHitsObstacle(tx, tz, 1.1)) {
+          spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 14, 4.5);
+          e.x = tx; e.z = tz;
+          spawnParticles(e.x, 1.0, e.z, 0x7c4dff, 16, 4.5);
+          break;
         }
       }
     }
