@@ -290,22 +290,23 @@ function updateEnemies(dt, t) {
 
       e.shootT -= dt;
       if (e.shootT <= 0 && d < 10 && hasLOS) {
+        e.shootAnimT = 0.28; // išspjovimo / šūvio animacija
         if (e.def.ai === 'fan_shooter') {
           e.shootT = rnd(2.1, 3.0);
-          for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6, false);
+          for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6, false, 'fire');
         } else if (e.def.ai === 'fast_shooter') {
           e.shootT = rnd(1.8, 2.6);
-          fireEnemyBullet(e.x, e.z, ang, 8.2, false);
+          fireEnemyBullet(e.x, e.z, ang, 8.2, false, 'ice');
         } else if (e.def.ai === 'cross_shooter') {
           e.shootT = rnd(2.2, 3.2);
-          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2, false);
+          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2, false, 'spore');
         } else if (e.def.ai === 'blink_shooter') {
           e.shootT = rnd(2.0, 2.9);
-          fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2, false);
-          fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2, false);
+          fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2, false, 'void');
+          fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2, false, 'void');
         } else {
           e.shootT = rnd(1.8, 2.8);
-          fireEnemyBullet(e.x, e.z, ang, 6.0, false);
+          fireEnemyBullet(e.x, e.z, ang, 6.0, false, 'venom');
         }
       }
     }
@@ -359,7 +360,16 @@ function updateEnemies(dt, t) {
     resolveCircleObstacles(e, 0.4, isFlyer);
     e.group.position.x = e.x;
     e.group.position.z = e.z;
-    e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.45 : 1);
+    // Išspjovimo (spit/recoil) ir pataikymo animacija
+    if (e.shootAnimT > 0) {
+      e.shootAnimT = Math.max(0, e.shootAnimT - dt);
+      const sp = Math.sin((e.shootAnimT / 0.28) * Math.PI); // 0 -> 1 -> 0
+      e.group.scale.set(1 - sp * 0.16, 1 - sp * 0.10, 1 + sp * 0.34);
+      e.group.rotation.x = sp * 0.24;
+    } else {
+      e.group.rotation.x *= 0.8;
+      e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.45 : 1);
+    }
   }
 
   G.enemies3D = G.enemies3D.filter((e) => !e.dead);

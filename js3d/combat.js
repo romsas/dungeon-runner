@@ -54,21 +54,75 @@ function firePlayerArrow(x, z, ang) {
   if (typeof SFX !== 'undefined') SFX.shoot();
 }
 
-function fireEnemyBullet(x, z, ang, speed, isBoss) {
+const PROJ_TRAIL_COLORS = {
+  venom: 0x76ff03,
+  fire: 0xff6d00,
+  ice: 0x80deea,
+  spore: 0xe040fb,
+  void: 0xb388ff,
+  bone: 0xffd54f,
+  default: 0xf06292,
+};
+
+function buildEnemyProjectileMesh(style, isBoss) {
+  const s = isBoss ? 1.32 : 1.0;
+  const g = new THREE.Group();
+  const P = SHARED.proj;
+
+  if (style === 'venom') {
+    const drop = new THREE.Mesh(P.venomGeo, P.venomMat);
+    drop.scale.set(0.85, 0.85, 1.45); // ištęstas spjūvio lašas
+    g.add(drop);
+  } else if (style === 'fire') {
+    g.add(new THREE.Mesh(P.fireCoreGeo, P.fireCoreMat));
+    g.add(new THREE.Mesh(P.fireAuraGeo, P.fireAuraMat));
+  } else if (style === 'ice') {
+    const shard = new THREE.Mesh(P.iceGeo, P.iceMat);
+    shard.rotation.x = Math.PI / 2; // smaigalys į priekį
+    g.add(shard);
+  } else if (style === 'spore') {
+    g.add(new THREE.Mesh(P.sporeGeo, P.sporeMat));
+  } else if (style === 'void') {
+    g.add(new THREE.Mesh(P.voidGeo, P.voidMat));
+    const ring = new THREE.Mesh(P.voidRingGeo, P.voidRingMat);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+  } else if (style === 'bone') {
+    const shaft = new THREE.Mesh(P.boneGeo, P.boneMat);
+    shaft.rotation.z = Math.PI / 2;
+    g.add(shaft);
+  } else {
+    g.add(new THREE.Mesh(
+      isBoss ? SHARED.bossBulletGeo : SHARED.enemyBulletGeo,
+      isBoss ? SHARED.bossBulletMat : SHARED.enemyBulletMat
+    ));
+  }
+  g.scale.setScalar(s);
+  return g;
+}
+
+function fireEnemyBullet(x, z, ang, speed, isBoss, style) {
   const spd = speed || 6;
-  const b = new THREE.Mesh(
-    isBoss ? SHARED.bossBulletGeo : SHARED.enemyBulletGeo,
-    isBoss ? SHARED.bossBulletMat : SHARED.enemyBulletMat
-  );
-  b.position.set(x, 0.55, z);
+  const st = style || 'default';
+  const b = buildEnemyProjectileMesh(st, isBoss);
+  // Išspjaunama šiek tiek priešais monstrą (iš burnos/priekio)
+  const mx = x + Math.cos(ang) * 0.35;
+  const mz = z + Math.sin(ang) * 0.35;
+  b.position.set(mx, 0.58, mz);
   G.scene.add(b);
+  const trailHex = PROJ_TRAIL_COLORS[st] || PROJ_TRAIL_COLORS.default;
+  spawnParticles(mx, 0.58, mz, trailHex, isBoss ? 4 : 3, 2.4);
   G.bullets3D.push({
     mesh: b,
     vx: Math.cos(ang) * spd,
     vz: Math.sin(ang) * spd,
-    life: isBoss ? 3.2 : 2.0,
+    life: isBoss ? 3.2 : 2.1,
     enemy: true,
     dmg: isBoss ? 18 : 8,
+    style: st,
+    trailHex,
+    trailT: 0,
+    age: 0,
   });
 }
 
@@ -135,7 +189,25 @@ function updateBullets(dt) {
 
     b.mesh.position.x = nextX;
     b.mesh.position.z = nextZ;
-    b.mesh.rotation.y = Math.atan2(b.vx, b.vz) + Math.PI;
+    b.age = (b.age || 0) + dt;
+    if (b.enemy) {
+      if (b.style === 'bone' || b.style === 'fire' || b.style === 'spore') {
+        b.mesh.rotation.y += 10 * dt;
+        b.mesh.rotation.x += 5 * dt;
+      } else if (b.style === 'void') {
+        b.mesh.rotation.y += 8 * dt;
+        b.mesh.rotation.z += 4 * dt;
+      } else {
+        b.mesh.rotation.y = Math.atan2(b.vx, b.vz);
+      }
+      b.trailT = (b.trailT || 0) + dt;
+      if (b.trailT >= 0.08) {
+        b.trailT = 0;
+        spawnParticles(nextX, 0.55, nextZ, b.trailHex || 0xf06292, 1, 0.9);
+      }
+    } else {
+      b.mesh.rotation.y = Math.atan2(b.vx, b.vz) + Math.PI;
+    }
 
     if (!b.enemy) {
       for (const e of G.enemies3D) {

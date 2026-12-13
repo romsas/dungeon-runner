@@ -149,15 +149,33 @@ function initSharedResources() {
   SHARED.fletchGeo = new THREE.PlaneGeometry(0.12, 0.18);
   SHARED.fletchMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.6, side: THREE.DoubleSide });
 
-  // Priešų kulkos
-  SHARED.enemyBulletGeo = new THREE.SphereGeometry(0.11, 8, 8);
+  // Priešų kulkos (skirtingi stiliai pagal monstrą / bosą)
+  SHARED.enemyBulletGeo = new THREE.SphereGeometry(0.12, 8, 8);
   SHARED.enemyBulletMat = new THREE.MeshStandardMaterial({
     color: 0xf06292, emissive: 0xf06292, emissiveIntensity: 0.75,
   });
-  SHARED.bossBulletGeo = new THREE.SphereGeometry(0.16, 10, 10);
+  SHARED.bossBulletGeo = new THREE.SphereGeometry(0.17, 10, 10);
   SHARED.bossBulletMat = new THREE.MeshStandardMaterial({
     color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 0.9,
   });
+  SHARED.proj = {
+    venomGeo: new THREE.SphereGeometry(0.13, 8, 8),
+    venomMat: new THREE.MeshStandardMaterial({ color: 0x76ff03, emissive: 0x64dd17, emissiveIntensity: 0.85, roughness: 0.2 }),
+    fireCoreGeo: new THREE.IcosahedronGeometry(0.14, 0),
+    fireCoreMat: new THREE.MeshBasicMaterial({ color: 0xffea00 }),
+    fireAuraGeo: new THREE.OctahedronGeometry(0.20, 0),
+    fireAuraMat: new THREE.MeshBasicMaterial({ color: 0xff3d00, transparent: true, opacity: 0.65 }),
+    iceGeo: new THREE.ConeGeometry(0.09, 0.42, 6),
+    iceMat: new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 0.9, roughness: 0.15 }),
+    sporeGeo: new THREE.DodecahedronGeometry(0.15, 0),
+    sporeMat: new THREE.MeshStandardMaterial({ color: 0xe040fb, emissive: 0x76ff03, emissiveIntensity: 0.75, roughness: 0.4 }),
+    voidGeo: new THREE.SphereGeometry(0.13, 8, 8),
+    voidMat: new THREE.MeshBasicMaterial({ color: 0x1a0033 }),
+    voidRingGeo: new THREE.TorusGeometry(0.19, 0.035, 6, 14),
+    voidRingMat: new THREE.MeshBasicMaterial({ color: 0xb388ff }),
+    boneGeo: new THREE.CylinderGeometry(0.05, 0.05, 0.42, 6),
+    boneMat: new THREE.MeshStandardMaterial({ color: 0xf5f5dc, emissive: 0xffd54f, emissiveIntensity: 0.45 }),
+  };
 
   // FX / Spawn / Taikinys / Monetos / Portalas
   SHARED.particleGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);

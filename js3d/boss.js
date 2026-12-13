@@ -135,54 +135,61 @@ function spawnBoss3D(bossId, biomeScale) {
   return boss;
 }
 
+const BOSS_PROJ_STYLE = {
+  bone_king: 'bone',
+  magma_golem: 'fire',
+  ice_titan: 'ice',
+  thorn_queen: 'spore',
+  void_overlord: 'void',
+};
+
 function executeBossAttack(e) {
   const ang = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
   const id = e.bossId;
   const p2 = e.phase === 2;
+  const st = BOSS_PROJ_STYLE[id] || 'default';
+  e.shootAnimT = 0.32;
 
   if (id === 'bone_king') {
     if (!p2) {
-      // 7 kulkų vėduoklė su aiškiais tarpais
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.5, true);
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.5, true, st);
     } else {
-      // 12 kulkų 360° žiedas + antras pasuktas žiedas po 0.36s
       const base = e.spiralAngle;
       e.spiralAngle += 0.26;
-      for (let i = 0; i < 12; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 12, 6.0, true);
+      for (let i = 0; i < 12; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 12, 6.0, true, st);
       e.pendingSecondVolley = 0.36;
     }
   } else if (id === 'magma_golem') {
     if (!p2) {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.23, 6.6, true);
+      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.23, 6.6, true, st);
     } else {
       const base = e.spiralAngle;
       e.spiralAngle += 0.31;
-      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 10, 6.2, true);
+      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 10, 6.2, true, st);
       e.pendingSecondVolley = 0.34;
     }
   } else if (id === 'ice_titan') {
     if (!p2) {
-      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI) / 4, 6.8, true);
+      for (let i = 0; i < 8; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI) / 4, 6.8, true, st);
       e.pendingSecondVolley = 0.42;
     } else {
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true);
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true, st);
       e.pendingSecondVolley = 0.38;
     }
   } else if (id === 'thorn_queen') {
     if (!p2) {
-      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.21, 6.4, true);
+      for (let i = -2; i <= 2; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.21, 6.4, true, st);
     } else {
-      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI * 2) / 10 + 0.16, 5.9, true);
+      for (let i = 0; i < 10; i++) fireEnemyBullet(e.x, e.z, (i * Math.PI * 2) / 10 + 0.16, 5.9, true, st);
       e.pendingSecondVolley = 0.38;
     }
   } else {
-    // void_overlord
     if (!p2) {
-      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true);
+      for (let i = -3; i <= 3; i++) fireEnemyBullet(e.x, e.z, ang + i * 0.22, 6.8, true, st);
     } else {
       const base = e.spiralAngle;
       e.spiralAngle += 0.22;
-      for (let i = 0; i < 14; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 14, 6.1, true);
+      for (let i = 0; i < 14; i++) fireEnemyBullet(e.x, e.z, base + (i * Math.PI * 2) / 14, 6.1, true, st);
       e.pendingSecondVolley = 0.36;
     }
   }
@@ -217,8 +224,9 @@ function updateBoss(e, dt, t) {
     if (e.pendingSecondVolley <= 0) {
       const n = e.bossId === 'void_overlord' ? 14 : (e.bossId === 'bone_king' ? 12 : (e.bossId === 'ice_titan' ? 8 : 10));
       const off = Math.PI / n;
+      const st = BOSS_PROJ_STYLE[e.bossId] || 'default';
       for (let i = 0; i < n; i++) {
-        fireEnemyBullet(e.x, e.z, e.spiralAngle + off + (i * Math.PI * 2) / n, 6.0, true);
+        fireEnemyBullet(e.x, e.z, e.spiralAngle + off + (i * Math.PI * 2) / n, 6.0, true, st);
       }
     }
   }
@@ -296,7 +304,15 @@ function updateBoss(e, dt, t) {
   e.z = clamp(e.z, -ROOM_H / 2 + 1.2, ROOM_H / 2 - 1.2);
   resolveCircleObstacles(e, 0.75);
   e.group.position.set(e.x, Math.sin(e.animPhase * 3.5) * 0.08, e.z);
-  e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.25 : 1);
+  if (e.shootAnimT > 0) {
+    e.shootAnimT = Math.max(0, e.shootAnimT - dt);
+    const sp = Math.sin((e.shootAnimT / 0.32) * Math.PI);
+    e.group.scale.set(1 + sp * 0.14, 1 - sp * 0.08, 1 + sp * 0.22);
+    e.group.rotation.x = sp * 0.18;
+  } else {
+    e.group.rotation.x *= 0.8;
+    e.group.scale.setScalar(e.hitT > 0 ? 1 + e.hitT * 0.25 : 1);
+  }
 }
 
 function drawBossHUD() {
