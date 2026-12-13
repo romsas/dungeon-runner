@@ -82,6 +82,8 @@ const G = {
 
   stick: { active: false, baseX: 0, baseY: 0, knobX: 0, knobY: 0, dx: 0, dy: 0, power: 0 },
   uiButtons: [],
+  uiLockUntil: 0,
+  uiTouchArmed: false,
   offerCards: [],
   lastError: null,
 };

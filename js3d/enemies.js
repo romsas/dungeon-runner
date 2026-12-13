@@ -261,14 +261,15 @@ function updateEnemies(dt, t) {
     let moveX = 0, moveZ = 0;
 
     if (e.def.ai === 'chase' || e.def.ai === 'fly_chase') {
-      if (d > 0.85) {
+      const stopDist = Math.max(0.42, e.def.r + 0.22);
+      if (d > stopDist) {
         if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
         else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
         e.x += moveX * e.def.speed * dt;
         e.z += moveZ * e.def.speed * dt;
       }
-      // Kontaktinė žala priartėjus
-      if (d < e.def.r + 0.45) damagePlayer(e.def.dmg);
+      // Kontaktinė žala priartėjus (veikia ir mažiems imp / frost_wisp)
+      if (d < e.def.r + 0.62) damagePlayer(e.def.dmg);
     } else {
       const want = 5.2;
       if (!hasLOS) {
@@ -382,6 +383,9 @@ function updateEnemies(dt, t) {
         G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
         persistSave();
         G.mode = 'VICTORY';
+        G.uiLockUntil = performance.now() + 450;
+        G.uiTouchArmed = false;
+        G.stick.active = false;
         if (typeof SFX !== 'undefined') SFX.victory();
       } else {
         setPortalOpen(true);

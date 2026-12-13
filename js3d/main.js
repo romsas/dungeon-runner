@@ -36,6 +36,8 @@ function triggerGameOver() {
   G.save.best[biome.id] = Math.max(G.save.best[biome.id] || 0, G.run.score);
   persistSave();
   G.mode = 'GAMEOVER';
+  G.uiLockUntil = performance.now() + 450;
+  G.uiTouchArmed = false;
   G.stick.active = false;
   if (typeof SFX !== 'undefined') SFX.gameOver();
 }
@@ -72,6 +74,9 @@ function enterRoom(roomNum) {
     G.enemies3D = [];
     buildCampfireProp();
     G.mode = 'CAMPFIRE';
+    G.uiLockUntil = performance.now() + 450;
+    G.uiTouchArmed = false;
+    G.stick.active = false;
     return;
   }
 
@@ -89,6 +94,8 @@ function onEnterPortal() {
   if (nextR !== Math.floor(biome.rooms / 2) && typeof rollOfferCards === 'function') {
     rollOfferCards();
     G.mode = 'CARDS';
+    G.uiLockUntil = performance.now() + 450;
+    G.uiTouchArmed = false;
   } else {
     enterRoom(nextR);
   }

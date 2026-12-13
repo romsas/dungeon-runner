@@ -310,6 +310,8 @@ function drawCampfireOverlay() {
       onClick: function () {
         rollOfferCards('rare');
         G.mode = 'CARDS';
+        G.uiLockUntil = performance.now() + 450;
+        G.uiTouchArmed = false;
       }
     }
   ];

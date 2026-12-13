@@ -19,13 +19,22 @@ function handleUITap(px, py) {
 }
 
 function initUIInput() {
+  function onStart(e) {
+    if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
+    // Leidžiam spausti UI mygtuką tik jei paspaudimas PRASIDĖJO po apsaugos pauzės
+    G.uiTouchArmed = (performance.now() >= G.uiLockUntil);
+  }
   function onTap(e) {
     if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
+    if (performance.now() < G.uiLockUntil) return;
+    if (e.type === 'touchend' && !G.uiTouchArmed) return;
+    G.uiTouchArmed = false;
     const t = e.changedTouches ? e.changedTouches[0] : e;
     if (handleUITap(t.clientX, t.clientY)) {
       if (e.cancelable) e.preventDefault();
     }
   }
+  cv.addEventListener('touchstart', onStart, { passive: true });
   cv.addEventListener('touchend', onTap, { passive: false });
   cv.addEventListener('click', onTap);
 }
@@ -84,6 +93,16 @@ function drawPlayHUD() {
   hx.textAlign = 'left'; hx.font = 'bold 13px sans-serif'; hx.fillStyle = '#cfd8dc';
   const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
   hx.fillText(`${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52);
+
+  // Aktyvių skill'ų ikonėlės po kambario pavadinimu
+  if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
+    const icons = G.run.upgrades.map((id) => {
+      const c = CARDS.find((x) => x.id === id);
+      return c ? c.icon : '';
+    }).join(' ');
+    hx.font = '13px sans-serif'; hx.fillStyle = '#fff';
+    hx.fillText(icons, 14, 72);
+  }
 
   // Viršus dešinė: taškai + auksas + Mute mygtukas
   hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 14px sans-serif';
