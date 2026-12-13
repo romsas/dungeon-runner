@@ -167,13 +167,13 @@ function disposeEnemyMesh(e) {
 }
 
 function findSafeSpawnPoint() {
-  for (let tries = 0; tries < 30; tries++) {
-    const x = rnd(-ROOM_W / 2 + 1.5, ROOM_W / 2 - 1.5);
-    const z = rnd(-ROOM_H / 2 + 1.8, ROOM_H / 2 * 0.35);
+  for (let tries = 0; tries < 35; tries++) {
+    const x = rnd(-ROOM_W / 2 + 1.4, ROOM_W / 2 - 1.4);
+    const z = rnd(-ROOM_H / 2 + 1.6, ROOM_H / 2 - 1.6);
     const farFromPlayer = Math.hypot(x - G.playerPos.x, z - G.playerPos.z) > 3.2;
     if (farFromPlayer && !pointHitsObstacle(x, z, 0.65)) return { x, z };
   }
-  return { x: rnd(-3, 3), z: -4 };
+  return { x: rnd(-4, 4), z: rnd(-5, 5) };
 }
 
 function spawnMinionAt(type, x, z) {
