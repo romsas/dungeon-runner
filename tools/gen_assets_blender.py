@@ -1,5 +1,5 @@
 """
-Headless Blender script: generates 22 lightweight low-poly .glb 3D assets
+Headless Blender script: generates 24 lightweight low-poly .glb 3D assets
 for Dungeon Runner 3D into ../assets/.
 
 Run with:
@@ -516,6 +516,53 @@ def build_void_weaver():
     export_glb("void_weaver")
 
 
+def build_shadow_dasher():
+    reset_scene()
+    def vein_pat(u, v):
+        # Dark obsidian-crimson armor with glowing red veins
+        vein = abs(math.sin(u * 22.0 + math.sin(v * 13.0) * 2.5))
+        glow = max(0.0, 1.0 - vein * 3.0)
+        base = 0.10 + 0.04 * math.sin(u * 40.0) * math.sin(v * 36.0)
+        return (base + 0.75 * glow, base * 0.55 + 0.06 * glow, base * 0.65 + 0.05 * glow)
+    armor = make_tex_mat("ShadowArmor", vein_pat, roughness=0.45, metallic=0.35, emit_strength=0.55)
+    blade = make_mat("BladeArm", (0.85, 0.08, 0.10, 1.0), emit_rgba=(1.0, 0.10, 0.08, 1.0), emit_strength=2.4)
+    horn = make_mat("Horn", (0.12, 0.08, 0.10, 1.0), roughness=0.5)
+    eye = make_mat("DasherEye", (1.0, 0.12, 0.15, 1.0), emit_rgba=(1.0, 0.10, 0.12, 1.0), emit_strength=3.0)
+    add_cyl((0, 0, 0.52), 0.30, 0.16, 0.72, armor, verts=8)
+    add_box((0, -0.02, 0.98), (0.44, 0.40, 0.30), armor, bevel=0.04)
+    add_cyl((0, 0.02, 1.16), 0.20, 0.06, 0.22, horn, verts=7)
+    for sx in (-1, 1):
+        add_cyl((sx * 0.16, 0.02, 1.24), 0.05, 0.008, 0.24, horn, rot=(0, sx * 0.5, 0), verts=5)
+        add_sphere((sx * 0.09, -0.20, 0.98), 0.05, eye, segs=8)
+        add_cyl((sx * 0.13, 0, 0.14), 0.07, 0.06, 0.28, armor, verts=6)
+        # Jagged glowing blade-arms angled forward-down
+        add_cyl((sx * 0.34, -0.10, 0.62), 0.09, 0.015, 0.55, blade, rot=(-0.9, 0, sx * 0.35), verts=4)
+        add_cyl((sx * 0.42, -0.28, 0.42), 0.05, 0.008, 0.30, blade, rot=(-1.1, 0, sx * 0.3), verts=4)
+    export_glb("shadow_dasher")
+
+
+def build_void_assassin():
+    reset_scene()
+    def shadow_pat(u, v):
+        # Cosmic-shadow cloak: deep purple-black with faint violet nebula streaks
+        neb = math.sin(u * 14.0 + math.cos(v * 9.0) * 2.0) * math.sin(v * 17.0 + math.sin(u * 8.0))
+        neb = max(0.0, neb)
+        star = 1.0 if math.sin(u * 90.0) * math.sin(v * 84.0) > 0.95 else 0.0
+        return (0.08 + 0.22 * neb + star, 0.04 + 0.08 * neb + star, 0.16 + 0.34 * neb + star)
+    cloak = make_tex_mat("ShadowCloak", shadow_pat, roughness=0.65, emit_strength=0.4)
+    dagger = make_mat("VoidDagger", (0.60, 0.20, 0.95, 1.0), emit_rgba=(0.55, 0.15, 1.0, 1.0), emit_strength=2.6)
+    eye = make_mat("AssassinEye", (1.0, 0.15, 0.85, 1.0), emit_rgba=(1.0, 0.10, 0.80, 1.0), emit_strength=3.0)
+    add_cyl((0, 0, 0.48), 0.28, 0.13, 0.68, cloak, verts=8)
+    add_sphere((0, 0.02, 0.96), 0.19, cloak, segs=10)
+    add_cyl((0, 0.04, 1.08), 0.21, 0.04, 0.26, cloak, verts=8)
+    for sx in (-1, 1):
+        add_sphere((sx * 0.08, -0.16, 0.96), 0.045, eye, segs=8)
+        add_cyl((sx * 0.12, 0, 0.12), 0.06, 0.05, 0.24, cloak, verts=6)
+        # Twin violet daggers held low at the sides, tips forward
+        add_cyl((sx * 0.30, -0.14, 0.52), 0.045, 0.006, 0.42, dagger, rot=(math.pi / 2 - 0.35, 0, sx * 0.15), verts=4)
+    export_glb("void_assassin")
+
+
 if __name__ == "__main__":
     build_wall_pillar()
     build_skeleton()
@@ -539,4 +586,6 @@ if __name__ == "__main__":
     build_blizzard_orb()
     build_vine_lancer()
     build_void_weaver()
-    print("ALL 22 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")
+    build_shadow_dasher()
+    build_void_assassin()
+    print("ALL 24 BLENDER GLB ASSETS GENERATED SUCCESSFULLY!")
