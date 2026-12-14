@@ -7,6 +7,7 @@ const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
 const KNOB_R = 32;
+const IS_DEV = new URLSearchParams(window.location.search).get('dev') === '1';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rndi = (a, b) => Math.floor(rnd(a, b + 1));
@@ -50,7 +51,7 @@ const G = {
   save: loadSave(),
   biomeIdx: 0,
   muted: false,
-  devGodMode: true,
+  devGodMode: IS_DEV,
 
   run: { hp: 100, maxHp: 100, score: 0, room: 1, kills: 0, goldEarned: 0, upgrades: [] },
   stats: {},

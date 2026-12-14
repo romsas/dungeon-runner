@@ -136,16 +136,18 @@ function drawPlayHUD() {
   drawRoundBtn(mx, my, ms, ms, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 15);
   addUIButton(mx, my, ms, ms, () => { G.muted = !G.muted; });
 
-  // Dev nemirtingumo (GOD) žymė / jungiklis
-  const gx = G.W - 94, gy = 48, gw = 82, gh = 22;
-  drawRoundBtn(
-    gx, gy, gw, gh,
-    G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
-    G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
-    G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
-    10
-  );
-  addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+  // Dev nemirtingumo (GOD) žymė / jungiklis — rodomas tik su ?dev=1
+  if (IS_DEV) {
+    const gx = G.W - 94, gy = 48, gw = 82, gh = 22;
+    drawRoundBtn(
+      gx, gy, gw, gh,
+      G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
+      G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
+      G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
+      10
+    );
+    addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+  }
 
   // Virtualus jungštikas
   const c = stickCenter();
@@ -177,16 +179,18 @@ function drawMenuOverlay() {
   hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
   hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80);
 
-  // DEV GOD jungiklis meniu viršuje dešinėje
-  const gx = G.W - 94, gy = 14, gw = 82, gh = 24;
-  drawRoundBtn(
-    gx, gy, gw, gh,
-    G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
-    G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
-    G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
-    10
-  );
-  addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+  // DEV GOD jungiklis meniu viršuje dešinėje — rodomas tik su ?dev=1
+  if (IS_DEV) {
+    const gx = G.W - 94, gy = 14, gw = 82, gh = 24;
+    drawRoundBtn(
+      gx, gy, gw, gh,
+      G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
+      G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
+      G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
+      10
+    );
+    addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+  }
 
   // Swipe'inama 10 Chapters karuselė
   const cardW = Math.min(G.W - 32, 360);
