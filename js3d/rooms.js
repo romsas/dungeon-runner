@@ -388,6 +388,12 @@ function getNavDirection(ex, ez) {
   return { x: vx / len, z: vz / len };
 }
 
+function isPointOnIsolatedIsland(x, z) {
+  updateNavField(G.playerPos.x, G.playerPos.z);
+  const [gx, gz] = worldToGrid(x, z);
+  return navDist[gz * NAV_W + gx] < 0;
+}
+
 /* ---------- Kambario šablonai ---------- */
 function generateRoomContent(room, isBossRoom, isCampfireRoom) {
   const walls = [], waters = [];
@@ -402,8 +408,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
   }
 
   const T = 0.6;
-  // Visi 12 šablonų nuo pat 1 kambario (9 iš 12 turi vandens/lavos/ledo kliūčių!)
-  const tpl = Math.floor(Math.random() * 12);
+  // 15 šablonų (įskaitant 3 atskirtas vandens salų arenas be sienų!)
+  const tpl = Math.floor(Math.random() * 15);
 
   if (tpl === 0) {
     // Stulpai + 2 centriniai vandens tvenkiniai
@@ -509,13 +515,24 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  2.2, z: -3.0, w: 4.0, d: T });
     walls.push({ x: -2.2, z:  0.2, w: 4.0, d: T });
     walls.push({ x:  2.2, z:  3.4, w: 4.0, d: T });
-  } else {
+  } else if (tpl === 11) {
     // Kolonos ir platūs šoniniai vandens kanalai
     waters.push({ x: -4.8, z: -2.0, w: 2.0, d: 6.0 });
     waters.push({ x:  4.8, z: -2.0, w: 2.0, d: 6.0 });
     for (const [x, z] of [[-1.8, -5.6], [1.8, -5.6], [0, -2.6], [-2.0, 0.4], [2.0, 0.4], [0, 3.2]]) {
       walls.push({ x, z, w: 1.2, d: 1.2 });
     }
+  } else if (tpl === 12) {
+    // 3 juostų atskirtas žemėlapis BE SIENŲ: žemė | vanduo | vidurio zona žaidėjui | vanduo | žemė
+    waters.push({ x: -3.4, z: 0, w: 1.5, d: ROOM_H - 0.3 });
+    waters.push({ x:  3.4, z: 0, w: 1.5, d: ROOM_H - 0.3 });
+  } else if (tpl === 13) {
+    // Plačios šoninės salos (be sienų) + kiek siauresni vandens kanalai
+    waters.push({ x: -3.8, z: 0, w: 1.3, d: ROOM_H - 0.3 });
+    waters.push({ x:  3.8, z: 0, w: 1.3, d: ROOM_H - 0.3 });
+  } else {
+    // Asimetriškas žemėlapis BE SIENŲ: plati žaidėjo zona kairėje/centre + vanduo + dešinė šaudytojų sala
+    waters.push({ x: 3.0, z: 0, w: 1.6, d: ROOM_H - 0.3 });
   }
 
   return { walls, waters };

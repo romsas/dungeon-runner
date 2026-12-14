@@ -238,15 +238,33 @@ function startRoomWaves(room, biome) {
   triggerCurrentWave(room, biome);
 }
 
+function isIslandAllowedEnemy(type) {
+  const def = ENEMY_DEFS[type];
+  if (!def) return false;
+  // Atskirtos salos už vandens: tik skraidantys arba šaudantys (NIEKADA gryni melee!)
+  return def.ai !== 'chase' && def.ai !== 'dash_chase';
+}
+
 function triggerCurrentWave(room, biome) {
   const sig = biome.signatureEnemies && biome.signatureEnemies.length ? biome.signatureEnemies : (biome.enemies || ['skeleton', 'spider', 'imp']);
   const guests = biome.guestEnemies && biome.guestEnemies.length ? biome.guestEnemies : sig;
+  const allBiome = biome.enemies && biome.enemies.length ? biome.enemies : sig;
+  const islandSig = sig.filter(isIslandAllowedEnemy);
+  const islandAll = allBiome.filter(isIslandAllowedEnemy);
   const count = clamp(2 + Math.floor(room * 0.45) + (G.wave - 1), 2, 6);
   const spawnList = [];
   for (let i = 0; i < count; i++) {
     const pt = findSafeSpawnPoint();
-    // 70% tikimybė to Chapterio firminiams monstrams, 30% — svečiams / sustiprintiems pasikartojantiems
-    const pool = Math.random() < 0.70 ? sig : guests;
+    const onIsland = typeof isPointOnIsolatedIsland === 'function' && isPointOnIsolatedIsland(pt.x, pt.z);
+    let pool;
+    if (onIsland) {
+      if (islandSig.length && Math.random() < 0.70) pool = islandSig;
+      else if (islandAll.length) pool = islandAll;
+      else pool = ['spider', 'imp'];
+    } else {
+      // 70% tikimybė to Chapterio firminiams monstrams, 30% — svečiams / sustiprintiems pasikartojantiems
+      pool = Math.random() < 0.70 ? sig : guests;
+    }
     const type = pool[rndi(0, pool.length - 1)];
     spawnList.push({ x: pt.x, z: pt.z, type });
   }
