@@ -149,7 +149,7 @@ function drawPlayHUD() {
   drawRoundBtn(mx, my, ms, ms, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 15);
   addUIButton(mx, my, ms, ms, () => { G.muted = !G.muted; });
 
-  // Dev nemirtingumo (GOD) žymė / jungiklis — rodomas tik su ?dev=1
+  // Dev nemirtingumo (GOD) + šuolio į Bosą mygtukai — rodomi tik DEV paskyrai / ?dev=1
   if (IS_DEV) {
     const gx = G.W - 94, gy = 48 + top, gw = 82, gh = 22;
     drawRoundBtn(
@@ -160,6 +160,38 @@ function drawPlayHUD() {
       10
     );
     addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+
+    // DEV: BOSS — suteikia tiek skill'ų kiek galima gauti tame Chapter ir šoka tiesiai į Boso kambarį!
+    const byBtn = 74 + top;
+    drawRoundBtn(
+      gx, byBtn, gw, gh,
+      'rgba(255, 82, 82, 0.28)', '#ff8a80', 'DEV: BOSS', 10
+    );
+    addUIButton(gx, byBtn, gw, gh, () => {
+      const b = getCurrentBiome();
+      const maxCards = Math.max(1, b.rooms - 2);
+      const owned = (G.run.upgrades && G.run.upgrades.length) ? G.run.upgrades.length : 0;
+      const toGrant = Math.max(0, maxCards - owned);
+      if (typeof rollOfferCards === 'function') {
+        if (!G.run.upgrades) G.run.upgrades = [];
+        for (let i = 0; i < toGrant; i++) {
+          const offered = rollOfferCards(i === Math.floor(toGrant / 2) ? 'rare' : undefined);
+          if (offered && offered.length) {
+            const pick = offered[rndi(0, offered.length - 1)];
+            if (pick && pick.apply) {
+              pick.apply();
+              G.run.upgrades.push(pick.id);
+            }
+          }
+        }
+      }
+      G.run.hp = G.run.maxHp;
+      G.stick.active = false;
+      enterRoom(b.rooms);
+      if (typeof spawnFloatingText === 'function') {
+        spawnFloatingText(0, 2.2, 4, `BOSS WARP (+${toGrant} SKILLS)`, '#ffd54a', 1.15);
+      }
+    });
   }
 
   // Virtualus jungštikas
