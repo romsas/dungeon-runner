@@ -111,9 +111,10 @@ function drawPlayHUD() {
   const frac = clamp(G.run.hp / G.run.maxHp, 0, 1);
   hx.fillStyle = frac > 0.3 ? '#66bb6a' : '#ef5350';
   hx.beginPath(); hx.roundRect(bx, by, bw * frac, bh, 6); hx.fill();
-  hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
-  const shieldTxt = G.stats.shield > 0 ? `  🛡️${G.stats.shield}` : '';
-  hx.fillText(`${Math.ceil(G.run.hp)} / ${G.run.maxHp}${shieldTxt}`, G.W / 2, by + bh - 2.5);
+  if (G.stats.shield > 0) {
+    hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
+    hx.fillText(`🛡️${G.stats.shield}`, G.W / 2, by + bh - 2.5);
+  }
 
   // Viršus kairė: Chapter + kambarys + banga
   hx.textAlign = 'left'; hx.font = 'bold 13px sans-serif'; hx.fillStyle = '#cfd8dc';

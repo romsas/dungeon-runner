@@ -410,5 +410,5 @@ function drawBossHUD() {
   hx.beginPath(); hx.roundRect(bx, by, bw * frac, bh, 6); hx.fill();
   hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
   const pTxt = b.phase === 2 ? '  [PHASE 2]' : '';
-  hx.fillText(`${b.def.title}${pTxt}  (${Math.ceil(b.hp)}/${b.maxHp})`, G.W / 2, by + bh - 3);
+  hx.fillText(`${b.def.title}${pTxt}`, G.W / 2, by + bh - 3);
 }

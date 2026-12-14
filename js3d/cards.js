@@ -46,6 +46,13 @@ const CARDS = [
     name: 'Regeneration', desc: '+15 HP After Room',
     apply: function () { G.stats.regen += 15; }
   },
+  {
+    id: 'heal20', rarity: 'common', icon: '❤️‍🩹',
+    name: 'Healing Light', desc: 'Restore +20% HP',
+    apply: function () {
+      G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.20));
+    }
+  },
 
   // ---------- RARE (7) ----------
   {

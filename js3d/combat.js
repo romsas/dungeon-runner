@@ -170,7 +170,6 @@ function damagePlayer(amount) {
   G.damageFlash = 1.0;
   G.shake = 0.35;
   spawnParticles(G.playerPos.x, 0.8, G.playerPos.z, 0xff5252, 10, 4);
-  spawnFloatingText(G.playerPos.x, 1.5, G.playerPos.z, '-' + amount, '#ff5252', 1.05);
   if (typeof SFX !== 'undefined') SFX.hurt();
 
   if (!G.devGodMode && G.run.hp <= 0) {
@@ -320,13 +319,11 @@ function updateBullets(dt) {
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const isCrit = Math.random() < (G.stats.critChance || 0);
           const dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
-          const dmgLabel = Math.round(dmg * 10) / 10;
           e.hp -= dmg;
           e.hitT = 0.15;
           if (b.hitIds) b.hitIds.add(e);
 
           spawnParticles(e.x, 0.7, e.z, isCrit ? 0xffd54f : 0xffffff, isCrit ? 9 : 5, 3.5);
-          spawnFloatingText(e.x, 1.35, e.z, isCrit ? `-${dmgLabel}!` : `-${dmgLabel}`, isCrit ? '#ffd54f' : '#ffffff', isCrit ? 1.25 : 0.95);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
           if (e.hp <= 0) {
