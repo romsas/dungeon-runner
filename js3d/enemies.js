@@ -12,7 +12,7 @@ const ENEMY_DEFS = {
   lava_brute:     { type: 'lava_brute',     r: 0.56, hp: 68, speed: 1.25, dmg: 16, score: 30, ai: 'chase' },
   ice_golem:      { type: 'ice_golem',      r: 0.48, hp: 46, speed: 1.50, dmg: 11, score: 25, ai: 'fast_shooter' },
   frost_wisp:     { type: 'frost_wisp',     r: 0.32, hp: 20, speed: 3.30, dmg: 8,  score: 18, ai: 'fly_chase' },
-  spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 38, speed: 1.40, dmg: 10, score: 25, ai: 'cross_shooter' },
+  spore_spitter:  { type: 'spore_spitter',  r: 0.44, hp: 46, speed: 1.50, dmg: 11, score: 28, ai: 'cross_shooter' },
   thorn_stalker:  { type: 'thorn_stalker',  r: 0.42, hp: 42, speed: 2.60, dmg: 14, score: 26, ai: 'dash_chase' },
   void_eye:       { type: 'void_eye',       r: 0.40, hp: 42, speed: 2.10, dmg: 11, score: 32, ai: 'blink_shooter' },
   // 6 nauji šaudantys monstrai su unikaliomis atakomis
@@ -41,7 +41,7 @@ function makeEnemy3D(def) {
       return {
         group: g, parts, def, x: 0, z: 0,
         hp: def.hp, maxHp: def.hp,
-        hitT: 0, animPhase: rnd(0, 10), shootT: rnd(1.4, 2.6),
+        hitT: 0, animPhase: rnd(0, 10), shootT: rnd(0.35, 0.75),
         spawnT: 0, dead: false, isBoss: false,
       };
     }
@@ -155,7 +155,7 @@ function makeEnemy3D(def) {
   return {
     group: g, parts, def, x: 0, z: 0,
     hp: def.hp, maxHp: def.hp,
-    hitT: 0, animPhase: rnd(0, 10), shootT: rnd(1.3, 2.5),
+    hitT: 0, animPhase: rnd(0, 10), shootT: rnd(0.35, 0.75),
     spawnT: 0, dead: false, isBoss: false,
   };
 }
@@ -407,8 +407,9 @@ function updateEnemies(dt, t) {
           e.shootT = rnd(1.8, 2.6) * fr;
           fireEnemyBullet(e.x, e.z, ang, 8.0 * bSpd, false, 'ice');
         } else if (e.def.ai === 'cross_shooter') {
-          e.shootT = rnd(2.2, 3.2) * fr;
-          for (let k = 0; k < 4; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 2, 5.2 * bSpd, false, 'spore');
+          // Spore Spitter: 8 krypčių (+ ir × — tiesiai ir skersai!)
+          e.shootT = rnd(2.0, 2.9) * fr;
+          for (let k = 0; k < 8; k++) fireEnemyBullet(e.x, e.z, (k * Math.PI) / 4, 5.6 * bSpd, false, 'spore');
         } else if (e.def.ai === 'blink_shooter') {
           e.shootT = rnd(2.0, 2.9) * fr;
           fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2 * bSpd, false, 'void');

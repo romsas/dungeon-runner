@@ -116,9 +116,9 @@ function spawnBoss3D(bossId, biomeScale) {
     hitT: 0,
     spawnT: 0,
     animPhase: 0,
-    attackCd: 1.8,
-    summonCd: 6.5,
-    teleCd: 5.5,
+    attackCd: 0.95,
+    summonCd: 2.8,
+    teleCd: 4.5,
     telegraphT: 0,
     pendingAttack: null,
     pendingSecondVolley: 0,
@@ -311,13 +311,13 @@ function updateBoss(e, dt, t) {
   const ang = Math.atan2(dz, dx);
   const spd = e.def.speed * (e.phase === 2 ? 1.30 : 1.0);
 
-  if (d > 1.8) {
+  if (d > e.def.r + 0.35) {
     const clear = !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.65);
     const dir = clear ? { x: Math.cos(ang), z: Math.sin(ang) } : getNavDirection(e.x, e.z);
     e.x += dir.x * spd * dt;
     e.z += dir.z * spd * dt;
   }
-  if (d < e.def.r + 0.55) damagePlayer(20);
+  if (d < e.def.r + 0.72) damagePlayer(20);
 
   e.group.rotation.y = -ang + Math.PI / 2;
 
@@ -328,20 +328,27 @@ function updateBoss(e, dt, t) {
     e.attackCd = e.phase === 2 ? 1.25 : 1.75;
   }
 
-  // Padėjėjų iškvietimas (2 fazėje)
-  if (e.phase === 2 && (e.bossId === 'bone_king' || e.bossId === 'thorn_queen' || e.bossId === 'plague_hydra' || e.bossId === 'blood_lord')) {
-    e.summonCd -= dt;
-    if (e.summonCd <= 0 && G.enemies3D.length < 4) {
-      e.summonCd = 7.5;
-      const mType = e.bossId === 'bone_king' ? 'imp'
-        : (e.bossId === 'blood_lord' ? 'shadow_dasher'
-        : (e.bossId === 'plague_hydra' ? 'spore_spitter' : 'thorn_stalker'));
-      const pts = [findSafeSpawnPoint(), findSafeSpawnPoint()].map((p) => ({ x: p.x, z: p.z, type: mType }));
-      scheduleWaveMarkers(pts, 1.3, (list) => {
-        if (G.mode !== 'PLAY') return;
-        for (const p of list) spawnMinionAt(p.type, p.x, p.z);
-      });
+  // Padėjėjų iškvietimas boso kovoje (greitesnis spawn + limitas pagal Chapter: Ch1-2 max 2, Ch3-4 max 4, Ch5+ max 6)
+  const ch = G.biomeIdx + 1;
+  const maxMinions = ch >= 5 ? 6 : (ch >= 3 ? 4 : 2);
+  const aliveMinions = G.enemies3D.filter((m) => !m.dead && !m.isBoss).length;
+  e.summonCd -= dt;
+  if (e.summonCd <= 0 && aliveMinions < maxMinions && FX.spawnMarkers.length === 0) {
+    e.summonCd = e.phase === 2 ? 3.8 : 5.0;
+    const toSpawn = Math.min(2, maxMinions - aliveMinions);
+    const biome = getCurrentBiome();
+    const sig = (biome && biome.signatureEnemies && biome.signatureEnemies.length)
+      ? biome.signatureEnemies
+      : (biome && biome.enemies ? biome.enemies : ['imp']);
+    const pts = [];
+    for (let i = 0; i < toSpawn; i++) {
+      const p = findSafeSpawnPoint();
+      pts.push({ x: p.x, z: p.z, type: sig[rndi(0, sig.length - 1)] });
     }
+    scheduleWaveMarkers(pts, 0.95, (list) => {
+      if (G.mode !== 'PLAY' || !G.boss || G.boss.dead) return;
+      for (const p of list) spawnMinionAt(p.type, p.x, p.z);
+    });
   }
 
   // Teleportacija su pažymėta nusileidimo vieta (Void Overlord / Blood Lord / Astral Emperor)
