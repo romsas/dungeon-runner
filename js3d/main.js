@@ -159,7 +159,7 @@ function init3D() {
   G.renderer.shadowMap.enabled = true;
   G.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   G.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  G.renderer.toneMappingExposure = 1.18;
+  G.renderer.toneMappingExposure = 0.92;
   G.renderer.outputEncoding = THREE.sRGBEncoding;
 
   G.scene = new THREE.Scene();
@@ -171,13 +171,13 @@ function init3D() {
   G.camera.position.set(0, G.camBase.y, G.camBase.z);
   G.camera.lookAt(0, 0, G.camBase.lookZ);
 
-  G.hemiLight = new THREE.HemisphereLight(0x9bb8ff, 0x241c18, 0.85);
+  G.hemiLight = new THREE.HemisphereLight(0x88a2e8, 0x1a1412, 0.55);
   G.scene.add(G.hemiLight);
 
-  G.ambientLight = new THREE.AmbientLight(0x404866, 0.35);
+  G.ambientLight = new THREE.AmbientLight(0x303852, 0.25);
   G.scene.add(G.ambientLight);
 
-  G.dirLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+  G.dirLight = new THREE.DirectionalLight(0xffe8c8, 1.05);
   G.dirLight.position.set(7, 16, 7);
   G.dirLight.castShadow = true;
   G.dirLight.shadow.mapSize.set(1536, 1536);

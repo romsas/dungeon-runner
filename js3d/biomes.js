@@ -192,7 +192,7 @@ function applyBiomeTheme(biome) {
     SHARED.waterMat.color.setHex(biome.waterColor);
     if (SHARED.waterMat.emissive) {
       SHARED.waterMat.emissive.setHex(biome.waterColor);
-      SHARED.waterMat.emissiveIntensity = 0.42;
+      SHARED.waterMat.emissiveIntensity = 0.20;
     }
   }
   if (G.torches && biome.accent) {
