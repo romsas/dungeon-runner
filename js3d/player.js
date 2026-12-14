@@ -449,6 +449,7 @@ function updatePlayer(dt, t) {
         if (!ch.isLight) ch.visible = false;
       }
       heroGlb.position.y = -anim.baseY;
+      heroGlb.rotation.y = Math.PI;
       G.player3D.add(heroGlb);
       G.player3D.userData.glbAttached = heroGlb;
     }
