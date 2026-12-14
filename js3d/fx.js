@@ -118,6 +118,7 @@ function clearFX() {
     G.scene.remove(mt.rock);
   }
   FX.meteors.length = 0;
+  if (typeof clearBossFX === 'function') clearBossFX();
 }
 
 function initTargetRing() {

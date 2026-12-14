@@ -165,6 +165,153 @@ function spawnMeteorRain(count, isVoid, dmg) {
   }
 }
 
+const BOSS_FX = { pools: [], lasers: [], mines: [], orbits: [] };
+
+function clearBossFX() {
+  for (const p of BOSS_FX.pools) { G.scene.remove(p.mesh); if (p.mesh.geometry) p.mesh.geometry.dispose(); }
+  for (const l of BOSS_FX.lasers) { G.scene.remove(l.mesh); if (l.mesh.geometry) l.mesh.geometry.dispose(); }
+  for (const m of BOSS_FX.mines) { G.scene.remove(m.mesh); if (m.mesh.geometry) m.mesh.geometry.dispose(); }
+  for (const o of BOSS_FX.orbits) { G.scene.remove(o.mesh); if (o.mesh.geometry) o.mesh.geometry.dispose(); }
+  BOSS_FX.pools.length = 0;
+  BOSS_FX.lasers.length = 0;
+  BOSS_FX.mines.length = 0;
+  BOSS_FX.orbits.length = 0;
+}
+
+function spawnAcidPool(x, z, radius, duration) {
+  const geo = new THREE.CircleGeometry(radius, 22);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x76ff03, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.055, z);
+  G.scene.add(mesh);
+  BOSS_FX.pools.push({ x, z, r: radius, life: duration, maxLife: duration, tickT: 0.25, mesh });
+}
+
+function spawnSweepingLaser(boss, startAng, sweepArc, warnSec, activeSec) {
+  const len = 18;
+  const geo = new THREE.BoxGeometry(0.18, 0.18, len);
+  geo.translate(0, 0, len / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.45 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(boss.x, 0.85, boss.z);
+  mesh.rotation.y = -startAng + Math.PI / 2;
+  G.scene.add(mesh);
+  BOSS_FX.lasers.push({
+    boss, ang: startAng, sweepSpeed: sweepArc / activeSec,
+    warnT: warnSec, activeT: activeSec, len, mesh,
+  });
+}
+
+function spawnBloodMine(x, z, delaySec) {
+  const geo = new THREE.SphereGeometry(0.28, 10, 10);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xff1744 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, 0.32, z);
+  G.scene.add(mesh);
+  BOSS_FX.mines.push({ x, z, t: 0, delay: delaySec, mesh });
+}
+
+function ensureAstralOrbits(boss, count) {
+  if (BOSS_FX.orbits.length >= count) return;
+  for (let i = BOSS_FX.orbits.length; i < count; i++) {
+    const geo = new THREE.OctahedronGeometry(0.32, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffe082 });
+    const mesh = new THREE.Mesh(geo, mat);
+    G.scene.add(mesh);
+    BOSS_FX.orbits.push({ boss, phase: (i / count) * Math.PI * 2, mesh });
+  }
+}
+
+function updateBossFX(dt, t) {
+  // 1. Plague Hydra: persistent toxic acid pools
+  for (let i = BOSS_FX.pools.length - 1; i >= 0; i--) {
+    const p = BOSS_FX.pools[i];
+    p.life -= dt;
+    p.mesh.scale.setScalar(0.95 + Math.sin(t * 7 + i) * 0.05);
+    p.mesh.material.opacity = clamp(p.life / 1.2, 0, 0.58);
+    if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - p.x, G.playerPos.z - p.z) < p.r) {
+      p.tickT -= dt;
+      if (p.tickT <= 0) {
+        p.tickT = 0.55;
+        damagePlayer(14);
+      }
+    }
+    if (p.life <= 0) {
+      G.scene.remove(p.mesh); p.mesh.geometry.dispose();
+      BOSS_FX.pools.splice(i, 1);
+    }
+  }
+
+  // 2. Storm Warden: sweeping 3D lightning laser beam
+  for (let i = BOSS_FX.lasers.length - 1; i >= 0; i--) {
+    const l = BOSS_FX.lasers[i];
+    if (!l.boss || l.boss.dead) {
+      G.scene.remove(l.mesh); l.mesh.geometry.dispose();
+      BOSS_FX.lasers.splice(i, 1);
+      continue;
+    }
+    l.mesh.position.set(l.boss.x, 0.85, l.boss.z);
+    if (l.warnT > 0) {
+      l.warnT -= dt;
+      l.mesh.scale.set(0.45, 0.45, 1);
+      l.mesh.material.opacity = 0.35 + Math.sin(t * 28) * 0.15;
+    } else {
+      l.activeT -= dt;
+      l.ang += l.sweepSpeed * dt;
+      l.mesh.scale.set(2.2, 2.2, 1);
+      l.mesh.material.opacity = 0.92;
+      l.mesh.rotation.y = -l.ang + Math.PI / 2;
+      // Line-segment distance to player
+      const dx = Math.cos(l.ang), dz = Math.sin(l.ang);
+      const px = G.playerPos.x - l.boss.x, pz = G.playerPos.z - l.boss.z;
+      const proj = clamp(px * dx + pz * dz, 0, l.len);
+      const dist = Math.hypot(px - dx * proj, pz - dz * proj);
+      if (G.mode === 'PLAY' && dist < 0.62) damagePlayer(18);
+      if (l.activeT <= 0) {
+        G.scene.remove(l.mesh); l.mesh.geometry.dispose();
+        BOSS_FX.lasers.splice(i, 1);
+      }
+    }
+  }
+
+  // 3. Blood Lord: delayed exploding blood mines
+  for (let i = BOSS_FX.mines.length - 1; i >= 0; i--) {
+    const m = BOSS_FX.mines[i];
+    m.t += dt;
+    m.mesh.scale.setScalar(0.85 + Math.sin(m.t * 24) * 0.22);
+    if (m.t >= m.delay) {
+      G.scene.remove(m.mesh); m.mesh.geometry.dispose();
+      BOSS_FX.mines.splice(i, 1);
+      spawnParticles(m.x, 0.5, m.z, 0xff1744, 10, 4.2);
+      for (let k = 0; k < 4; k++) {
+        fireEnemyBullet(m.x, m.z, (k * Math.PI) / 2 + Math.PI / 4, 6.2, true, 'fire', { life: 2.2, dmg: 16 });
+      }
+    }
+  }
+
+  // 4. Astral Emperor: orbiting golden star shields
+  for (let i = BOSS_FX.orbits.length - 1; i >= 0; i--) {
+    const o = BOSS_FX.orbits[i];
+    if (!o.boss || o.boss.dead) {
+      G.scene.remove(o.mesh); o.mesh.geometry.dispose();
+      BOSS_FX.orbits.splice(i, 1);
+      continue;
+    }
+    const rad = 2.4 + Math.sin(t * 2.2) * 0.9;
+    const a = t * (o.boss.phase === 2 ? 2.6 : 1.8) + o.phase;
+    const ox = o.boss.x + Math.cos(a) * rad;
+    const oz = o.boss.z + Math.sin(a) * rad;
+    o.mesh.position.set(ox, 0.85, oz);
+    o.mesh.rotation.y = t * 4;
+    if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - ox, G.playerPos.z - oz) < 0.65) {
+      damagePlayer(16);
+    }
+  }
+}
+
 function executeBossAttack(e) {
   const ang = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
   const id = e.bossId;
@@ -216,58 +363,61 @@ function executeBossAttack(e) {
       }
     }
   } else if (id === 'sand_pharaoh') {
-    // Smėlio Faraonas: bumeranginiai ašmenys + 2 fazėje dykumos meteoritų audra
-    const n = p2 ? 5 : 3;
-    const half = (n - 1) / 2;
-    for (let i = 0; i < n; i++) {
-      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.30, 7.0, true, 'bone', { boomerangDist: 7.2, owner: e, life: 4.5, dmg: 18 });
+    // Ch.6 UNIKALI MECHANIKA: SMĖLIO SŪKURYS (traukia žaidėją 1.7s + smėlio banga su saugiu tarpu!)
+    e.vortexT = p2 ? 2.0 : 1.6;
+    const gapIdx = rndi(1, 7);
+    const total = 10;
+    for (let i = 0; i < total; i++) {
+      if (i === gapIdx || i === gapIdx + 1) continue;
+      const a = ang - 0.9 + (i / (total - 1)) * 1.8;
+      fireEnemyBullet(e.x, e.z, a, 5.6, true, 'bone', { life: 3.4, dmg: 17 });
     }
-    if (p2) spawnMeteorRain(4, false, 22);
   } else if (id === 'plague_hydra') {
-    // Maro Hidra: 4–5 lėtai sekančios nuodų sferos + greita serija
-    const n = p2 ? 5 : 3;
-    const half = (n - 1) / 2;
-    for (let i = 0; i < n; i++) {
-      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.36, 4.9, true, 'venom', { homingTurn: 1.08, life: 3.5, dmg: 17 });
+    // Ch.7 UNIKALI MECHANIKA: TOKSIŠKOS RŪGŠTIES BALOS (išlieka ant grindų 6 sek.!)
+    const poolCount = p2 ? 4 : 3;
+    spawnAcidPool(
+      clamp(G.playerPos.x + rnd(-0.6, 0.6), -ROOM_W / 2 + 1.8, ROOM_W / 2 - 1.8),
+      clamp(G.playerPos.z + rnd(-0.6, 0.6), -ROOM_H / 2 + 2.0, ROOM_H / 2 - 2.0),
+      1.45, 6.0
+    );
+    for (let i = 1; i < poolCount; i++) {
+      spawnAcidPool(
+        rnd(-ROOM_W / 2 + 2.0, ROOM_W / 2 - 2.0),
+        rnd(-ROOM_H / 2 + 2.4, ROOM_H / 2 - 2.4),
+        1.35, 5.8
+      );
     }
-    if (p2) {
-      fireEnemyBullet(e.x, e.z, ang, 4.6, true, 'bomb', { splitAfter: 1.0, life: 2.3 });
+    for (const off of [-0.35, 0, 0.35]) {
+      fireEnemyBullet(e.x, e.z, ang + off, 5.8, true, 'venom', { life: 2.8, dmg: 16 });
     }
   } else if (id === 'storm_warden') {
-    // Audros Sargas: atšokančios žaibo ietys + žaibo meteoritai iš dangaus
-    const n = p2 ? 7 : 5;
-    const half = (n - 1) / 2;
-    for (let i = 0; i < n; i++) {
-      fireEnemyBullet(e.x, e.z, ang + (i - half) * 0.25, 7.4, true, 'ice', { bouncesLeft: 1, life: 3.6, dmg: 18 });
-    }
-    spawnMeteorRain(p2 ? 5 : 2, true, 22);
+    // Ch.8 UNIKALI MECHANIKA: BESISUKANTIS 3D ŽAIBO LAZERIO SPINDULYS!
+    const dirSign = Math.random() < 0.5 ? 1 : -1;
+    const startA = ang - dirSign * 0.65;
+    spawnSweepingLaser(e, startA, dirSign * 1.35, 0.72, 1.15);
+    if (p2) spawnSweepingLaser(e, startA + Math.PI, dirSign * 1.35, 0.72, 1.15);
   } else if (id === 'blood_lord') {
-    // Kraujo Valdovas: bumeranginiai ugnies ašmenys + greitas burst
-    for (let i = -2; i <= 2; i++) {
-      fireEnemyBullet(e.x, e.z, ang + i * 0.28, 7.2, true, 'fire', { boomerangDist: 6.5, owner: e, life: 4.2, dmg: 19 });
-    }
-    if (p2) spawnMeteorRain(4, false, 22);
+    // Ch.9 UNIKALI MECHANIKA: 3 ŽINGSNIŲ GRANDININIS DASH + SPROGSTANČIOS KRAUJO MINOS!
+    e.chainDashesLeft = p2 ? 3 : 2;
+    e.dashTimer = 0.01;
   } else if (id === 'astral_emperor') {
-    // Astralinis Imperatorius: lanko sferos + atšokančios ietys + 2 fazėje 5 meteoritai
-    for (const off of [-0.55, 0.55]) {
-      fireEnemyBullet(e.x, e.z, ang + off, 5.1, true, 'void', { homingTurn: 1.08, life: 3.6, dmg: 20 });
+    // Ch.10 UNIKALI MECHANIKA: ORBITUOJANTYS ŽVAIGŽDŽIŲ SKYDAS + BESIPLEČIANČIOS ŽIEDŲ SIENOS SU TARPU!
+    ensureAstralOrbits(e, p2 ? 5 : 3);
+    const n = p2 ? 16 : 12;
+    const safeGap = Math.floor(Math.random() * n);
+    for (let i = 0; i < n; i++) {
+      if (i === safeGap || i === (safeGap + 1) % n) continue;
+      const a = (i / n) * Math.PI * 2;
+      fireEnemyBullet(e.x, e.z, a, 5.2, true, 'void', { life: 3.6, dmg: 19 });
     }
-    for (const off of [-0.22, 0, 0.22]) {
-      fireEnemyBullet(e.x, e.z, ang + off, 7.2, true, 'ice', { bouncesLeft: 1, life: 3.4, dmg: 18 });
-    }
-    if (p2) spawnMeteorRain(5, true, 24);
   } else {
-    // Void Overlord: lanko plazmos sferos + 2 fazėje PLAZMOS METEORITŲ LIETUS!
+    // Ch.5 Void Overlord: lanko plazmos sferos + teleportacija
     for (const off of [-0.5, 0.5]) {
       fireEnemyBullet(e.x, e.z, ang + off, 5.0, true, 'void', {
         homingTurn: 1.05, life: 3.5, dmg: 18,
       });
     }
-    if (p2) {
-      spawnMeteorRain(4, true, 22);
-    } else {
-      fireEnemyBullet(e.x, e.z, ang, 6.6, true, 'void', { bouncesLeft: 1, life: 3.2 });
-    }
+    fireEnemyBullet(e.x, e.z, ang, 6.6, true, 'void', { bouncesLeft: 1, life: 3.2 });
   }
   spawnParticles(e.x, 1.0, e.z, e.def.accent, 10, 4);
 }
@@ -351,8 +501,45 @@ function updateBoss(e, dt, t) {
     });
   }
 
-  // Teleportacija su pažymėta nusileidimo vieta (Void Overlord / Blood Lord / Astral Emperor)
-  if (e.bossId === 'void_overlord' || e.bossId === 'blood_lord' || e.bossId === 'astral_emperor') {
+  updateBossFX(dt, t);
+
+  // Sand Pharaoh: Sand Vortex gentle gravity pull
+  if (e.vortexT > 0) {
+    e.vortexT -= dt;
+    const pdx = e.x - G.playerPos.x, pdz = e.z - G.playerPos.z;
+    const pd = Math.hypot(pdx, pdz) || 1;
+    if (pd > 1.8) {
+      G.playerPos.x += (pdx / pd) * 2.4 * dt;
+      G.playerPos.z += (pdz / pd) * 2.4 * dt;
+      resolveCircleObstacles(G.playerPos, 0.42);
+    }
+    if (Math.random() < dt * 18) spawnParticles(G.playerPos.x, 0.4, G.playerPos.z, 0xffd54f, 1, 2.2);
+  }
+
+  // Blood Lord: Triple Chain Dash + Blood Mines
+  if (e.chainDashesLeft > 0 || e.dashActiveT > 0) {
+    if (e.dashActiveT > 0) {
+      e.dashActiveT -= dt;
+      e.x += Math.cos(e.dashAng) * 11.5 * dt;
+      e.z += Math.sin(e.dashAng) * 11.5 * dt;
+      e.mineDropT = (e.mineDropT || 0) - dt;
+      if (e.mineDropT <= 0) {
+        e.mineDropT = 0.14;
+        spawnBloodMine(e.x, e.z, 0.85);
+      }
+    } else {
+      e.dashTimer -= dt;
+      if (e.dashTimer <= 0 && e.chainDashesLeft > 0) {
+        e.chainDashesLeft--;
+        e.dashAng = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
+        e.dashActiveT = 0.34;
+        e.dashTimer = 0.22;
+      }
+    }
+  }
+
+  // Teleportacija su pažymėta nusileidimo vieta (TIK Void Overlord — kad nesikartotų!)
+  if (e.bossId === 'void_overlord') {
     if (e.teleDest) {
       e.telegraphT -= dt;
       e.teleDestRing.visible = true;

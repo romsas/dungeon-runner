@@ -104,8 +104,17 @@ function drawHUD() {
 function drawPlayHUD() {
   const biome = getCurrentBiome();
   const top = G.safeTop || 0;
+  // Viršus kairė: Sugrįžimo į Meniu mygtukas (🏠)
+  const hxBtn = 12, hyBtn = 10 + top, hsBtn = 32;
+  drawRoundBtn(hxBtn, hyBtn, hsBtn, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '🏠', 15);
+  addUIButton(hxBtn, hyBtn, hsBtn, hsBtn, () => {
+    G.stick.active = false;
+    G.mode = 'MENU';
+    if (typeof clearFX === 'function') clearFX();
+  });
+
   // HP juosta
-  const bw = Math.min(G.W - 110, 260), bh = 14, bx = (G.W - bw) / 2, by = 18 + top;
+  const bw = Math.min(G.W - 150, 230), bh = 14, bx = (G.W - bw) / 2, by = 18 + top;
   hx.fillStyle = 'rgba(0,0,0,0.5)';
   hx.beginPath(); hx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 8); hx.fill();
   const frac = clamp(G.run.hp / G.run.maxHp, 0, 1);
