@@ -92,6 +92,7 @@ const G = {
 
 function persistSave() {
   try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
+  if (typeof cloudPushSave === 'function') cloudPushSave();
 }
 
 function resetRun(biomeIndex) {

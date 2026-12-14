@@ -92,6 +92,8 @@ function drawHUD() {
   } else if (G.mode === 'CAMPFIRE') {
     drawFX2D();
     if (typeof drawCampfireOverlay === 'function') drawCampfireOverlay();
+  } else if (G.mode === 'LEADERBOARD') {
+    if (typeof drawLeaderboardOverlay === 'function') drawLeaderboardOverlay();
   } else if (G.mode === 'GAMEOVER') {
     drawEndOverlay(false);
   } else if (G.mode === 'VICTORY') {
@@ -178,6 +180,18 @@ function drawMenuOverlay() {
 
   hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
   hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80);
+
+  // Cloud Save (kairė) ir Leaderboard (dešinė) mygtukai viršuje
+  const cLabel = (typeof CLOUD !== 'undefined' && CLOUD.nick) ? `☁️ ${CLOUD.nick}` : '☁️ Cloud Save';
+  drawRoundBtn(12, 14, 118, 28,
+    (typeof CLOUD !== 'undefined' && CLOUD.nick) ? 'rgba(0, 176, 255, 0.25)' : 'rgba(255,255,255,0.1)',
+    (typeof CLOUD !== 'undefined' && CLOUD.nick) ? '#40c4ff' : 'rgba(255,255,255,0.22)',
+    cLabel, 11);
+  addUIButton(12, 14, 118, 28, () => { if (typeof promptCloudAccount === 'function') promptCloudAccount(); });
+
+  const lbX = IS_DEV ? G.W - 170 : G.W - 84;
+  drawRoundBtn(lbX, 14, 72, 28, 'rgba(255, 213, 74, 0.16)', '#ffd54a', '🏆 Top', 12, '#ffd54a');
+  addUIButton(lbX, 14, 72, 28, () => { if (typeof openLeaderboard === 'function') openLeaderboard(); });
 
   // DEV GOD jungiklis meniu viršuje dešinėje — rodomas tik su ?dev=1
   if (IS_DEV) {
