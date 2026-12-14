@@ -214,10 +214,10 @@ function drawMenuOverlay() {
   const top = G.safeTop || 0;
   hx.textAlign = 'center';
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
-  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 56 + top);
+  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 72 + top);
 
   // Slaptas 5 paspaudimų ant pavadinimo jungiklis DEV režimui (veikia ir Home Screen appse!)
-  addUIButton(cx - 150, 28 + top, 300, 38, () => {
+  addUIButton(cx - 150, 46 + top, 300, 38, () => {
     const now = performance.now();
     G._devTapT = G._devTapT || 0;
     G._devTaps = (now - G._devTapT < 1500) ? ((G._devTaps || 0) + 1) : 1;
@@ -235,7 +235,7 @@ function drawMenuOverlay() {
   });
 
   hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
-  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80 + top);
+  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 96 + top);
 
   // Cloud Save (kairė) ir Leaderboard (dešinė) mygtukai viršuje
   const cLabel = (typeof CLOUD !== 'undefined' && CLOUD.nick) ? `☁️ ${CLOUD.nick}` : '☁️ Cloud Save';
@@ -267,7 +267,7 @@ function drawMenuOverlay() {
   const b = BIOMES[G.biomeIdx] || BIOMES[0];
   const unlocked = G.devGodMode || (G.biomeIdx < G.save.unlocked);
   const bossDef = (typeof BOSS_DEFS !== 'undefined' && BOSS_DEFS[b.boss]) ? BOSS_DEFS[b.boss] : null;
-  let y = 104 + top;
+  let y = 120 + top;
 
   hx.fillStyle = '#90a4ae'; hx.font = 'bold 12px sans-serif';
   hx.fillText(`SELECT CHAPTER (${G.biomeIdx + 1} / ${BIOMES.length})  •  ◄ SWIPE ►`, cx, y);
@@ -368,11 +368,12 @@ function drawMenuOverlay() {
     }
   }
 
-  // Žaidimo versija apačioje (kad matytųsi ar tikrai atsinaujino)
+  // Žaidimo versija iškart po Permanent Upgrades (aiškiai matoma virš iPhone Home juostos)
+  const verY = Math.min(G.H - 36, y + 2 * (shopH + 8) + 18);
   hx.textAlign = 'center';
-  hx.fillStyle = 'rgba(176, 190, 197, 0.55)';
-  hx.font = 'bold 11px sans-serif';
-  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.0'}`, cx, G.H - 14);
+  hx.fillStyle = 'rgba(176, 190, 197, 0.72)';
+  hx.font = 'bold 12px sans-serif';
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.8'}`, cx, verY);
 }
 
 function drawEndOverlay(victory) {
