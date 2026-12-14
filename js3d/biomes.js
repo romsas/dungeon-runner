@@ -185,8 +185,22 @@ function applyBiomeTheme(biome) {
   if (SHARED && SHARED.wallMat && SHARED.wallMat.color) {
     SHARED.wallMat.color.setHex(biome.wallColor);
   }
+  if (SHARED && SHARED.wallTrimMat && SHARED.wallTrimMat.color) {
+    SHARED.wallTrimMat.color.setHex(biome.wallColor).offsetHSL(0, 0.04, 0.10);
+  }
   if (SHARED && SHARED.waterMat && SHARED.waterMat.color) {
     SHARED.waterMat.color.setHex(biome.waterColor);
+    if (SHARED.waterMat.emissive) {
+      SHARED.waterMat.emissive.setHex(biome.waterColor);
+      SHARED.waterMat.emissiveIntensity = 0.42;
+    }
+  }
+  if (G.torches && biome.accent) {
+    const tc = new THREE.Color(biome.accent);
+    for (const torch of G.torches) {
+      if (torch.light) torch.light.color.copy(tc);
+      if (torch.flame && torch.flame.material) torch.flame.material.color.copy(tc);
+    }
   }
 
   if (G.floorMesh && G.floorMesh.material) {

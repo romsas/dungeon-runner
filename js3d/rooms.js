@@ -5,31 +5,165 @@
 
 function makeFloorTexture(shades) {
   const palette = shades || ['#252836', '#2b2e3d', '#1f2230', '#2e3140'];
+  const sz = 512;
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
+  c.width = sz; c.height = sz;
   const g = c.getContext('2d');
-  g.fillStyle = palette[1] || '#2b2e3d'; g.fillRect(0, 0, 256, 256);
-  const s = 64;
-  for (let y = 0; y < 256; y += s) {
-    for (let x = 0; x < 256; x += s) {
-      g.fillStyle = palette[rndi(0, palette.length - 1)];
-      const off = (Math.floor(y / s) % 2) * (s / 2);
-      g.fillRect(x + off + 2, y + 2, s - 4, s - 4);
-      if (Math.random() < 0.3) { g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(x + off + 2, y + 2, s - 4, s - 4); }
-      if (Math.random() < 0.2) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x + off + 2, y + 2, s - 4, s - 4); }
+  g.fillStyle = '#0d0f17';
+  g.fillRect(0, 0, sz, sz);
+  const s = 128;
+  for (let row = 0; row < 4; row++) {
+    const off = (row % 2) * (s / 2);
+    for (let col = -1; col < 5; col++) {
+      const x = col * s + off;
+      const y = row * s;
+      const base = palette[(Math.abs(col * 3 + row * 5)) % palette.length];
+      g.fillStyle = base;
+      g.fillRect(x + 4, y + 4, s - 8, s - 8);
+      // Top & left bevel highlight
+      g.fillStyle = 'rgba(255,255,255,0.09)';
+      g.fillRect(x + 4, y + 4, s - 8, 5);
+      g.fillRect(x + 4, y + 4, 5, s - 8);
+      // Bottom & right bevel shadow
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      g.fillRect(x + 4, y + s - 9, s - 8, 5);
+      g.fillRect(x + s - 9, y + 4, 5, s - 8);
+      // Subtle stone speckles
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+        g.fillRect(x + 10 + ((k * 37 + row * 19) % (s - 24)), y + 10 + ((k * 53 + col * 23) % (s - 24)), 5, 4);
+      }
     }
   }
-  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2;
-  for (let i = 0; i < 5; i++) {
-    let x = rnd(0, 256), y = rnd(0, 256);
+  g.strokeStyle = 'rgba(0,0,0,0.32)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    let x = rnd(0, sz), y = rnd(0, sz);
     g.beginPath(); g.moveTo(x, y);
-    for (let j = 0; j < 3; j++) { x += rnd(-30, 30); y += rnd(-30, 30); g.lineTo(x, y); }
+    for (let j = 0; j < 3; j++) { x += rnd(-45, 45); y += rnd(-45, 45); g.lineTo(x, y); }
     g.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(ROOM_W / 2, ROOM_H / 2);
+  tex.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
+  tex.encoding = THREE.sRGBEncoding;
   return tex;
+}
+
+function makeStoneBumpTexture() {
+  const sz = 256;
+  const c = document.createElement('canvas');
+  c.width = sz; c.height = sz;
+  const g = c.getContext('2d');
+  g.fillStyle = '#202020';
+  g.fillRect(0, 0, sz, sz);
+  const s = 64;
+  for (let row = 0; row < 4; row++) {
+    const off = (row % 2) * (s / 2);
+    for (let col = -1; col < 5; col++) {
+      g.fillStyle = '#d8d8d8';
+      g.fillRect(col * s + off + 3, row * s + 3, s - 6, s - 6);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
+  return tex;
+}
+
+function makeWallTexture() {
+  const sz = 512;
+  const c = document.createElement('canvas');
+  c.width = sz; c.height = sz;
+  const g = c.getContext('2d');
+  g.fillStyle = '#5a5a5a';
+  g.fillRect(0, 0, sz, sz);
+  const bw = 128, bh = 64;
+  for (let row = 0; row < 8; row++) {
+    const off = (row % 2) * (bw / 2);
+    for (let col = -1; col < 5; col++) {
+      const x = col * bw + off, y = row * bh;
+      const shade = 205 + ((Math.abs(col * 7 + row * 11)) % 35);
+      g.fillStyle = `rgb(${shade},${shade},${shade})`;
+      g.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(x + 3, y + 3, bw - 6, 4);
+      g.fillStyle = 'rgba(0,0,0,0.22)';
+      g.fillRect(x + 3, y + bh - 7, bw - 6, 4);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.5, 1.0);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makeWaterTexture() {
+  const sz = 256;
+  const c = document.createElement('canvas');
+  c.width = sz; c.height = sz;
+  const g = c.getContext('2d');
+  g.fillStyle = '#88b8d8';
+  g.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 47) % sz;
+    const y = (i * 83) % sz;
+    const r = 18 + (i % 4) * 10;
+    const grad = g.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.5, 'rgba(200,240,255,0.22)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.8, 1.8);
+  return tex;
+}
+
+function buildArenaTorches() {
+  G.torches = [];
+  const positions = [
+    [-ROOM_W / 2 + 0.15, -ROOM_H / 2 + 2.8],
+    [ ROOM_W / 2 - 0.15, -ROOM_H / 2 + 2.8],
+    [-ROOM_W / 2 + 0.15,  ROOM_H / 2 - 3.6],
+    [ ROOM_W / 2 - 0.15,  ROOM_H / 2 - 3.6],
+  ];
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x263238, metalness: 0.7, roughness: 0.4 });
+  const bowlGeo = new THREE.CylinderGeometry(0.24, 0.14, 0.28, 7);
+  const flameGeo = new THREE.ConeGeometry(0.18, 0.48, 6);
+  for (let i = 0; i < positions.length; i++) {
+    const [tx, tz] = positions[i];
+    const grp = new THREE.Group();
+    grp.position.set(tx, 1.65, tz);
+    const bowl = new THREE.Mesh(bowlGeo, ironMat);
+    grp.add(bowl);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb74d });
+    const flame = new THREE.Mesh(flameGeo, flameMat);
+    flame.position.y = 0.34;
+    grp.add(flame);
+    const light = new THREE.PointLight(0xffb74d, 1.05, 8.5);
+    light.position.y = 0.6;
+    grp.add(light);
+    G.scene.add(grp);
+    G.torches.push({ group: grp, flame, light, phase: i * 1.7 });
+  }
+}
+
+function updateArenaAtmosphere(dt, t) {
+  if (SHARED.waterTex) {
+    SHARED.waterTex.offset.x = (t * 0.14) % 1;
+    SHARED.waterTex.offset.y = (t * 0.09) % 1;
+  }
+  if (G.torches) {
+    for (const tr of G.torches) {
+      const f = 0.88 + Math.sin(t * 11 + tr.phase) * 0.14 + Math.sin(t * 19 + tr.phase) * 0.06;
+      tr.flame.scale.set(0.92 + f * 0.1, f, 0.92 + f * 0.1);
+      tr.light.intensity = 0.85 + f * 0.35;
+    }
+  }
 }
 
 /* ---------- 3D akmeninė arka-durys + atsiveriantis portalas viršuje ---------- */
@@ -417,9 +551,16 @@ function buildRoomMeshes(content) {
     G.wallMeshes.push(m);
   }
   for (const w of content.waters) {
+    // Sunken stone rim around water/lava pool
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.16, 0.08, w.d + 0.16), SHARED.wallTrimMat);
+    rim.position.set(w.x, 0.01, w.z);
+    rim.receiveShadow = true;
+    G.scene.add(rim);
+    G.waterMeshes.push(rim);
+
     const wg = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.d), SHARED.waterMat);
     wg.rotation.x = -Math.PI / 2;
-    wg.position.set(w.x, 0.02, w.z);
+    wg.position.set(w.x, 0.055, w.z);
     G.scene.add(wg);
     G.waterMeshes.push(wg);
   }

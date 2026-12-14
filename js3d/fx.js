@@ -56,9 +56,12 @@ function spawnParticles(x, y, z, colorHex, count, speed) {
 }
 
 function spawnFloatingText(wx, wy, wz, text, color, scale) {
+  const s = String(text);
+  // Nerodom kylančių žalos skaičių (paliekam tik HP juosteles ir būsenos užrašus kaip PORTAL OPEN!)
+  if (/^[-+]?\d+!?$/.test(s)) return;
   FX.texts.push({
     wx, wy, wz,
-    text: String(text),
+    text: s,
     color: color || '#ffffff',
     scale: scale || 1,
     life: 0.75,

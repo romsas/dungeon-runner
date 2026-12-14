@@ -145,18 +145,24 @@ function resetRun(biomeIndex) {
 // Bendri Three.js geometrijos ir medžiagų resursai (0 GPU nutekėjimų)
 const SHARED = { particleMats: {} };
 function initSharedResources() {
-  SHARED.wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.85 });
+  SHARED.wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.78, metalness: 0.12 });
+  SHARED.wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x526080, roughness: 0.65, metalness: 0.22 });
   SHARED.waterMat = new THREE.MeshStandardMaterial({
-    color: 0x1e88e5, transparent: true, opacity: 0.65, roughness: 0.2, metalness: 0.1,
+    color: 0x1e88e5, emissive: 0x0d47a1, emissiveIntensity: 0.45,
+    transparent: true, opacity: 0.86, roughness: 0.14, metalness: 0.25,
   });
 
-  // Žaidėjo strėlė
-  SHARED.arrowShaftGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6);
-  SHARED.arrowShaftMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.5 });
-  SHARED.arrowTipGeo = new THREE.ConeGeometry(0.05, 0.18, 6);
-  SHARED.arrowTipMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, metalness: 0.7, roughness: 0.2 });
-  SHARED.fletchGeo = new THREE.PlaneGeometry(0.12, 0.18);
-  SHARED.fletchMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.6, side: THREE.DoubleSide });
+  // Žaidėjo strėlė (su ryškiu neoniniu galiuku ir energijos uodega)
+  SHARED.arrowShaftGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.85, 6);
+  SHARED.arrowShaftMat = new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.45 });
+  SHARED.arrowTipGeo = new THREE.ConeGeometry(0.06, 0.22, 6);
+  SHARED.arrowTipMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f7fa, emissive: 0x00e5ff, emissiveIntensity: 1.4, metalness: 0.5, roughness: 0.15,
+  });
+  SHARED.fletchGeo = new THREE.PlaneGeometry(0.16, 0.42);
+  SHARED.fletchMat = new THREE.MeshBasicMaterial({
+    color: 0x40c4ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide,
+  });
 
   // Priešų kulkos (skirtingi stiliai pagal monstrą / bosą)
   SHARED.enemyBulletGeo = new THREE.SphereGeometry(0.12, 8, 8);

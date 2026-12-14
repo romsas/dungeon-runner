@@ -125,48 +125,67 @@ function advanceAfterCard() {
 function init3D() {
   initSharedResources();
 
-  G.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+  G.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
   G.renderer.setPixelRatio(G.DPR);
   G.renderer.setSize(G.W, G.H);
   G.renderer.shadowMap.enabled = true;
   G.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  G.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  G.renderer.toneMappingExposure = 1.18;
+  G.renderer.outputEncoding = THREE.sRGBEncoding;
 
   G.scene = new THREE.Scene();
   G.scene.background = new THREE.Color(0x0e1226);
-  G.scene.fog = new THREE.Fog(0x0e1226, 55, 95);
+  G.scene.fog = new THREE.Fog(0x0e1226, 48, 88);
 
   G.camera = new THREE.PerspectiveCamera(48, G.W / G.H, 0.1, 150);
   G.camBase = computeCameraBase();
   G.camera.position.set(0, G.camBase.y, G.camBase.z);
   G.camera.lookAt(0, 0, G.camBase.lookZ);
 
-  G.ambientLight = new THREE.AmbientLight(0x404866, 0.75);
+  G.hemiLight = new THREE.HemisphereLight(0x9bb8ff, 0x241c18, 0.85);
+  G.scene.add(G.hemiLight);
+
+  G.ambientLight = new THREE.AmbientLight(0x404866, 0.35);
   G.scene.add(G.ambientLight);
 
-  G.dirLight = new THREE.DirectionalLight(0xfff4e0, 1.1);
-  G.dirLight.position.set(6, 14, 6);
+  G.dirLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+  G.dirLight.position.set(7, 16, 7);
   G.dirLight.castShadow = true;
-  G.dirLight.shadow.mapSize.set(1024, 1024);
+  G.dirLight.shadow.mapSize.set(1536, 1536);
+  G.dirLight.shadow.bias = -0.0005;
   G.dirLight.shadow.camera.left = -12; G.dirLight.shadow.camera.right = 12;
   G.dirLight.shadow.camera.top = 14; G.dirLight.shadow.camera.bottom = -14;
   G.scene.add(G.dirLight);
 
-  const fill = new THREE.DirectionalLight(0x4466aa, 0.35);
-  fill.position.set(-4, 6, -6);
+  const fill = new THREE.DirectionalLight(0x5c85ff, 0.55);
+  fill.position.set(-6, 8, -8);
   G.scene.add(fill);
 
-  // Grindys
+  // Grindys su 512px akmens plytelėmis ir 3D bump reljefu
   const floorTex = makeFloorTexture();
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-  floorTex.repeat.set(ROOM_W / 2, ROOM_H / 2);
-  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9, metalness: 0.1 });
+  const floorBump = makeStoneBumpTexture();
+  SHARED.wallTex = makeWallTexture();
+  SHARED.wallMat.map = SHARED.wallTex;
+  SHARED.wallMat.bumpMap = floorBump;
+  SHARED.wallMat.bumpScale = 0.05;
+  SHARED.wallMat.needsUpdate = true;
+
+  SHARED.waterTex = makeWaterTexture();
+  SHARED.waterMat.map = SHARED.waterTex;
+  SHARED.waterMat.emissiveMap = SHARED.waterTex;
+  SHARED.waterMat.needsUpdate = true;
+
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: floorTex, bumpMap: floorBump, bumpScale: 0.06, roughness: 0.82, metalness: 0.12,
+  });
   G.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), floorMat);
   G.floorMesh.rotation.x = -Math.PI / 2;
   G.floorMesh.receiveShadow = true;
   G.scene.add(G.floorMesh);
 
-  // Išorinės kambario sienos
-  const wallH = 1.6, wallT = 0.5;
+  // Išorinės kambario sienos + dekoratyvinis viršutinis akmens apvadas
+  const wallH = 1.6, wallT = 0.55;
   const outerWalls = [
     { w: ROOM_W + wallT * 2, h: wallH, d: wallT, x: 0, z: -ROOM_H / 2 - wallT / 2 },
     { w: ROOM_W + wallT * 2, h: wallH, d: wallT, x: 0, z: ROOM_H / 2 + wallT / 2 },
@@ -178,7 +197,13 @@ function init3D() {
     m.position.set(w.x, wallH / 2, w.z);
     m.castShadow = true; m.receiveShadow = true;
     G.scene.add(m);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.08, 0.14, w.d + 0.08), SHARED.wallTrimMat);
+    cap.position.set(w.x, wallH + 0.07, w.z);
+    cap.receiveShadow = true;
+    G.scene.add(cap);
   }
+
+  buildArenaTorches();
 
   buildTopPortalArch();
   initTargetRing();
@@ -204,6 +229,7 @@ function update(dt) {
     updatePlayer(dt, t);
   }
   updateFX(dt, t);
+  if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(dt, t);
 
   const sx = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const sz = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
