@@ -313,10 +313,52 @@ function updatePlayer(dt, t) {
     }
     G.shootT -= dt;
     if (G.shootT <= 0 && visibleTarget) {
-      G.shootT = (G.stats && G.stats.shootCd) ? G.stats.shootCd : 0.48;
+      let cd = (G.stats && G.stats.shootCd) ? G.stats.shootCd : 0.48;
+      // Adrenaline (+18% Attack Speed per stack when below 50% HP)
+      if (G.stats && G.stats.adrenalineLv > 0 && G.run.hp / G.run.maxHp < 0.5) {
+        cd *= Math.pow(0.82, G.stats.adrenalineLv);
+      }
+      G.shootT = cd;
       anim.lastShoot = t;
       const ang = Math.atan2(visibleTarget.z - G.playerPos.z, visibleTarget.x - G.playerPos.x);
       firePlayerArrow(G.playerPos.x, G.playerPos.z, ang);
+    }
+  }
+
+  // Orbiting Orbs (Epic skill: 2 or 4 glowing orbs spinning around player damaging nearby enemies)
+  const wantOrbs = (G.mode === 'PLAY' && G.stats && G.stats.orbsLv > 0) ? G.stats.orbsLv * 2 : 0;
+  if (!G.playerOrbs) G.playerOrbs = [];
+  while (G.playerOrbs.length < wantOrbs) {
+    const om = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xe040fb })
+    );
+    G.scene.add(om);
+    G.playerOrbs.push({ mesh: om, cd: 0 });
+  }
+  while (G.playerOrbs.length > wantOrbs) {
+    const old = G.playerOrbs.pop();
+    G.scene.remove(old.mesh);
+    if (old.mesh.geometry) old.mesh.geometry.dispose();
+  }
+  for (let i = 0; i < G.playerOrbs.length; i++) {
+    const orb = G.playerOrbs[i];
+    const oa = t * 3.6 + (i / G.playerOrbs.length) * Math.PI * 2;
+    const ox = G.playerPos.x + Math.cos(oa) * 1.45;
+    const oz = G.playerPos.z + Math.sin(oa) * 1.45;
+    orb.mesh.position.set(ox, 0.78, oz);
+    if (orb.cd > 0) orb.cd -= dt;
+    else {
+      for (const e of G.enemies3D) {
+        if (e.dead || e.spawnT < 0.35) continue;
+        if (Math.hypot(e.x - ox, e.z - oz) < e.def.r + 0.36) {
+          orb.cd = 0.35;
+          if (typeof applyEnemyDamage === 'function') {
+            applyEnemyDamage(e, (G.stats.dmg || 10) * 0.65, false, 0xe040fb);
+          }
+          break;
+        }
+      }
     }
   }
 

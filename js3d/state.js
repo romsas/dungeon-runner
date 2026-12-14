@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.11';
+const GAME_VERSION = 'v1.12';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -123,6 +123,18 @@ function resetRun(biomeIndex) {
     vampiric: 0,
     regen: 0,
     magnet: 2.5 * (1 + m.magnet * 0.01),
+    fireLv: 0,
+    frostLv: 0,
+    poisonLv: 0,
+    lightningLv: 0,
+    sniperLv: 0,
+    execLv: 0,
+    dodgeChance: 0,
+    thornsLv: 0,
+    adrenalineLv: 0,
+    goldMul: 1.0,
+    orbsLv: 0,
+    explosiveLv: 0,
   };
   G.run = {
     hp: baseHp,

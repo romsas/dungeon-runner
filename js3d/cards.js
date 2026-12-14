@@ -53,6 +53,42 @@ const CARDS = [
       G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.20));
     }
   },
+  {
+    id: 'fire_arrow', rarity: 'common', icon: '🔥', maxCount: 3,
+    name: 'Fire Arrows', desc: 'Burn +12% DMG/s (2.5s, stacks)',
+    apply: function () { G.stats.fireLv = (G.stats.fireLv || 0) + 1; }
+  },
+  {
+    id: 'poison_arrow', rarity: 'common', icon: '☠️', maxCount: 3,
+    name: 'Poison Arrows', desc: 'Poison +8% DMG/s (stacks)',
+    apply: function () { G.stats.poisonLv = (G.stats.poisonLv || 0) + 1; }
+  },
+  {
+    id: 'sniper', rarity: 'common', icon: '🎯', maxCount: 3,
+    name: 'Sniper Focus', desc: '+15% DMG to Distant Enemies',
+    apply: function () { G.stats.sniperLv = (G.stats.sniperLv || 0) + 1; }
+  },
+  {
+    id: 'thorns', rarity: 'common', icon: '🌵', maxCount: 3,
+    name: 'Thorns Armor', desc: 'Reflect 20 DMG to Attackers',
+    apply: function () { G.stats.thornsLv = (G.stats.thornsLv || 0) + 1; }
+  },
+  {
+    id: 'titan_blood', rarity: 'common', icon: '💪', maxCount: 3,
+    name: 'Titan Blood', desc: '+15% Max HP (Tank Scaling)',
+    apply: function () {
+      G.stats.maxHp = Math.round(G.stats.maxHp * 1.15);
+      G.run.maxHp = G.stats.maxHp;
+    }
+  },
+  {
+    id: 'treasure', rarity: 'common', icon: '🧲', maxCount: 2,
+    name: 'Treasure Hunter', desc: '+25% Magnet & +20% Gold',
+    apply: function () {
+      G.stats.magnet = (G.stats.magnet || 2.5) * 1.25;
+      G.stats.goldMul = (G.stats.goldMul || 1.0) + 0.20;
+    }
+  },
 
   // ---------- RARE (7) ----------
   {
@@ -95,6 +131,26 @@ const CARDS = [
     name: 'Iron Shield', desc: '+1 Room Shield',
     apply: function () { G.stats.shieldMax += 1; G.stats.shield += 1; }
   },
+  {
+    id: 'frost_arrow', rarity: 'rare', icon: '❄️', maxCount: 2,
+    name: 'Frost Arrows', desc: 'Slow Enemies 18% (2.2s, stacks)',
+    apply: function () { G.stats.frostLv = (G.stats.frostLv || 0) + 1; }
+  },
+  {
+    id: 'dodge', rarity: 'rare', icon: '💨', maxCount: 2,
+    name: 'Dodge Master', desc: '+12% Chance to Dodge Hits',
+    apply: function () { G.stats.dodgeChance = Math.min(0.40, (G.stats.dodgeChance || 0) + 0.12); }
+  },
+  {
+    id: 'adrenaline', rarity: 'rare', icon: '❤️‍🔥', maxCount: 2,
+    name: 'Adrenaline', desc: '+18% Fire Rate Below 50% HP',
+    apply: function () { G.stats.adrenalineLv = (G.stats.adrenalineLv || 0) + 1; }
+  },
+  {
+    id: 'executioner', rarity: 'rare', icon: '🗡️', maxCount: 2,
+    name: 'Executioner', desc: '+22% DMG to Low HP (<35%)',
+    apply: function () { G.stats.execLv = (G.stats.execLv || 0) + 1; }
+  },
 
   // ---------- EPIC (3) ----------
   {
@@ -115,6 +171,21 @@ const CARDS = [
       G.stats.pierce += 1;
       G.stats.dmg = Math.round(G.stats.dmg * 1.2);
     }
+  },
+  {
+    id: 'lightning', rarity: 'epic', icon: '⚡', maxCount: 2,
+    name: 'Chain Lightning', desc: 'Arcs to 1-2 Foes (28% DMG)',
+    apply: function () { G.stats.lightningLv = (G.stats.lightningLv || 0) + 1; }
+  },
+  {
+    id: 'orbs', rarity: 'epic', icon: '🔮', maxCount: 2,
+    name: 'Orbiting Orbs', desc: '+2 Protective Orbiting Orbs',
+    apply: function () { G.stats.orbsLv = (G.stats.orbsLv || 0) + 1; }
+  },
+  {
+    id: 'explosive', rarity: 'epic', icon: '💥', maxCount: 1,
+    name: 'Explosive Arrows', desc: 'Small AoE Splash (30% DMG)',
+    apply: function () { G.stats.explosiveLv = 1; }
   }
 ];
 

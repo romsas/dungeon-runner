@@ -283,9 +283,34 @@ function updateEnemies(dt, t) {
     const e = G.enemies3D[ei];
     if (e.dead) continue;
 
+    // Elementiniai DoT (Fire Burn, Poison) + Frost sulėtinimas (veikia ir monstrams, ir bosams!)
+    let dtEff = dt;
+    if (e.frostT > 0) {
+      e.frostT -= dt;
+      dtEff = dt * (1 - (e.frostSlow || 0.18));
+      if (Math.random() < dt * 4) spawnParticles(e.x, 0.6, e.z, 0x80deea, 1, 1.0);
+    }
+    if (e.burnT > 0 && e.burnDps > 0) {
+      e.burnT -= dt;
+      e.burnTick = (e.burnTick || 0) + dt;
+      if (e.burnTick >= 0.4) {
+        e.burnTick = 0;
+        if (typeof applyEnemyDamage === 'function') applyEnemyDamage(e, e.burnDps * 0.4, false, 0xff6d00);
+        if (e.dead) continue;
+      }
+    }
+    if (e.poisonDps > 0) {
+      e.poisonTick = (e.poisonTick || 0) + dt;
+      if (e.poisonTick >= 0.5) {
+        e.poisonTick = 0;
+        if (typeof applyEnemyDamage === 'function') applyEnemyDamage(e, e.poisonDps * 0.5, false, 0x76ff03);
+        if (e.dead) continue;
+      }
+    }
+
     // Boso atnaujinimas deleguojamas boss.js
     if (e.isBoss && typeof updateBoss === 'function') {
-      updateBoss(e, dt, t);
+      updateBoss(e, dtEff, t);
       continue;
     }
 

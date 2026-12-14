@@ -156,6 +156,13 @@ function fireEnemyBullet(x, z, ang, speed, isBoss, style, opts) {
 
 function damagePlayer(amount) {
   if (G.invulnT > 0 || G.mode !== 'PLAY') return;
+  // Dodge Master
+  if (G.stats && G.stats.dodgeChance > 0 && Math.random() < G.stats.dodgeChance) {
+    G.invulnT = 0.45;
+    spawnParticles(G.playerPos.x, 0.9, G.playerPos.z, 0x80d8ff, 8, 3.5);
+    spawnFloatingText(G.playerPos.x, 1.5, G.playerPos.z, 'DODGE!', '#80d8ff', 1.0);
+    return;
+  }
   if (G.stats.shield > 0) {
     G.stats.shield--;
     G.invulnT = 0.5;
@@ -172,8 +179,40 @@ function damagePlayer(amount) {
   spawnParticles(G.playerPos.x, 0.8, G.playerPos.z, 0xff5252, 10, 4);
   if (typeof SFX !== 'undefined') SFX.hurt();
 
+  // Thorns Armor: reflects damage to nearby enemies
+  if (G.stats && G.stats.thornsLv > 0) {
+    const tDmg = 20 * G.stats.thornsLv;
+    for (const e of G.enemies3D) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z) < 2.6 + e.def.r) {
+        applyEnemyDamage(e, tDmg, false, 0x76ff03);
+      }
+    }
+  }
+
   if (!G.devGodMode && G.run.hp <= 0) {
     triggerGameOver();
+  }
+}
+
+function applyEnemyDamage(e, dmg, isCrit, fxColor) {
+  if (!e || e.dead) return;
+  e.hp -= dmg;
+  e.hitT = 0.14;
+  if (fxColor) spawnParticles(e.x, 0.7, e.z, fxColor, isCrit ? 9 : 4, 3.2);
+  if (e.hp <= 0) {
+    e.dead = true;
+    G.run.score += e.def.score;
+    G.run.kills++;
+    spawnParticles(e.x, 0.7, e.z, e.isBoss ? 0xffd54f : 0xff7043, e.isBoss ? 28 : 14, 5.5);
+    const baseCoins = e.isBoss ? 12 : rndi(1, 3);
+    const coinCount = Math.max(1, Math.round(baseCoins * ((G.stats && G.stats.goldMul) || 1.0)));
+    spawnCoins(e.x, e.z, coinCount);
+    if (G.stats.vampiric > 0) {
+      G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.vampiric);
+    }
+    disposeEnemyMesh(e);
+    if (e.isBoss && G.boss === e) G.boss = null;
   }
 }
 
@@ -318,25 +357,55 @@ function updateBullets(dt) {
         const dx = nextX - e.x, dz = nextZ - e.z;
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const isCrit = Math.random() < (G.stats.critChance || 0);
-          const dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
-          e.hp -= dmg;
-          e.hitT = 0.15;
+          let dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
+          // Sniper Focus (+15% per stack if > 6 units from player)
+          if (G.stats.sniperLv > 0 && Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z) > 6.0) {
+            dmg *= 1 + 0.15 * G.stats.sniperLv;
+          }
+          // Executioner (+22% per stack if enemy < 35% HP)
+          if (G.stats.execLv > 0 && e.hp / e.maxHp < 0.35) {
+            dmg *= 1 + 0.22 * G.stats.execLv;
+          }
           if (b.hitIds) b.hitIds.add(e);
 
-          spawnParticles(e.x, 0.7, e.z, isCrit ? 0xffd54f : 0xffffff, isCrit ? 9 : 5, 3.5);
+          // Elemental status applications (balanced, stackable!)
+          if (G.stats.fireLv > 0) {
+            e.burnT = 2.5;
+            e.burnDps = (G.stats.dmg || 10) * 0.12 * G.stats.fireLv;
+          }
+          if (G.stats.frostLv > 0) {
+            e.frostT = 2.2;
+            e.frostSlow = Math.min(0.45, 0.18 * G.stats.frostLv);
+          }
+          if (G.stats.poisonLv > 0) {
+            e.poisonDps = Math.max(e.poisonDps || 0, (G.stats.dmg || 10) * 0.08 * G.stats.poisonLv);
+          }
+
+          applyEnemyDamage(e, dmg, isCrit, isCrit ? 0xffd54f : 0xffffff);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
-          if (e.hp <= 0) {
-            e.dead = true;
-            G.run.score += e.def.score;
-            G.run.kills++;
-            spawnParticles(e.x, 0.7, e.z, e.isBoss ? 0xffd54f : 0xff7043, e.isBoss ? 28 : 14, 5.5);
-            spawnCoins(e.x, e.z, e.isBoss ? 12 : rndi(1, 3));
-            if (G.stats.vampiric > 0) {
-              G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.vampiric);
+          // Chain Lightning (Epic, 1-2 nearby foes for 28% DMG)
+          if (G.stats.lightningLv > 0) {
+            let chains = G.stats.lightningLv;
+            for (const other of G.enemies3D) {
+              if (chains <= 0) break;
+              if (other === e || other.dead || other.spawnT < 0.25) continue;
+              if (Math.hypot(other.x - e.x, other.z - e.z) < 3.6) {
+                chains--;
+                applyEnemyDamage(other, dmg * 0.28, false, 0x00e5ff);
+              }
             }
-            disposeEnemyMesh(e);
-            if (e.isBoss && G.boss === e) G.boss = null;
+          }
+
+          // Explosive Arrows (Epic, small AoE splash 30% DMG)
+          if (G.stats.explosiveLv > 0) {
+            spawnParticles(e.x, 0.6, e.z, 0xff6d00, 10, 4.5);
+            for (const other of G.enemies3D) {
+              if (other === e || other.dead || other.spawnT < 0.25) continue;
+              if (Math.hypot(other.x - e.x, other.z - e.z) < 1.6 + other.def.r) {
+                applyEnemyDamage(other, dmg * 0.30, false, 0xff9100);
+              }
+            }
           }
 
           if (b.pierceLeft > 0) {
