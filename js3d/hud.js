@@ -367,6 +367,12 @@ function drawMenuOverlay() {
       addUIButton(sx, sy, colW, shopH, () => buyMetaUpgrade(item.key));
     }
   }
+
+  // Žaidimo versija apačioje (kad matytųsi ar tikrai atsinaujino)
+  hx.textAlign = 'center';
+  hx.fillStyle = 'rgba(176, 190, 197, 0.55)';
+  hx.font = 'bold 11px sans-serif';
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.0'}`, cx, G.H - 14);
 }
 
 function drawEndOverlay(victory) {
