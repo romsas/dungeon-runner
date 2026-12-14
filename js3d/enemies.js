@@ -379,7 +379,30 @@ function updateEnemies(dt, t) {
       if (d < e.def.r + 0.65) damagePlayer(e.def.dmg);
     } else {
       const want = 5.2;
-      if (!hasLOS) {
+      if (e.def.ai === 'cross_shooter') {
+        // Spore Spitter: nuolat juda/keičia poziciją tarp šūvių (sustoja tik šūvio akimirką)
+        e.strafeT = (e.strafeT || 0) - dt;
+        if (e.strafeT <= 0) {
+          e.strafeT = rnd(1.0, 1.8);
+          e.strafeDir = Math.random() < 0.5 ? 1 : -1;
+        }
+        if (!e.shootAnimT || e.shootAnimT <= 0) {
+          if (!hasLOS) {
+            const dir = getNavDirection(e.x, e.z);
+            moveX = dir.x; moveZ = dir.z;
+          } else {
+            // juda šonu lanku + švelniai koreguoja atstumą link ~4.8 vnt.
+            const perp = ang + (e.strafeDir || 1) * (Math.PI / 2);
+            const rad = d > 6.0 ? 0.55 : (d < 3.4 ? -0.55 : 0);
+            const vx = Math.cos(perp) + Math.cos(ang) * rad;
+            const vz = Math.sin(perp) + Math.sin(ang) * rad;
+            const len = Math.hypot(vx, vz) || 1;
+            moveX = vx / len; moveZ = vz / len;
+          }
+          e.x += moveX * e.def.speed * dt;
+          e.z += moveZ * e.def.speed * dt;
+        }
+      } else if (!hasLOS) {
         const dir = getNavDirection(e.x, e.z);
         moveX = dir.x; moveZ = dir.z;
         e.x += moveX * e.def.speed * dt;
