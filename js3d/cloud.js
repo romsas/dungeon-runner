@@ -55,6 +55,16 @@ async function cloudLogin(nick, pin, silent) {
     CLOUD.nick = data.nick;
     CLOUD.pin = pin;
     saveCloudCreds();
+    // Jei paskyra turi is_dev=1 duomenų bazėje (pvz. romsas), automatiškai įjungiam DEV režimą
+    if (data.is_dev) {
+      IS_DEV = true;
+      G.devGodMode = true;
+      try { localStorage.setItem('dr3d_dev', '1'); } catch (e) {}
+    } else if (new URLSearchParams(window.location.search).get('dev') !== '1') {
+      IS_DEV = false;
+      G.devGodMode = false;
+      try { localStorage.removeItem('dr3d_dev'); } catch (e) {}
+    }
     if (data.save) {
       G.save = Object.assign(
         { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } },
@@ -103,6 +113,9 @@ function promptCloudAccount() {
       CLOUD.pin = null;
       CLOUD.status = '';
       saveCloudCreds();
+      IS_DEV = false;
+      G.devGodMode = false;
+      try { localStorage.removeItem('dr3d_dev'); } catch (e) {}
     }
     return;
   }

@@ -28,9 +28,14 @@ def init_db():
                 max_chapter INTEGER NOT NULL DEFAULT 1,
                 total_score INTEGER NOT NULL DEFAULT 0,
                 gold INTEGER NOT NULL DEFAULT 0,
+                is_dev INTEGER NOT NULL DEFAULT 0,
                 updated_at REAL NOT NULL
             )
         """)
+        cols = [r[1] for r in con.execute("PRAGMA table_info(players)").fetchall()]
+        if "is_dev" not in cols:
+            con.execute("ALTER TABLE players ADD COLUMN is_dev INTEGER NOT NULL DEFAULT 0")
+        con.execute("UPDATE players SET is_dev = 1 WHERE nick_key = 'romsas'")
         con.commit()
 
 
@@ -143,29 +148,31 @@ class Handler(BaseHTTPRequestHandler):
             local_save = data.get("save") or {}
             with sqlite3.connect(DB_PATH) as con:
                 row = con.execute(
-                    "SELECT nick, pin_hash, save_json FROM players WHERE nick_key = ?",
+                    "SELECT nick, pin_hash, save_json, is_dev FROM players WHERE nick_key = ?",
                     (nick_key,),
                 ).fetchone()
                 if row is None:
                     clean, ch, tot, gold = sanitize_save(local_save)
+                    is_dev = 1 if nick_key == "romsas" else 0
                     con.execute(
-                        "INSERT INTO players (nick_key, nick, pin_hash, save_json, max_chapter, total_score, gold, updated_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (nick_key, nick, ph, json.dumps(clean), ch, tot, gold, now),
+                        "INSERT INTO players (nick_key, nick, pin_hash, save_json, max_chapter, total_score, gold, is_dev, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (nick_key, nick, ph, json.dumps(clean), ch, tot, gold, is_dev, now),
                     )
                     con.commit()
-                    return self._send(200, {"ok": True, "created": True, "nick": nick, "save": clean})
+                    return self._send(200, {"ok": True, "created": True, "nick": nick, "is_dev": bool(is_dev), "save": clean})
                 if row[1] != ph:
                     return self._send(403, {"error": "Wrong PIN for this nickname"})
                 cloud_save = json.loads(row[2])
+                is_dev = 1 if (row[3] or nick_key == "romsas") else 0
                 merged = merge_saves(cloud_save, local_save)
                 clean, ch, tot, gold = sanitize_save(merged)
                 con.execute(
-                    "UPDATE players SET save_json=?, max_chapter=?, total_score=?, gold=?, updated_at=? WHERE nick_key=?",
-                    (json.dumps(clean), ch, tot, gold, now, nick_key),
+                    "UPDATE players SET save_json=?, max_chapter=?, total_score=?, gold=?, is_dev=?, updated_at=? WHERE nick_key=?",
+                    (json.dumps(clean), ch, tot, gold, is_dev, now, nick_key),
                 )
                 con.commit()
-                return self._send(200, {"ok": True, "created": False, "nick": row[0], "save": clean})
+                return self._send(200, {"ok": True, "created": False, "nick": row[0], "is_dev": bool(is_dev), "save": clean})
 
         if path == "/save":
             raw_save = data.get("save") or {}
