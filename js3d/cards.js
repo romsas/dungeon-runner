@@ -117,7 +117,7 @@ const CARDS = [
     apply: function () { G.stats.pierce += 1; }
   },
   {
-    id: 'homing', rarity: 'rare', icon: '🧲', maxCount: 1,
+    id: 'homing', rarity: 'epic', icon: '🧲', maxCount: 1,
     name: 'Homing Arrows', desc: 'Arrows curve toward enemies',
     apply: function () { G.stats.homing = 1; }
   },
