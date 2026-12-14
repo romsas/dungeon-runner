@@ -103,8 +103,9 @@ function drawHUD() {
 
 function drawPlayHUD() {
   const biome = getCurrentBiome();
+  const top = G.safeTop || 0;
   // HP juosta
-  const bw = Math.min(G.W - 110, 260), bh = 14, bx = (G.W - bw) / 2, by = 18;
+  const bw = Math.min(G.W - 110, 260), bh = 14, bx = (G.W - bw) / 2, by = 18 + top;
   hx.fillStyle = 'rgba(0,0,0,0.5)';
   hx.beginPath(); hx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 8); hx.fill();
   const frac = clamp(G.run.hp / G.run.maxHp, 0, 1);
@@ -117,7 +118,7 @@ function drawPlayHUD() {
   // Viršus kairė: Chapter + kambarys + banga
   hx.textAlign = 'left'; hx.font = 'bold 13px sans-serif'; hx.fillStyle = '#cfd8dc';
   const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52);
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52 + top);
 
   // Aktyvių skill'ų ikonėlės po kambario pavadinimu
   if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
@@ -126,21 +127,21 @@ function drawPlayHUD() {
       return c ? c.icon : '';
     }).join(' ');
     hx.font = '13px sans-serif'; hx.fillStyle = '#fff';
-    hx.fillText(icons, 14, 72);
+    hx.fillText(icons, 14, 72 + top);
   }
 
   // Viršus dešinė: taškai + auksas + Mute mygtukas
   hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 14px sans-serif';
-  hx.fillText(`★ ${G.run.score}  🪙 ${G.save.gold}`, G.W - 54, 29);
+  hx.fillText(`★ ${G.run.score}  🪙 ${G.save.gold}`, G.W - 54, 29 + top);
 
   // Mute mygtukas
-  const mx = G.W - 44, my = 10, ms = 32;
+  const mx = G.W - 44, my = 10 + top, ms = 32;
   drawRoundBtn(mx, my, ms, ms, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 15);
   addUIButton(mx, my, ms, ms, () => { G.muted = !G.muted; });
 
   // Dev nemirtingumo (GOD) žymė / jungiklis — rodomas tik su ?dev=1
   if (IS_DEV) {
-    const gx = G.W - 94, gy = 48, gw = 82, gh = 22;
+    const gx = G.W - 94, gy = 48 + top, gw = 82, gh = 22;
     drawRoundBtn(
       gx, gy, gw, gh,
       G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
@@ -174,28 +175,29 @@ function drawMenuOverlay() {
   hx.fillRect(0, 0, G.W, G.H);
 
   const cx = G.W / 2;
+  const top = G.safeTop || 0;
   hx.textAlign = 'center';
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
-  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 56);
+  hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 56 + top);
 
   hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
-  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80);
+  hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80 + top);
 
   // Cloud Save (kairė) ir Leaderboard (dešinė) mygtukai viršuje
   const cLabel = (typeof CLOUD !== 'undefined' && CLOUD.nick) ? `☁️ ${CLOUD.nick}` : '☁️ Cloud Save';
-  drawRoundBtn(12, 14, 118, 28,
+  drawRoundBtn(12, 10 + top, 118, 28,
     (typeof CLOUD !== 'undefined' && CLOUD.nick) ? 'rgba(0, 176, 255, 0.25)' : 'rgba(255,255,255,0.1)',
     (typeof CLOUD !== 'undefined' && CLOUD.nick) ? '#40c4ff' : 'rgba(255,255,255,0.22)',
     cLabel, 11);
-  addUIButton(12, 14, 118, 28, () => { if (typeof promptCloudAccount === 'function') promptCloudAccount(); });
+  addUIButton(12, 10 + top, 118, 28, () => { if (typeof promptCloudAccount === 'function') promptCloudAccount(); });
 
   const lbX = IS_DEV ? G.W - 170 : G.W - 84;
-  drawRoundBtn(lbX, 14, 72, 28, 'rgba(255, 213, 74, 0.16)', '#ffd54a', '🏆 Top', 12, '#ffd54a');
-  addUIButton(lbX, 14, 72, 28, () => { if (typeof openLeaderboard === 'function') openLeaderboard(); });
+  drawRoundBtn(lbX, 10 + top, 72, 28, 'rgba(255, 213, 74, 0.16)', '#ffd54a', '🏆 Top', 12, '#ffd54a');
+  addUIButton(lbX, 10 + top, 72, 28, () => { if (typeof openLeaderboard === 'function') openLeaderboard(); });
 
   // DEV GOD jungiklis meniu viršuje dešinėje — rodomas tik su ?dev=1
   if (IS_DEV) {
-    const gx = G.W - 94, gy = 14, gw = 82, gh = 24;
+    const gx = G.W - 94, gy = 10 + top, gw = 82, gh = 28;
     drawRoundBtn(
       gx, gy, gw, gh,
       G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
@@ -211,7 +213,7 @@ function drawMenuOverlay() {
   const b = BIOMES[G.biomeIdx] || BIOMES[0];
   const unlocked = G.devGodMode || (G.biomeIdx < G.save.unlocked);
   const bossDef = (typeof BOSS_DEFS !== 'undefined' && BOSS_DEFS[b.boss]) ? BOSS_DEFS[b.boss] : null;
-  let y = 104;
+  let y = 104 + top;
 
   hx.fillStyle = '#90a4ae'; hx.font = 'bold 12px sans-serif';
   hx.fillText(`SELECT CHAPTER (${G.biomeIdx + 1} / ${BIOMES.length})  •  ◄ SWIPE ►`, cx, y);

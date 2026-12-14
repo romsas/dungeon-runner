@@ -6,6 +6,10 @@
 function resize() {
   G.DPR = Math.min(window.devicePixelRatio || 1, 2);
   G.W = window.innerWidth; G.H = window.innerHeight;
+  const probe = document.getElementById('safe-probe');
+  const rawSafe = probe ? probe.offsetHeight : 0;
+  // iPhone standalone/notch apsauga: jei status bar persidengia, užtikrinam saugų atstumą viršuje
+  G.safeTop = rawSafe > 0 ? rawSafe + 4 : 0;
   cv.width = G.W * G.DPR; cv.height = G.H * G.DPR;
   cv.style.width = G.W + 'px'; cv.style.height = G.H + 'px';
   hud.width = G.W * G.DPR; hud.height = G.H * G.DPR;

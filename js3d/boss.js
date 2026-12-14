@@ -402,7 +402,7 @@ function drawBossHUD() {
   const b = G.boss;
   if (!b || b.dead) return;
   const bw = Math.min(G.W - 48, 340), bh = 16;
-  const bx = (G.W - bw) / 2, by = 66;
+  const bx = (G.W - bw) / 2, by = 68 + (G.safeTop || 0);
   hx.fillStyle = 'rgba(0,0,0,0.65)';
   hx.beginPath(); hx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 8); hx.fill();
   const frac = clamp(b.hp / b.maxHp, 0, 1);
