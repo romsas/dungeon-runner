@@ -13,11 +13,24 @@ function resize() {
   hx.setTransform(G.DPR, 0, 0, G.DPR, 0, 0);
 }
 
+function computeCameraBase() {
+  const aspect = Math.max(0.35, G.W / Math.max(1, G.H));
+  const halfFov = (G.camera ? G.camera.fov : 48) * Math.PI / 360;
+  const tanV = Math.tan(halfFov);
+  const tanH = tanV * aspect;
+  // Talpinam visą areną (15.6 pločio × 22.8 ilgio + vietos HUD/jungštikui)
+  const distW = (15.6 / 2) / tanH;
+  const distH = (22.8 / 2) / tanV;
+  const dist = Math.max(distW, distH);
+  return { y: dist * 0.94, z: dist * 0.34, lookZ: 0.6 };
+}
+
 function onResize3D() {
   if (!G.renderer) return;
   G.renderer.setSize(G.W, G.H);
   G.camera.aspect = G.W / G.H;
   G.camera.updateProjectionMatrix();
+  G.camBase = computeCameraBase();
 }
 
 window.addEventListener('resize', () => { resize(); onResize3D(); });
@@ -116,11 +129,12 @@ function init3D() {
 
   G.scene = new THREE.Scene();
   G.scene.background = new THREE.Color(0x0e1226);
-  G.scene.fog = new THREE.Fog(0x0e1226, 18, 32);
+  G.scene.fog = new THREE.Fog(0x0e1226, 55, 95);
 
-  G.camera = new THREE.PerspectiveCamera(50, G.W / G.H, 0.1, 100);
-  G.camera.position.set(0, 16, 9);
-  G.camera.lookAt(0, 0, 1);
+  G.camera = new THREE.PerspectiveCamera(48, G.W / G.H, 0.1, 150);
+  G.camBase = computeCameraBase();
+  G.camera.position.set(0, G.camBase.y, G.camBase.z);
+  G.camera.lookAt(0, 0, G.camBase.lookZ);
 
   G.ambientLight = new THREE.AmbientLight(0x404866, 0.75);
   G.scene.add(G.ambientLight);
@@ -189,9 +203,9 @@ function update(dt) {
 
   const sx = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const sz = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
-  G.camera.position.x = G.playerPos.x * 0.3 + sx;
-  G.camera.position.z = 9 + G.playerPos.z * 0.2 + sz;
-  G.camera.lookAt(G.playerPos.x * 0.5, 0, G.playerPos.z * 0.5);
+  const cb = G.camBase || computeCameraBase();
+  G.camera.position.set(G.playerPos.x * 0.05 + sx, cb.y, cb.z + G.playerPos.z * 0.04 + sz);
+  G.camera.lookAt(G.playerPos.x * 0.04, 0, cb.lookZ);
 }
 
 let lastTime = performance.now();
