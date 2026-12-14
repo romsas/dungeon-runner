@@ -165,14 +165,21 @@ function spawnMeteorRain(count, isVoid, dmg) {
   }
 }
 
-const BOSS_FX = { pools: [], lasers: [], mines: [], orbits: [] };
+const BOSS_FX = { pools: [], lobBubbles: [], tornadoes: [], lasers: [], mines: [], orbits: [] };
 
 function clearBossFX() {
   for (const p of BOSS_FX.pools) { G.scene.remove(p.mesh); if (p.mesh.geometry) p.mesh.geometry.dispose(); }
+  for (const b of BOSS_FX.lobBubbles) {
+    G.scene.remove(b.mesh); if (b.mesh.geometry) b.mesh.geometry.dispose();
+    G.scene.remove(b.ring); if (b.ring.geometry) b.ring.geometry.dispose();
+  }
+  for (const tr of BOSS_FX.tornadoes) { G.scene.remove(tr.mesh); if (tr.mesh.geometry) tr.mesh.geometry.dispose(); }
   for (const l of BOSS_FX.lasers) { G.scene.remove(l.mesh); if (l.mesh.geometry) l.mesh.geometry.dispose(); }
   for (const m of BOSS_FX.mines) { G.scene.remove(m.mesh); if (m.mesh.geometry) m.mesh.geometry.dispose(); }
   for (const o of BOSS_FX.orbits) { G.scene.remove(o.mesh); if (o.mesh.geometry) o.mesh.geometry.dispose(); }
   BOSS_FX.pools.length = 0;
+  BOSS_FX.lobBubbles.length = 0;
+  BOSS_FX.tornadoes.length = 0;
   BOSS_FX.lasers.length = 0;
   BOSS_FX.mines.length = 0;
   BOSS_FX.orbits.length = 0;
@@ -188,6 +195,46 @@ function spawnAcidPool(x, z, radius, duration) {
   mesh.position.set(x, 0.055, z);
   G.scene.add(mesh);
   BOSS_FX.pools.push({ x, z, r: radius, life: duration, maxLife: duration, tickT: 0.25, mesh });
+}
+
+function spawnLobbedAcidBubble(sx, sz, tx, tz, radius, poolDuration) {
+  const geo = new THREE.SphereGeometry(0.32, 10, 10);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x76ff03, emissive: 0x64dd17, emissiveIntensity: 0.9, roughness: 0.2,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(sx, 1.2, sz);
+  G.scene.add(mesh);
+
+  const ringGeo = new THREE.RingGeometry(radius * 0.78, radius * 0.96, 20);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0x76ff03, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(tx, 0.05, tz);
+  G.scene.add(ring);
+
+  BOSS_FX.lobBubbles.push({
+    sx, sz, tx, tz, r: radius, poolDuration,
+    t: 0, flight: 0.85, mesh, ring,
+  });
+}
+
+function spawnSandTornado(x, z, duration) {
+  const geo = new THREE.ConeGeometry(0.85, 2.4, 12, 1, true);
+  geo.rotateX(Math.PI);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffd54f, transparent: true, opacity: 0.62, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, 1.25, z);
+  G.scene.add(mesh);
+  const a = Math.atan2(G.playerPos.z - z, G.playerPos.x - x) + rnd(-0.4, 0.4);
+  BOSS_FX.tornadoes.push({
+    x, z, vx: Math.cos(a) * 3.4, vz: Math.sin(a) * 3.4,
+    life: duration, mesh,
+  });
 }
 
 function spawnSweepingLaser(boss, startAng, sweepArc, warnSec, activeSec) {
@@ -226,6 +273,46 @@ function ensureAstralOrbits(boss, count) {
 }
 
 function updateBossFX(dt, t) {
+  // 0a. Plague Hydra: lobbed acid bubbles arcing into the air -> splash into pools
+  for (let i = BOSS_FX.lobBubbles.length - 1; i >= 0; i--) {
+    const b = BOSS_FX.lobBubbles[i];
+    b.t += dt;
+    const u = clamp(b.t / b.flight, 0, 1);
+    const x = b.sx + (b.tx - b.sx) * u;
+    const z = b.sz + (b.tz - b.sz) * u;
+    const y = 1.2 * (1 - u) + Math.sin(u * Math.PI) * 5.2 + 0.2;
+    b.mesh.position.set(x, y, z);
+    b.mesh.scale.setScalar(0.85 + Math.sin(u * Math.PI) * 0.45);
+    b.ring.scale.setScalar(0.75 + u * 0.28);
+    if (u >= 1) {
+      G.scene.remove(b.mesh); b.mesh.geometry.dispose();
+      G.scene.remove(b.ring); b.ring.geometry.dispose();
+      BOSS_FX.lobBubbles.splice(i, 1);
+      spawnParticles(b.tx, 0.35, b.tz, 0x76ff03, 14, 4.5);
+      spawnAcidPool(b.tx, b.tz, b.r, b.poolDuration);
+    }
+  }
+
+  // 0b. Sand Pharaoh Phase 2: roaming 3D Sand Tornadoes
+  for (let i = BOSS_FX.tornadoes.length - 1; i >= 0; i--) {
+    const tr = BOSS_FX.tornadoes[i];
+    tr.life -= dt;
+    tr.x += tr.vx * dt;
+    tr.z += tr.vz * dt;
+    if (tr.x < -ROOM_W / 2 + 1.2 || tr.x > ROOM_W / 2 - 1.2) tr.vx = -tr.vx;
+    if (tr.z < -ROOM_H / 2 + 1.4 || tr.z > ROOM_H / 2 - 1.4) tr.vz = -tr.vz;
+    tr.mesh.position.set(tr.x, 1.25, tr.z);
+    tr.mesh.rotation.y = t * 11;
+    if (Math.random() < dt * 14) spawnParticles(tr.x + rnd(-0.4, 0.4), rnd(0.2, 1.8), tr.z + rnd(-0.4, 0.4), 0xffd54f, 1, 2.0);
+    if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - tr.x, G.playerPos.z - tr.z) < 1.05) {
+      damagePlayer(16);
+    }
+    if (tr.life <= 0) {
+      G.scene.remove(tr.mesh); tr.mesh.geometry.dispose();
+      BOSS_FX.tornadoes.splice(i, 1);
+    }
+  }
+
   // 1. Plague Hydra: persistent toxic acid pools
   for (let i = BOSS_FX.pools.length - 1; i >= 0; i--) {
     const p = BOSS_FX.pools[i];
@@ -363,25 +450,39 @@ function executeBossAttack(e) {
       }
     }
   } else if (id === 'sand_pharaoh') {
-    // Ch.6 UNIKALI MECHANIKA: SMĖLIO SŪKURYS (traukia žaidėją 1.7s + smėlio banga su saugiu tarpu!)
-    e.vortexT = p2 ? 2.0 : 1.6;
-    const gapIdx = rndi(1, 7);
-    const total = 10;
-    for (let i = 0; i < total; i++) {
-      if (i === gapIdx || i === gapIdx + 1) continue;
-      const a = ang - 0.9 + (i / (total - 1)) * 1.8;
-      fireEnemyBullet(e.x, e.z, a, 5.6, true, 'bone', { life: 3.4, dmg: 17 });
+    // Ch.6 UNIKALI MECHANIKA: SMĖLIO SŪKURYS (traukia žaidėją + smėlio banga su saugiu tarpu;
+    // 2 fazėje — DVIGUBA smėlio banga su kintančiu tarpu + 3D klajojantys SMĖLIO TORNADAI!)
+    e.vortexT = p2 ? 2.2 : 1.5;
+    const fireSandWall = (baseAng) => {
+      const gapIdx = rndi(1, 7);
+      const total = 10;
+      for (let i = 0; i < total; i++) {
+        if (i === gapIdx || i === gapIdx + 1) continue;
+        const a = baseAng - 0.9 + (i / (total - 1)) * 1.8;
+        fireEnemyBullet(e.x, e.z, a, 5.6, true, 'bone', { life: 3.4, dmg: 17 });
+      }
+    };
+    fireSandWall(ang);
+    if (p2) {
+      if (BOSS_FX.tornadoes.length < 2) spawnSandTornado(e.x, e.z, 4.8);
+      setTimeout(() => {
+        if (G.mode !== 'PLAY' || e.dead) return;
+        const a2 = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
+        fireSandWall(a2);
+      }, 520);
     }
   } else if (id === 'plague_hydra') {
-    // Ch.7 UNIKALI MECHANIKA: TOKSIŠKOS RŪGŠTIES BALOS (išlieka ant grindų 6 sek.!)
+    // Ch.7 UNIKALI MECHANIKA: IŠŠAUNA RŪGŠTIES BURBULUS Į VIRŠŲ -> NUKRITĘ TAMPA BALOMIS (6 sek.!)
     const poolCount = p2 ? 4 : 3;
-    spawnAcidPool(
+    spawnLobbedAcidBubble(
+      e.x, e.z,
       clamp(G.playerPos.x + rnd(-0.6, 0.6), -ROOM_W / 2 + 1.8, ROOM_W / 2 - 1.8),
       clamp(G.playerPos.z + rnd(-0.6, 0.6), -ROOM_H / 2 + 2.0, ROOM_H / 2 - 2.0),
       1.45, 6.0
     );
     for (let i = 1; i < poolCount; i++) {
-      spawnAcidPool(
+      spawnLobbedAcidBubble(
+        e.x, e.z,
         rnd(-ROOM_W / 2 + 2.0, ROOM_W / 2 - 2.0),
         rnd(-ROOM_H / 2 + 2.4, ROOM_H / 2 - 2.4),
         1.35, 5.8
