@@ -218,7 +218,8 @@ function drawCardsOverlay() {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold ' + Math.round(Math.min(w * 0.06, 30)) + 'px system-ui, sans-serif';
-  ctx.fillText('CHOOSE AN UPGRADE', w / 2, h * 0.09);
+  const leftTxt = G.devBossPicksLeft > 0 ? ` (${G.devBossPicksLeft} LEFT)` : '';
+  ctx.fillText('CHOOSE AN UPGRADE' + leftTxt, w / 2, h * 0.09);
 
   const narrow = w < 560;
   const pad = Math.round(Math.min(w, h) * 0.03);

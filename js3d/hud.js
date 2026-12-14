@@ -161,7 +161,7 @@ function drawPlayHUD() {
     );
     addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
 
-    // DEV: BOSS — suteikia tiek skill'ų kiek galima gauti tame Chapter ir šoka tiesiai į Boso kambarį!
+    // DEV: BOSS — leidžia pačiam išsirinkti tiek skill'ų kiek galima gauti tame Chapter, o tada šoka į Boso kambarį!
     const byBtn = 74 + top;
     drawRoundBtn(
       gx, byBtn, gw, gh,
@@ -171,25 +171,19 @@ function drawPlayHUD() {
       const b = getCurrentBiome();
       const maxCards = Math.max(1, b.rooms - 2);
       const owned = (G.run.upgrades && G.run.upgrades.length) ? G.run.upgrades.length : 0;
-      const toGrant = Math.max(0, maxCards - owned);
-      if (typeof rollOfferCards === 'function') {
-        if (!G.run.upgrades) G.run.upgrades = [];
-        for (let i = 0; i < toGrant; i++) {
-          const offered = rollOfferCards(i === Math.floor(toGrant / 2) ? 'rare' : undefined);
-          if (offered && offered.length) {
-            const pick = offered[rndi(0, offered.length - 1)];
-            if (pick && pick.apply) {
-              pick.apply();
-              G.run.upgrades.push(pick.id);
-            }
-          }
-        }
-      }
-      G.run.hp = G.run.maxHp;
+      const toPick = Math.max(0, maxCards - owned);
       G.stick.active = false;
-      enterRoom(b.rooms);
-      if (typeof spawnFloatingText === 'function') {
-        spawnFloatingText(0, 2.2, 4, `BOSS WARP (+${toGrant} SKILLS)`, '#ffd54a', 1.15);
+      G.devBossWarpTarget = b.rooms;
+      if (toPick > 0 && typeof rollOfferCards === 'function') {
+        G.devBossPicksLeft = toPick;
+        rollOfferCards();
+        G.mode = 'CARDS';
+        G.uiLockUntil = performance.now() + 300;
+        G.uiTouchArmed = false;
+      } else {
+        G.devBossPicksLeft = 0;
+        G.run.hp = G.run.maxHp;
+        enterRoom(b.rooms);
       }
     });
   }

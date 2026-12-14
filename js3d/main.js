@@ -119,6 +119,21 @@ function onEnterPortal() {
 }
 
 function advanceAfterCard() {
+  if (G.devBossPicksLeft > 0) {
+    G.devBossPicksLeft--;
+    if (G.devBossPicksLeft > 0 && typeof rollOfferCards === 'function') {
+      rollOfferCards(G.devBossPicksLeft === 1 ? 'rare' : undefined);
+      G.mode = 'CARDS';
+      G.uiLockUntil = performance.now() + 260;
+      G.uiTouchArmed = false;
+      return;
+    }
+    const targetRoom = G.devBossWarpTarget || getCurrentBiome().rooms;
+    G.devBossWarpTarget = 0;
+    G.run.hp = G.run.maxHp;
+    enterRoom(targetRoom);
+    return;
+  }
   enterRoom(G.run.room + 1);
 }
 
