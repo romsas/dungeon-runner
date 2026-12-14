@@ -441,6 +441,27 @@ function updatePlayer(dt, t) {
 
   G.player3D.position.y = anim.baseY + bobT;
 
+  // Jei užsikrovė Blender 3D Hero Archer .glb — perjungiam į jį su sklandžia animacija!
+  if (!G.player3D.userData.glbAttached && typeof cloneAssetModel === 'function') {
+    const heroGlb = cloneAssetModel('player_archer');
+    if (heroGlb) {
+      for (const ch of G.player3D.children) {
+        if (!ch.isLight) ch.visible = false;
+      }
+      heroGlb.position.y = -anim.baseY;
+      G.player3D.add(heroGlb);
+      G.player3D.userData.glbAttached = heroGlb;
+    }
+  }
+  if (G.player3D.userData.glbAttached) {
+    const h = G.player3D.userData.glbAttached;
+    h.rotation.z = isMoving ? Math.sin(anim.walkPhase) * 0.08 : 0;
+    h.rotation.x = isMoving ? 0.08 : -draw * 0.14;
+    const sc = 1 + draw * 0.06;
+    h.scale.set(1 / Math.sqrt(sc), sc, 1 / Math.sqrt(sc));
+    return;
+  }
+
   anim.leftElbowGroup.position.z = anim.base.leftElbowZ + elbowPullT;
   anim.rightArmGroup.position.z = anim.base.rightArmZ + draw * 0.03;
   anim.bowGroup.rotation.z += (bowRollT - anim.bowGroup.rotation.z) * kk;

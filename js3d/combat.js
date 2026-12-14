@@ -8,12 +8,20 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
   const shaft = new THREE.Mesh(SHARED.arrowShaftGeo, SHARED.arrowShaftMat);
   shaft.rotation.x = Math.PI / 2;
   b.add(shaft);
-  const tip = new THREE.Mesh(SHARED.arrowTipGeo, SHARED.arrowTipMat);
+  let tipMat = SHARED.arrowTipMat;
+  let trailMat = SHARED.fletchMat;
+  if (G.stats && SHARED.elemArrowMats) {
+    if (G.stats.lightningLv > 0) { tipMat = SHARED.elemArrowMats.lightning.tip; trailMat = SHARED.elemArrowMats.lightning.trail; }
+    else if (G.stats.fireLv > 0) { tipMat = SHARED.elemArrowMats.fire.tip; trailMat = SHARED.elemArrowMats.fire.trail; }
+    else if (G.stats.frostLv > 0) { tipMat = SHARED.elemArrowMats.frost.tip; trailMat = SHARED.elemArrowMats.frost.trail; }
+    else if (G.stats.poisonLv > 0) { tipMat = SHARED.elemArrowMats.poison.tip; trailMat = SHARED.elemArrowMats.poison.trail; }
+  }
+  const tip = new THREE.Mesh(SHARED.arrowTipGeo, tipMat);
   tip.rotation.x = Math.PI / 2;
   tip.position.z = 0.45;
   b.add(tip);
   for (const rot of [0, Math.PI / 2]) {
-    const fletch = new THREE.Mesh(SHARED.fletchGeo, SHARED.fletchMat);
+    const fletch = new THREE.Mesh(SHARED.fletchGeo, trailMat);
     fletch.rotation.z = rot;
     fletch.position.z = -0.35;
     b.add(fletch);
@@ -384,7 +392,7 @@ function updateBullets(dt) {
           applyEnemyDamage(e, dmg, isCrit, isCrit ? 0xffd54f : 0xffffff);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
-          // Chain Lightning (Epic, 1-2 nearby foes for 28% DMG)
+          // Chain Lightning (Epic, 1-2 nearby foes for 28% DMG + 3D lightning arc!)
           if (G.stats.lightningLv > 0) {
             let chains = G.stats.lightningLv;
             for (const other of G.enemies3D) {
@@ -392,14 +400,16 @@ function updateBullets(dt) {
               if (other === e || other.dead || other.spawnT < 0.25) continue;
               if (Math.hypot(other.x - e.x, other.z - e.z) < 3.6) {
                 chains--;
+                if (typeof spawnLightningArc === 'function') spawnLightningArc(e.x, e.z, other.x, other.z);
                 applyEnemyDamage(other, dmg * 0.28, false, 0x00e5ff);
               }
             }
           }
 
-          // Explosive Arrows (Epic, small AoE splash 30% DMG)
+          // Explosive Arrows (Epic, small AoE splash 30% DMG + 3D shockwave ring!)
           if (G.stats.explosiveLv > 0) {
             spawnParticles(e.x, 0.6, e.z, 0xff6d00, 10, 4.5);
+            if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(e.x, e.z, 2.8, 0xff6d00);
             for (const other of G.enemies3D) {
               if (other === e || other.dead || other.spawnT < 0.25) continue;
               if (Math.hypot(other.x - e.x, other.z - e.z) < 1.6 + other.def.r) {

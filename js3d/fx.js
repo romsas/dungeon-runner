@@ -8,7 +8,36 @@ const FX = {
   texts: [],
   spawnMarkers: [],
   meteors: [],
+  bolts: [],
+  shockwaves: [],
 };
+
+function spawnLightningArc(x0, z0, x1, z1) {
+  const pts = [];
+  const segs = 5;
+  for (let i = 0; i <= segs; i++) {
+    const f = i / segs;
+    const jx = (i === 0 || i === segs) ? 0 : rnd(-0.35, 0.35);
+    const jz = (i === 0 || i === segs) ? 0 : rnd(-0.35, 0.35);
+    pts.push(new THREE.Vector3(x0 + (x1 - x0) * f + jx, 0.85 + rnd(-0.12, 0.12), z0 + (z1 - z0) * f + jz));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 1.0 });
+  const line = new THREE.Line(geo, mat);
+  G.scene.add(line);
+  FX.bolts.push({ line, life: 0.18, maxLife: 0.18 });
+}
+
+function spawnShockwaveRing(x, z, maxScale, colorHex) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: colorHex || 0xff6d00, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(SHARED.shockwaveGeo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.08, z);
+  G.scene.add(mesh);
+  FX.shockwaves.push({ mesh, life: 0.26, maxLife: 0.26, maxScale: maxScale || 3.0 });
+}
 
 /* ---------- Krentantys 3D meteoritai iš dangaus (Magma Golem / Void Overlord) ---------- */
 function spawnMeteor(x, z, delaySec, isVoid, dmg) {
@@ -118,6 +147,10 @@ function clearFX() {
     G.scene.remove(mt.rock);
   }
   FX.meteors.length = 0;
+  for (const b of FX.bolts) { G.scene.remove(b.line); b.line.geometry.dispose(); }
+  FX.bolts.length = 0;
+  for (const sw of FX.shockwaves) { G.scene.remove(sw.mesh); sw.mesh.material.dispose(); }
+  FX.shockwaves.length = 0;
   if (typeof clearBossFX === 'function') clearBossFX();
 }
 
@@ -146,6 +179,30 @@ function updateFX(dt, t) {
     if (p.life <= 0) {
       G.scene.remove(p.mesh);
       FX.particles.splice(i, 1);
+    }
+  }
+
+  // 3D žaibo linijos (Chain Lightning)
+  for (let i = FX.bolts.length - 1; i >= 0; i--) {
+    const b = FX.bolts[i];
+    b.life -= dt;
+    b.line.material.opacity = clamp(b.life / b.maxLife, 0, 1);
+    if (b.life <= 0) {
+      G.scene.remove(b.line); b.line.geometry.dispose();
+      FX.bolts.splice(i, 1);
+    }
+  }
+
+  // Sprogimo bangos žiedai (Explosive Arrows)
+  for (let i = FX.shockwaves.length - 1; i >= 0; i--) {
+    const sw = FX.shockwaves[i];
+    sw.life -= dt;
+    const u = 1 - clamp(sw.life / sw.maxLife, 0, 1);
+    sw.mesh.scale.setScalar(0.6 + u * sw.maxScale);
+    sw.mesh.material.opacity = (1 - u) * 0.85;
+    if (sw.life <= 0) {
+      G.scene.remove(sw.mesh); sw.mesh.material.dispose();
+      FX.shockwaves.splice(i, 1);
     }
   }
 

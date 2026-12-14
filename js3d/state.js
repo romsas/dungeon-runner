@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.13';
+const GAME_VERSION = 'v1.14';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -175,6 +175,29 @@ function initSharedResources() {
   SHARED.fletchGeo = new THREE.PlaneGeometry(0.16, 0.42);
   SHARED.fletchMat = new THREE.MeshBasicMaterial({
     color: 0x40c4ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide,
+  });
+  // Elementinių strėlių medžiagos (Fire, Frost, Poison, Lightning)
+  SHARED.elemArrowMats = {
+    fire: {
+      tip: new THREE.MeshStandardMaterial({ color: 0xffeb3b, emissive: 0xff5722, emissiveIntensity: 1.6, roughness: 0.15 }),
+      trail: new THREE.MeshBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    },
+    frost: {
+      tip: new THREE.MeshStandardMaterial({ color: 0xe0f7fa, emissive: 0x00e5ff, emissiveIntensity: 1.7, roughness: 0.1 }),
+      trail: new THREE.MeshBasicMaterial({ color: 0x80deea, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    },
+    poison: {
+      tip: new THREE.MeshStandardMaterial({ color: 0xccff90, emissive: 0x76ff03, emissiveIntensity: 1.6, roughness: 0.15 }),
+      trail: new THREE.MeshBasicMaterial({ color: 0x76ff03, transparent: true, opacity: 0.82, side: THREE.DoubleSide }),
+    },
+    lightning: {
+      tip: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffea00, emissiveIntensity: 1.8, roughness: 0.1 }),
+      trail: new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    },
+  };
+  SHARED.shockwaveGeo = new THREE.RingGeometry(0.35, 0.58, 22);
+  SHARED.shockwaveMat = new THREE.MeshBasicMaterial({
+    color: 0xff6d00, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
   });
 
   // Priešų kulkos (skirtingi stiliai pagal monstrą / bosą)

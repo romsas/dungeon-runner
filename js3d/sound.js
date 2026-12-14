@@ -97,9 +97,26 @@ const SFX = (function () {
     } catch (e) { /* ignore */ }
   }
 
+  // Subtle atmospheric dungeon ambient pulse (respects G.muted automatically!)
+  let bgmTimer = null;
+  let bgmStep = 0;
+  const BGM_NOTES = [110.0, 130.81, 146.83, 164.81, 146.83, 130.81, 98.0, 110.0];
+  function startAmbientBgm() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(function () {
+      if (typeof G === 'undefined' || !G || G.muted || G.mode !== 'PLAY') return;
+      const f = BGM_NOTES[bgmStep % BGM_NOTES.length];
+      bgmStep++;
+      tone({ freq: f, dur: 0.42, type: 'triangle', vol: 0.045, attack: 0.04 });
+      if (bgmStep % 4 === 0) {
+        tone({ freq: f * 2, dur: 0.28, type: 'sine', vol: 0.025, delay: 0.14, attack: 0.03 });
+      }
+    }, 460);
+  }
+
   return {
     // Call from a user gesture (touchstart/click) to unlock audio on iOS.
-    unlock: function () { ensureCtx(); },
+    unlock: function () { ensureCtx(); startAmbientBgm(); },
 
     shoot: function () {
       // crisp bow twang + airy whoosh

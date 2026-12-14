@@ -10,6 +10,7 @@ const ASSETS = {
 };
 
 const ASSET_NAMES = [
+  'player_archer',
   'wall_pillar',
   'skeleton',
   'spider',
