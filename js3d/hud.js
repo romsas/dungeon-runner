@@ -104,17 +104,16 @@ function drawHUD() {
 function drawPlayHUD() {
   const biome = getCurrentBiome();
   const top = G.safeTop || 0;
-  // Viršus kairė: Sugrįžimo į Meniu mygtukas (🏠)
-  const hxBtn = 12, hyBtn = 10 + top, hsBtn = 32;
-  drawRoundBtn(hxBtn, hyBtn, hsBtn, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '🏠', 15);
-  addUIButton(hxBtn, hyBtn, hsBtn, hsBtn, () => {
+  // Eilutė 1: [🏠]  [===== HP JUOSTA =====]  [🔊]
+  const hsBtn = 30;
+  drawRoundBtn(12, 10 + top, 32, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '🏠', 14);
+  addUIButton(12, 10 + top, 32, hsBtn, () => {
     G.stick.active = false;
     G.mode = 'MENU';
     if (typeof clearFX === 'function') clearFX();
   });
 
-  // HP juosta
-  const bw = Math.min(G.W - 150, 230), bh = 14, bx = (G.W - bw) / 2, by = 18 + top;
+  const bx = 54, bw = Math.max(120, G.W - 108), bh = 14, by = 18 + top;
   hx.fillStyle = 'rgba(0,0,0,0.5)';
   hx.beginPath(); hx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 8); hx.fill();
   const frac = clamp(G.run.hp / G.run.maxHp, 0, 1);
@@ -125,49 +124,48 @@ function drawPlayHUD() {
     hx.fillText(`🛡️${G.stats.shield}`, G.W / 2, by + bh - 2.5);
   }
 
-  // Viršus kairė: Chapter + kambarys + banga
-  hx.textAlign = 'left'; hx.font = 'bold 13px sans-serif'; hx.fillStyle = '#cfd8dc';
-  const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 52 + top);
+  const mx = G.W - 44, my = 10 + top;
+  drawRoundBtn(mx, my, 32, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 14);
+  addUIButton(mx, my, 32, hsBtn, () => { G.muted = !G.muted; });
 
-  // Aktyvių skill'ų ikonėlės po kambario pavadinimu
+  // Eilutė 2: kairėje Chapter + kambarys, dešinėje taškai + auksas (niekas nepersidengia!)
+  hx.textAlign = 'left'; hx.font = 'bold 12px sans-serif'; hx.fillStyle = '#cfd8dc';
+  const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 54 + top);
+
+  hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 13px sans-serif';
+  hx.fillText(`★ ${G.run.score}  🪙 ${G.save.gold}`, G.W - 14, 54 + top);
+
+  // Eilutė 3: kairėje aktyvių skill'ų ikonėlės, dešinėje (tik DEV) GOD + BOSS mygtukai
   if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
     const icons = G.run.upgrades.map((id) => {
       const c = CARDS.find((x) => x.id === id);
       return c ? c.icon : '';
     }).join(' ');
-    hx.font = '13px sans-serif'; hx.fillStyle = '#fff';
-    hx.fillText(icons, 14, 72 + top);
+    hx.textAlign = 'left'; hx.font = '13px sans-serif'; hx.fillStyle = '#fff';
+    hx.fillText(icons, 14, 76 + top);
   }
-
-  // Viršus dešinė: taškai + auksas + Mute mygtukas
-  hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 14px sans-serif';
-  hx.fillText(`★ ${G.run.score}  🪙 ${G.save.gold}`, G.W - 54, 29 + top);
-
-  // Mute mygtukas
-  const mx = G.W - 44, my = 10 + top, ms = 32;
-  drawRoundBtn(mx, my, ms, ms, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', G.muted ? '🔇' : '🔊', 15);
-  addUIButton(mx, my, ms, ms, () => { G.muted = !G.muted; });
 
   // Dev nemirtingumo (GOD) + šuolio į Bosą mygtukai — rodomi tik DEV paskyrai / ?dev=1
   if (IS_DEV) {
-    const gx = G.W - 94, gy = 48 + top, gw = 82, gh = 22;
+    const devY = 64 + top, gw = 76, gh = 22;
+    const gx = G.W - 172;
     drawRoundBtn(
-      gx, gy, gw, gh,
+      gx, devY, gw, gh,
       G.devGodMode ? 'rgba(0, 200, 83, 0.28)' : 'rgba(255,255,255,0.08)',
       G.devGodMode ? '#69f0ae' : 'rgba(255,255,255,0.2)',
       G.devGodMode ? 'DEV: GOD' : 'DEV: OFF',
       10
     );
-    addUIButton(gx, gy, gw, gh, () => { G.devGodMode = !G.devGodMode; });
+    addUIButton(gx, devY, gw, gh, () => { G.devGodMode = !G.devGodMode; });
 
     // DEV: BOSS — leidžia pačiam išsirinkti tiek skill'ų kiek galima gauti tame Chapter, o tada šoka į Boso kambarį!
-    const byBtn = 74 + top;
+    const bxBoss = G.W - 90;
     drawRoundBtn(
-      gx, byBtn, gw, gh,
+      bxBoss, devY, 78, gh,
       'rgba(255, 82, 82, 0.28)', '#ff8a80', 'DEV: BOSS', 10
     );
-    addUIButton(gx, byBtn, gw, gh, () => {
+    addUIButton(bxBoss, devY, 78, gh, () => {
       const b = getCurrentBiome();
       const maxCards = Math.max(1, b.rooms - 2);
       const owned = (G.run.upgrades && G.run.upgrades.length) ? G.run.upgrades.length : 0;
