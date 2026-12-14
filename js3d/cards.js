@@ -289,11 +289,11 @@ function drawCampfireOverlay() {
   if (!ctx) return;
   const { w, h } = _uiSize();
 
-  // warm dark backdrop with fire glow
-  ctx.fillStyle = 'rgba(10, 6, 4, 0.9)';
+  // light warm backdrop so the burning 3D campfire stays visible
+  ctx.fillStyle = 'rgba(10, 6, 4, 0.56)';
   ctx.fillRect(0, 0, w, h);
-  const glow = ctx.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, Math.max(w, h) * 0.5);
-  glow.addColorStop(0, 'rgba(255, 140, 50, 0.22)');
+  const glow = ctx.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, Math.max(w, h) * 0.45);
+  glow.addColorStop(0, 'rgba(255, 140, 50, 0.18)');
   glow.addColorStop(1, 'rgba(255, 140, 50, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
@@ -303,18 +303,18 @@ function drawCampfireOverlay() {
   ctx.textBaseline = 'middle';
   ctx.font = 'bold ' + Math.round(Math.min(w * 0.065, 32)) + 'px system-ui, sans-serif';
   ctx.fillStyle = '#ffb74d';
-  ctx.fillText('🔥 SANCTUARY CAMPFIRE', w / 2, h * 0.14);
+  ctx.fillText('🔥 SANCTUARY CAMPFIRE', w / 2, h * 0.16);
 
   ctx.font = Math.round(Math.min(w * 0.04, 17)) + 'px system-ui, sans-serif';
-  ctx.fillStyle = '#d7c4a8';
-  ctx.fillText('Rest a moment, runner. Choose wisely.', w / 2, h * 0.21);
+  ctx.fillStyle = '#e7d4b8';
+  ctx.fillText('Choose your blessing, then head to the portal.', w / 2, h * 0.22);
 
   const pad = Math.round(Math.min(w, h) * 0.05);
   const bw = Math.min(w - pad * 2, 420);
-  const bh = Math.min(h * 0.14, 84);
-  const gap = Math.round(Math.min(h * 0.05, 30));
+  const bh = Math.min(h * 0.13, 80);
+  const gap = Math.round(Math.min(h * 0.04, 24));
   const bx = (w - bw) / 2;
-  const by1 = h * 0.36;
+  const by1 = h * 0.58;
   const by2 = by1 + bh + gap;
 
   const choices = [

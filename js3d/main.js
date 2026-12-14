@@ -81,6 +81,8 @@ function enterRoom(roomNum) {
   clearCampfireProp();
   setPortalOpen(false);
   G.roomCleared = false;
+  G.isCampfireRoom = isCampfireRoom;
+  G.campfireUsed = false;
 
   G.roomContent = generateRoomContent(roomNum, isBossRoom, isCampfireRoom);
   buildRoomMeshes(G.roomContent);
@@ -90,10 +92,12 @@ function enterRoom(roomNum) {
     for (const e of G.enemies3D) disposeEnemyMesh(e);
     G.enemies3D = [];
     buildCampfireProp();
-    G.mode = 'CAMPFIRE';
-    G.uiLockUntil = performance.now() + 450;
-    G.uiTouchArmed = false;
-    G.stick.active = false;
+    G.roomCleared = true;
+    setPortalOpen(true);
+    G.mode = 'PLAY';
+    if (typeof spawnFloatingText === 'function') {
+      spawnFloatingText(0, 1.8, -1.5, '🔥 SANCTUARY CAMPFIRE', '#ffb74d', 1.15);
+    }
     return;
   }
 
@@ -105,6 +109,11 @@ function onEnterPortal() {
   if (!G.portalOpen || G.mode !== 'PLAY') return;
   setPortalOpen(false);
   G.stick.active = false;
+  if (G.isCampfireRoom) {
+    G.isCampfireRoom = false;
+    enterRoom(G.run.room + 1);
+    return;
+  }
   // Po kiekvieno kambario (išskyrus prieš pat Campfire) duodam pasirinkti kortelę
   const biome = getCurrentBiome();
   const nextR = G.run.room + 1;
@@ -132,6 +141,10 @@ function advanceAfterCard() {
     G.devBossWarpTarget = 0;
     G.run.hp = G.run.maxHp;
     enterRoom(targetRoom);
+    return;
+  }
+  if (G.isCampfireRoom) {
+    G.mode = 'PLAY';
     return;
   }
   enterRoom(G.run.room + 1);
@@ -240,6 +253,18 @@ function update(dt) {
     updateBullets(dt);
     updateCoins(dt);
     updatePortal(dt, t);
+    if (G.isCampfireRoom && G.campfireGroup) {
+      if (Math.random() < dt * 7) {
+        spawnParticles(rnd(-0.25, 0.25), 0.6, -1.5 + rnd(-0.25, 0.25), 0xff9100, 1, 1.5);
+      }
+      if (!G.campfireUsed && Math.hypot(G.playerPos.x, G.playerPos.z - (-1.5)) < 1.85) {
+        G.campfireUsed = true;
+        G.stick.active = false;
+        G.mode = 'CAMPFIRE';
+        G.uiLockUntil = performance.now() + 350;
+        G.uiTouchArmed = false;
+      }
+    }
   } else {
     updatePlayer(dt, t);
   }
