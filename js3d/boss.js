@@ -165,7 +165,7 @@ function spawnMeteorRain(count, isVoid, dmg) {
   }
 }
 
-const BOSS_FX = { pools: [], lobBubbles: [], tornadoes: [], lasers: [], mines: [], orbits: [] };
+const BOSS_FX = { pools: [], lobBubbles: [], tornadoes: [], lasers: [], mines: [], orbits: [], dashLines: [] };
 
 function clearBossFX() {
   for (const p of BOSS_FX.pools) { G.scene.remove(p.mesh); if (p.mesh.geometry) p.mesh.geometry.dispose(); }
@@ -177,12 +177,28 @@ function clearBossFX() {
   for (const l of BOSS_FX.lasers) { G.scene.remove(l.mesh); if (l.mesh.geometry) l.mesh.geometry.dispose(); }
   for (const m of BOSS_FX.mines) { G.scene.remove(m.mesh); if (m.mesh.geometry) m.mesh.geometry.dispose(); }
   for (const o of BOSS_FX.orbits) { G.scene.remove(o.mesh); if (o.mesh.geometry) o.mesh.geometry.dispose(); }
+  for (const dl of BOSS_FX.dashLines) { G.scene.remove(dl.mesh); if (dl.mesh.geometry) dl.mesh.geometry.dispose(); }
   BOSS_FX.pools.length = 0;
   BOSS_FX.lobBubbles.length = 0;
   BOSS_FX.tornadoes.length = 0;
   BOSS_FX.lasers.length = 0;
   BOSS_FX.mines.length = 0;
   BOSS_FX.orbits.length = 0;
+  BOSS_FX.dashLines.length = 0;
+}
+
+function spawnDashTelegraphLine(x, z, ang, len, duration) {
+  const geo = new THREE.PlaneGeometry(0.45, len);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, len / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xff1744, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, 0.06, z);
+  mesh.rotation.y = -ang + Math.PI / 2;
+  G.scene.add(mesh);
+  BOSS_FX.dashLines.push({ life: duration, maxLife: duration, mesh });
 }
 
 function spawnAcidPool(x, z, radius, duration) {
@@ -395,6 +411,16 @@ function updateBossFX(dt, t) {
     o.mesh.rotation.y = t * 4;
     if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - ox, G.playerPos.z - oz) < 0.65) {
       damagePlayer(16);
+    }
+  }
+  // 5. Blood Lord: red ground dash telegraph lines
+  for (let i = BOSS_FX.dashLines.length - 1; i >= 0; i--) {
+    const dl = BOSS_FX.dashLines[i];
+    dl.life -= dt;
+    dl.mesh.material.opacity = 0.35 + Math.sin(t * 32) * 0.22;
+    if (dl.life <= 0) {
+      G.scene.remove(dl.mesh); dl.mesh.geometry.dispose();
+      BOSS_FX.dashLines.splice(i, 1);
     }
   }
 }
@@ -617,24 +643,33 @@ function updateBoss(e, dt, t) {
     if (Math.random() < dt * 18) spawnParticles(G.playerPos.x, 0.4, G.playerPos.z, 0xffd54f, 1, 2.2);
   }
 
-  // Blood Lord: Triple Chain Dash + Blood Mines
-  if (e.chainDashesLeft > 0 || e.dashActiveT > 0) {
+  // Blood Lord: Triple Chain Dash with 0.45s red aim line telegraph + Blood Mines
+  if (e.chainDashesLeft > 0 || e.dashActiveT > 0 || e.dashWindupT > 0) {
     if (e.dashActiveT > 0) {
       e.dashActiveT -= dt;
-      e.x += Math.cos(e.dashAng) * 11.5 * dt;
-      e.z += Math.sin(e.dashAng) * 11.5 * dt;
+      e.x += Math.cos(e.dashAng) * 10.0 * dt;
+      e.z += Math.sin(e.dashAng) * 10.0 * dt;
       e.mineDropT = (e.mineDropT || 0) - dt;
       if (e.mineDropT <= 0) {
-        e.mineDropT = 0.14;
-        spawnBloodMine(e.x, e.z, 0.85);
+        e.mineDropT = 0.15;
+        spawnBloodMine(e.x, e.z, 0.90);
+      }
+      if (e.dashActiveT <= 0 && e.chainDashesLeft > 0) {
+        e.dashTimer = 0.08;
+      }
+    } else if (e.dashWindupT > 0) {
+      e.dashWindupT -= dt;
+      e.group.rotation.y = -e.dashAng + Math.PI / 2;
+      if (e.dashWindupT <= 0) {
+        e.dashActiveT = 0.34;
       }
     } else {
       e.dashTimer -= dt;
       if (e.dashTimer <= 0 && e.chainDashesLeft > 0) {
         e.chainDashesLeft--;
         e.dashAng = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
-        e.dashActiveT = 0.34;
-        e.dashTimer = 0.22;
+        e.dashWindupT = 0.45;
+        spawnDashTelegraphLine(e.x, e.z, e.dashAng, 4.2, 0.45);
       }
     }
   }
