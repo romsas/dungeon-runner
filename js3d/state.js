@@ -7,7 +7,12 @@ const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
 const KNOB_R = 32;
-const IS_DEV = new URLSearchParams(window.location.search).get('dev') === '1';
+let IS_DEV = (function () {
+  const q = new URLSearchParams(window.location.search).get('dev');
+  if (q === '1') { try { localStorage.setItem('dr3d_dev', '1'); } catch (e) {} return true; }
+  if (q === '0') { try { localStorage.removeItem('dr3d_dev'); } catch (e) {} return false; }
+  try { return localStorage.getItem('dr3d_dev') === '1'; } catch (e) { return false; }
+})();
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rndi = (a, b) => Math.floor(rnd(a, b + 1));

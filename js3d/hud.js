@@ -180,6 +180,24 @@ function drawMenuOverlay() {
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
   hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 56 + top);
 
+  // Slaptas 5 paspaudimų ant pavadinimo jungiklis DEV režimui (veikia ir Home Screen appse!)
+  addUIButton(cx - 150, 28 + top, 300, 38, () => {
+    const now = performance.now();
+    G._devTapT = G._devTapT || 0;
+    G._devTaps = (now - G._devTapT < 1500) ? ((G._devTaps || 0) + 1) : 1;
+    G._devTapT = now;
+    if (G._devTaps >= 5) {
+      G._devTaps = 0;
+      IS_DEV = !IS_DEV;
+      G.devGodMode = IS_DEV;
+      try {
+        if (IS_DEV) localStorage.setItem('dr3d_dev', '1');
+        else localStorage.removeItem('dr3d_dev');
+      } catch (e) {}
+      if (typeof SFX !== 'undefined') SFX.card();
+    }
+  });
+
   hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
   hx.fillText(`🪙 Gold: ${G.save.gold}   •   Stop-to-Shoot`, cx, 80 + top);
 
