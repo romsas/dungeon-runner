@@ -270,17 +270,25 @@ function triggerCurrentWave(room, biome) {
   const islandAll = allBiome.filter(isIslandAllowedEnemy);
   const count = clamp(2 + Math.floor(room * 0.45) + (G.wave - 1), 2, 6);
   const spawnList = [];
+  const maxGuests = Math.max(1, Math.floor(count * 0.25));
+  let guestsPicked = 0;
   for (let i = 0; i < count; i++) {
     const pt = findSafeSpawnPoint();
     const onIsland = typeof isPointOnIsolatedIsland === 'function' && isPointOnIsolatedIsland(pt.x, pt.z);
     let pool;
+    const allowGuest = guestsPicked < maxGuests && guests !== sig;
     if (onIsland) {
-      if (islandSig.length && Math.random() < 0.70) pool = islandSig;
-      else if (islandAll.length) pool = islandAll;
+      if (islandSig.length && (!allowGuest || Math.random() < 0.80)) pool = islandSig;
+      else if (islandAll.length) { pool = islandAll; guestsPicked++; }
       else pool = ['spider', 'imp'];
     } else {
-      // 70% tikimybė to Chapterio firminiams monstrams, 30% — svečiams / sustiprintiems pasikartojantiems
-      pool = Math.random() < 0.70 ? sig : guests;
+      // 80% tikimybė to Chapterio firminiams monstrams, max 25% (1 svečias bangai)
+      if (!allowGuest || Math.random() < 0.80) {
+        pool = sig;
+      } else {
+        pool = guests;
+        guestsPicked++;
+      }
     }
     const type = pool[rndi(0, pool.length - 1)];
     spawnList.push({ x: pt.x, z: pt.z, type });
@@ -618,7 +626,7 @@ function updateSingleEnemy(e, ei, dt, t) {
       e.group.position.y = 0.16 + Math.sin(e.animPhase * 4) * 0.08;
     } else if (e.def.type === 'fire_elemental' || e.def.type === 'frost_wisp' || e.def.type === 'void_eye') {
       e.group.position.y = 0.18 + Math.sin(e.animPhase * 5) * 0.1;
-      if (e.parts.body) e.parts.body.rotation.y += dt * 1.8;
+      if (e.parts.body && !e.animObj) e.parts.body.rotation.y += dt * 1.8;
     }
 
     const faceAng = (Math.hypot(moveX, moveZ) > 0.1 && !hasLOS) ? Math.atan2(moveZ, moveX) : ang;
