@@ -141,6 +141,16 @@ function fireEnemyBullet(x, z, ang, speed, isBoss, style, opts) {
   G.scene.add(b);
   const trailHex = PROJ_TRAIL_COLORS[st] || PROJ_TRAIL_COLORS.default;
   spawnParticles(mx, 0.58, mz, trailHex, isBoss ? 4 : 3, 2.4);
+  // Automatiškai priskiriam šaudantį savininką (kad Thorns grąžintų žalą ir šaudantiems!)
+  let shooter = o.owner || null;
+  if (!shooter && G.enemies3D && G.enemies3D.length) {
+    let bestD = 1.6;
+    for (const en of G.enemies3D) {
+      if (en.dead) continue;
+      const ed = Math.hypot(en.x - x, en.z - z);
+      if (ed < bestD) { bestD = ed; shooter = en; }
+    }
+  }
   G.bullets3D.push({
     mesh: b,
     vx: Math.cos(ang) * spd,
@@ -157,12 +167,13 @@ function fireEnemyBullet(x, z, ang, speed, isBoss, style, opts) {
     splitAfter: o.splitAfter || 0,
     boomerangDist: o.boomerangDist || 0,
     boomerangOwner: o.owner || null,
+    owner: shooter,
     traveled: 0,
     returning: false,
   });
 }
 
-function damagePlayer(amount) {
+function damagePlayer(amount, attacker) {
   if (G.invulnT > 0 || G.mode !== 'PLAY') return;
   // Dodge Master
   if (G.stats && G.stats.dodgeChance > 0 && Math.random() < G.stats.dodgeChance) {
@@ -187,14 +198,35 @@ function damagePlayer(amount) {
   spawnParticles(G.playerPos.x, 0.8, G.playerPos.z, 0xff5252, 10, 4);
   if (typeof SFX !== 'undefined') SFX.hurt();
 
-  // Thorns Armor: reflects damage to nearby enemies
+  // Thorns Armor: grąžina žalą tiek arti esantiems melee, tiek toli esantiems šaudantiems!
   if (G.stats && G.stats.thornsLv > 0) {
     const tDmg = 20 * G.stats.thornsLv;
+    const hitSet = new Set();
     for (const e of G.enemies3D) {
       if (e.dead) continue;
       if (Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z) < 2.6 + e.def.r) {
+        hitSet.add(e);
         applyEnemyDamage(e, tDmg, false, 0x76ff03);
       }
+    }
+    let rangedTarget = (attacker && !attacker.dead) ? attacker : null;
+    if (!rangedTarget && hitSet.size === 0) {
+      if (G.boss && !G.boss.dead) {
+        rangedTarget = G.boss;
+      } else {
+        let bestD = 1e9;
+        for (const e of G.enemies3D) {
+          if (e.dead) continue;
+          const ed = Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z);
+          if (ed < bestD) { bestD = ed; rangedTarget = e; }
+        }
+      }
+    }
+    if (rangedTarget && !rangedTarget.dead && !hitSet.has(rangedTarget)) {
+      if (typeof spawnLightningArc === 'function') {
+        spawnLightningArc(G.playerPos.x, G.playerPos.z, rangedTarget.x, rangedTarget.z);
+      }
+      applyEnemyDamage(rangedTarget, tDmg, false, 0x76ff03);
     }
   }
 
@@ -448,7 +480,7 @@ function updateBullets(dt) {
       if (Math.hypot(nextX - G.playerPos.x, nextZ - G.playerPos.z) < 0.52) {
         b.dead = true;
         G.scene.remove(b.mesh);
-        damagePlayer(b.dmg || 8);
+        damagePlayer(b.dmg || 8, b.owner || null);
       }
     }
 

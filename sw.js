@@ -1,7 +1,7 @@
 // Dungeon Runner 3D — Service Worker
 // Network-first for HTML/JS (updates immediately on every push),
 // Cache-first for heavy .glb 3D models and icons.
-const CACHE_NAME = 'dr3d-v27';
+const CACHE_NAME = 'dr3d-v28';
 const MODEL_CACHE = 'dr3d-models-v1';
 
 self.addEventListener('install', (e) => {
