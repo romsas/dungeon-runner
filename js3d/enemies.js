@@ -270,7 +270,7 @@ function triggerCurrentWave(room, biome) {
   const islandAll = allBiome.filter(isIslandAllowedEnemy);
   const count = clamp(2 + Math.floor(room * 0.45) + (G.wave - 1), 2, 6);
   const spawnList = [];
-  const maxGuests = Math.max(1, Math.floor(count * 0.25));
+  const maxGuests = Math.max(1, Math.round(count * 0.25));
   let guestsPicked = 0;
   for (let i = 0; i < count; i++) {
     const pt = findSafeSpawnPoint();
