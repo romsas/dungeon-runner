@@ -8,6 +8,9 @@ const ASSETS = {
   models: {},
   clips: {},
   loaded: false,
+  total: 0,
+  done: 0,
+  ready: false,
 };
 
 const KAYKIT_FILES = [
@@ -85,8 +88,21 @@ function _registerLoadedGLB(key, gltf, onAfter) {
 }
 
 function loadAllAssets() {
-  if (typeof THREE.GLTFLoader !== 'function') return;
+  if (typeof THREE.GLTFLoader !== 'function') {
+    ASSETS.ready = true;
+    return;
+  }
   const loader = new THREE.GLTFLoader();
+  ASSETS.total = KAYKIT_FILES.length + QUATERNIUS_FILES.length;
+  ASSETS.done = 0;
+  ASSETS.ready = false;
+
+  const markDone = () => {
+    ASSETS.done++;
+    if (ASSETS.done >= ASSETS.total) ASSETS.ready = true;
+  };
+  // Saugiklis: jei tinklas lėtas, po 8 sek. vis tiek leidžiam žaisti
+  setTimeout(() => { ASSETS.ready = true; }, 8000);
 
   for (const kName of KAYKIT_FILES) {
     loader.load(
@@ -100,18 +116,22 @@ function loadAllAssets() {
             upgradeTorchesWithKayKit();
           }
         });
+        markDone();
       },
       undefined,
-      () => {}
+      () => { markDone(); }
     );
   }
 
   for (const qName of QUATERNIUS_FILES) {
     loader.load(
       `assets/quaternius/${qName}.glb`,
-      (gltf) => _registerLoadedGLB('qt_' + qName, gltf),
+      (gltf) => {
+        _registerLoadedGLB('qt_' + qName, gltf);
+        markDone();
+      },
       undefined,
-      () => {}
+      () => { markDone(); }
     );
   }
 

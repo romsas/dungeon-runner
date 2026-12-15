@@ -318,16 +318,20 @@ function drawMenuOverlay() {
   }
   y += 18;
 
-  // PLAY mygtukas
-  const playW = Math.min(cardW, 240), playH = 48;
+  // PLAY mygtukas (palaukia kol užsikraus 3D modeliai, kad nebūtų „persivertimo“ kovos viduryje!)
+  const assetsReady = (typeof ASSETS === 'undefined') || ASSETS.ready;
+  const playW = Math.min(cardW, 250), playH = 48;
+  const playLabel = !assetsReady
+    ? `⏳ LOADING 3D (${ASSETS.done}/${ASSETS.total})`
+    : (unlocked ? `▶  PLAY CHAPTER ${G.biomeIdx + 1}` : '🔒  LOCKED');
   drawRoundBtn(
     cx - playW / 2, y, playW, playH,
-    unlocked ? '#43a047' : '#37474f',
-    unlocked ? '#a5d6a7' : '#546e7a',
-    unlocked ? `▶  PLAY CHAPTER ${G.biomeIdx + 1}` : '🔒  LOCKED',
-    16
+    (!assetsReady) ? '#283593' : (unlocked ? '#43a047' : '#37474f'),
+    (!assetsReady) ? '#7986cb' : (unlocked ? '#a5d6a7' : '#546e7a'),
+    playLabel,
+    !assetsReady ? 14 : 16
   );
-  if (unlocked) {
+  if (unlocked && assetsReady) {
     addUIButton(cx - playW / 2, y, playW, playH, () => startNewRun(G.biomeIdx));
   }
   y += playH + 22;
