@@ -32,7 +32,23 @@ function makeEnemy3D(def) {
   const mat = SHARED.enemyMats[def.type] || SHARED.enemyMats.skeleton;
   const parts = { legs: [], arms: [], body: null, eyes: [] };
 
-  // Jei užkrautas Blender .glb modelis — naudojam jį
+  // 1. Jei yra KayKit CC0 animuotas modelis — naudojam jį su AnimationMixer!
+  if (typeof cloneAnimatedCharacter === 'function') {
+    const kk = cloneAnimatedCharacter(def.type);
+    if (kk) {
+      g.add(kk.root);
+      parts.body = kk.root;
+      return {
+        group: g, parts, def, x: 0, z: 0,
+        hp: def.hp, maxHp: def.hp,
+        hitT: 0, animPhase: rnd(0, 10), shootT: rnd(0.35, 0.75),
+        spawnT: 0, dead: false, isBoss: false,
+        animObj: kk,
+      };
+    }
+  }
+
+  // 2. Jei užkrautas Blender .glb modelis — naudojam jį
   if (typeof cloneAssetModel === 'function') {
     const glb = cloneAssetModel(def.type);
     if (glb) {
@@ -327,6 +343,10 @@ function updateEnemies(dt, t) {
 
     e.animPhase += dt;
     if (e.hitT > 0) e.hitT -= dt;
+    if (e.animObj && e.animObj.mixer) {
+      e.animObj.mixer.update(dtEff);
+      playCharAnim(e.animObj, 'run');
+    }
 
     const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
     const d = Math.hypot(dx, dz);

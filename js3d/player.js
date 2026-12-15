@@ -441,25 +441,38 @@ function updatePlayer(dt, t) {
 
   G.player3D.position.y = anim.baseY + bobT;
 
-  // Jei užsikrovė Blender 3D Hero Archer .glb — perjungiam į jį su sklandžia animacija!
-  if (!G.player3D.userData.glbAttached && typeof cloneAssetModel === 'function') {
-    const heroGlb = cloneAssetModel('player_archer');
-    if (heroGlb) {
+  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis — perjungiam į jį!
+  if (!G.player3D.userData.kkHero && typeof cloneAnimatedCharacter === 'function') {
+    const kk = cloneAnimatedCharacter('player_archer');
+    if (kk) {
       for (const ch of G.player3D.children) {
         if (!ch.isLight) ch.visible = false;
       }
-      heroGlb.position.y = -anim.baseY;
-      heroGlb.rotation.y = Math.PI;
-      G.player3D.add(heroGlb);
-      G.player3D.userData.glbAttached = heroGlb;
+      kk.root.position.y = -anim.baseY;
+      G.player3D.add(kk.root);
+      // Švytintis energijos lankas priekyje (+Z)
+      const bow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.03, 6, 14, Math.PI * 1.15),
+        SHARED.arrowTipMat
+      );
+      bow.position.set(0.18, 0.65, 0.42);
+      bow.rotation.set(0, Math.PI / 2, -Math.PI * 0.58);
+      G.player3D.add(bow);
+      G.player3D.userData.kkHero = kk;
+      G.player3D.userData.kkLastShoot = -10;
     }
   }
-  if (G.player3D.userData.glbAttached) {
-    const h = G.player3D.userData.glbAttached;
-    h.rotation.z = isMoving ? Math.sin(anim.walkPhase) * 0.08 : 0;
-    h.rotation.x = isMoving ? 0.08 : -draw * 0.14;
-    const sc = 1 + draw * 0.06;
-    h.scale.set(1 / Math.sqrt(sc), sc, 1 / Math.sqrt(sc));
+  if (G.player3D.userData.kkHero) {
+    const kk = G.player3D.userData.kkHero;
+    if (kk.mixer) kk.mixer.update(dt);
+    if (anim.lastShoot !== G.player3D.userData.kkLastShoot) {
+      G.player3D.userData.kkLastShoot = anim.lastShoot;
+      playCharAnim(kk, 'shoot');
+    } else if (isMoving) {
+      playCharAnim(kk, 'run');
+    } else if (t - anim.lastShoot > 0.28) {
+      playCharAnim(kk, 'idle');
+    }
     return;
   }
 

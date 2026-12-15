@@ -86,7 +86,12 @@ function spawnBoss3D(bossId, biomeScale) {
   const def = BOSS_DEFS[bossId] || BOSS_DEFS.bone_king;
   const g = new THREE.Group();
   let visual = null;
-  if (typeof cloneAssetModel === 'function') visual = cloneAssetModel(def.id);
+  let animObj = null;
+  if (typeof cloneAnimatedCharacter === 'function') {
+    animObj = cloneAnimatedCharacter(def.id);
+    if (animObj) visual = animObj.root;
+  }
+  if (!visual && typeof cloneAssetModel === 'function') visual = cloneAssetModel(def.id);
   if (visual) g.add(visual);
   else g.add(buildProceduralBossMesh(def));
 
@@ -126,6 +131,7 @@ function spawnBoss3D(bossId, biomeScale) {
     teleDest: null,
     telegraphRing: teleRing,
     teleDestRing: teleDestRing,
+    animObj: animObj,
     dead: false,
   };
 
@@ -561,6 +567,10 @@ function updateBoss(e, dt, t) {
 
   e.animPhase += dt;
   if (e.hitT > 0) e.hitT -= dt;
+  if (e.animObj && e.animObj.mixer) {
+    e.animObj.mixer.update(dt);
+    playCharAnim(e.animObj, 'run');
+  }
 
   // Perėjimas į 2 fazę (< 50% HP)
   if (e.phase === 1 && e.hp <= e.maxHp * 0.5) {

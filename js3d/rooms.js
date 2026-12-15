@@ -213,6 +213,33 @@ function buildTopPortalArch() {
   G.portalVortex = vortex;
   G.portalRing = ring;
   G.portalLight = light;
+  G.portalFallbackCols = [colL, colR, lintel];
+}
+
+function upgradePortalArchWithKayKit() {
+  if (!G.portalGroup || G.portalGroup.userData.kkArch || typeof cloneDungeonProp !== 'function') return;
+  const arch = cloneDungeonProp('portal_arch');
+  if (!arch) return;
+  if (G.portalFallbackCols) {
+    for (const c of G.portalFallbackCols) c.visible = false;
+  }
+  arch.scale.set(0.88, 0.82, 0.85);
+  arch.position.set(0, 0, -0.05);
+  G.portalGroup.add(arch);
+  G.portalGroup.userData.kkArch = arch;
+}
+
+function upgradeTorchesWithKayKit() {
+  if (!G.torches || typeof cloneDungeonProp !== 'function') return;
+  for (const tr of G.torches) {
+    if (tr.kkAdded) continue;
+    const tModel = cloneDungeonProp('torch');
+    if (!tModel) continue;
+    tModel.scale.setScalar(0.85);
+    tModel.position.y = -0.35;
+    tr.group.add(tModel);
+    tr.kkAdded = true;
+  }
 }
 
 function setPortalOpen(open) {
@@ -553,9 +580,15 @@ function clearRoomMeshes() {
 
 function buildRoomMeshes(content) {
   for (const c of content.walls) {
-    const glb = typeof cloneAssetModel === 'function' ? cloneAssetModel('wall_pillar') : null;
+    const isSquarePillar = c.w <= 1.5 && c.d <= 1.5;
+    const kkPillar = (isSquarePillar && typeof cloneDungeonProp === 'function') ? cloneDungeonProp('pillar') : null;
+    const glb = !kkPillar && typeof cloneAssetModel === 'function' ? cloneAssetModel('wall_pillar') : null;
     let m;
-    if (glb) {
+    if (kkPillar) {
+      m = kkPillar;
+      m.scale.set(c.w * 0.55, 0.52, c.d * 0.55);
+      m.position.set(c.x, 0, c.z);
+    } else if (glb) {
       m = glb;
       m.scale.set(c.w, 1.2, c.d);
       m.position.set(c.x, 0, c.z);
