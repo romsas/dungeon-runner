@@ -104,22 +104,36 @@ function makeWaterTexture() {
   const c = document.createElement('canvas');
   c.width = sz; c.height = sz;
   const g = c.getContext('2d');
-  g.fillStyle = '#88b8d8';
+  // Ryškesnis kontrastas su aiškiomis šviesos bangomis (vandeniui, ledui ir lavai!)
+  g.fillStyle = '#4a88b8';
   g.fillRect(0, 0, sz, sz);
-  for (let i = 0; i < 42; i++) {
+  // Šviesios bangų gyslos (caustics)
+  g.strokeStyle = 'rgba(255,255,255,0.42)';
+  g.lineWidth = 4;
+  for (let i = 0; i < 16; i++) {
+    const y0 = (i * 18) % sz;
+    g.beginPath();
+    for (let x = 0; x <= sz; x += 16) {
+      const y = y0 + Math.sin((x / sz) * Math.PI * 4 + i * 1.1) * 8;
+      if (x === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  for (let i = 0; i < 36; i++) {
     const x = (i * 47) % sz;
     const y = (i * 83) % sz;
-    const r = 18 + (i % 4) * 10;
+    const r = 14 + (i % 4) * 9;
     const grad = g.createRadialGradient(x, y, 2, x, y, r);
-    grad.addColorStop(0, 'rgba(255,255,255,0.55)');
-    grad.addColorStop(0.5, 'rgba(200,240,255,0.22)');
+    grad.addColorStop(0, 'rgba(255,255,255,0.75)');
+    grad.addColorStop(0.45, 'rgba(200,245,255,0.32)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.8, 1.8);
+  tex.repeat.set(2.2, 2.2);
   return tex;
 }
 
@@ -582,11 +596,21 @@ function buildRoomMeshes(content) {
   for (const c of content.walls) {
     const isSquarePillar = c.w <= 1.5 && c.d <= 1.5;
     const kkPillar = (isSquarePillar && typeof cloneDungeonProp === 'function') ? cloneDungeonProp('pillar') : null;
-    const glb = !kkPillar && typeof cloneAssetModel === 'function' ? cloneAssetModel('wall_pillar') : null;
+    const kkWall = (!kkPillar && typeof cloneDungeonProp === 'function') ? cloneDungeonProp('wall_seg') : null;
+    const glb = (!kkPillar && !kkWall && typeof cloneAssetModel === 'function') ? cloneAssetModel('wall_pillar') : null;
     let m;
     if (kkPillar) {
       m = kkPillar;
       m.scale.set(c.w * 0.55, 0.52, c.d * 0.55);
+      m.position.set(c.x, 0, c.z);
+    } else if (kkWall) {
+      m = kkWall;
+      if (c.w >= c.d) {
+        m.scale.set(c.w / 4.0, 0.34, Math.max(0.65, c.d));
+      } else {
+        m.rotation.y = Math.PI / 2;
+        m.scale.set(c.d / 4.0, 0.34, Math.max(0.65, c.w));
+      }
       m.position.set(c.x, 0, c.z);
     } else if (glb) {
       m = glb;
@@ -601,16 +625,16 @@ function buildRoomMeshes(content) {
     G.wallMeshes.push(m);
   }
   for (const w of content.waters) {
-    // Sunken stone rim around water/lava pool
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.16, 0.08, w.d + 0.16), SHARED.wallTrimMat);
-    rim.position.set(w.x, 0.01, w.z);
+    // Ryškus įgilintas akmens bortelis aplink vandens / ledo / lavos baseiną
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.24, 0.14, w.d + 0.24), SHARED.wallTrimMat);
+    rim.position.set(w.x, 0.02, w.z);
     rim.receiveShadow = true;
     G.scene.add(rim);
     G.waterMeshes.push(rim);
 
     const wg = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.d), SHARED.waterMat);
     wg.rotation.x = -Math.PI / 2;
-    wg.position.set(w.x, 0.055, w.z);
+    wg.position.set(w.x, 0.095, w.z);
     G.scene.add(wg);
     G.waterMeshes.push(wg);
   }

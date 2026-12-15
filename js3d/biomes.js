@@ -13,7 +13,7 @@ const BIOMES = [
     bg: 0x0e1226,
     fog: 0x0e1226,
     wallColor: 0x39435c,
-    waterColor: 0x1e88e5,
+    waterColor: 0x0288d1,
     floorShades: ['#252836', '#2b2e3d', '#1f2230', '#2e3140'],
     accent: '#c9a86a',
     enemies: ['skeleton', 'spider', 'imp'],
@@ -43,7 +43,7 @@ const BIOMES = [
     bg: 0x0a1622,
     fog: 0x0a1622,
     wallColor: 0x3a5a70,
-    waterColor: 0x4fc3f7,
+    waterColor: 0x00e5ff,
     floorShades: ['#26343f', '#202d37', '#1a252e', '#2c3c48'],
     accent: '#81d4fa',
     enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'void_assassin', 'spider'],
@@ -192,7 +192,7 @@ function applyBiomeTheme(biome) {
     SHARED.waterMat.color.setHex(biome.waterColor);
     if (SHARED.waterMat.emissive) {
       SHARED.waterMat.emissive.setHex(biome.waterColor);
-      SHARED.waterMat.emissiveIntensity = 0.20;
+      SHARED.waterMat.emissiveIntensity = 0.50;
     }
   }
   if (G.torches && biome.accent) {

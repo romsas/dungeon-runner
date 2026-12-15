@@ -18,6 +18,7 @@ const KAYKIT_FILES = [
   'skel_rogue',
   'skel_minion',
   'pillar',
+  'wall_seg',
   'portal_arch',
   'torch',
 ];
