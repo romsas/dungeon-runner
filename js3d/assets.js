@@ -45,13 +45,13 @@ const KAYKIT_CHAR_MAP = {
   // 18 monstrų
   skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: null,     emissive: null },
   spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x263238, emissive: 0x76ff03 },
-  imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0xd50000, emissive: 0xff3d00 },
+  imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0xd50000, emissive: 0xff3d00, rotY: -Math.PI / 2 },
   fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xff6d00, emissive: 0xff3d00 },
   lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0xbf360c, emissive: 0xff5722 },
   ember_mage:     { key: 'kk_skel_mage',    scale: 0.58, tint: 0xff8a65, emissive: 0xff5722 },
   magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4e342e, emissive: 0xff3d00 },
   ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x4fc3f7, emissive: 0x00b0ff },
-  frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x80deea, emissive: 0x00e5ff },
+  frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x80deea, emissive: 0x00e5ff, rotY: -Math.PI / 2 },
   cryo_archer:    { key: 'kk_skel_rogue',   scale: 0.58, tint: 0x80deea, emissive: 0x00b0ff },
   blizzard_orb:   { key: 'qt_slime_eye',    scale: 0.42, tint: 0x80d8ff, emissive: 0x00e5ff },
   spore_spitter:  { key: 'qt_frog',         scale: 0.40, tint: 0x76ff03, emissive: 0x64dd17 },
@@ -156,6 +156,7 @@ function cloneAnimatedCharacter(entityKey) {
     : src.clone(true);
 
   clone.scale.setScalar(cfg.scale);
+  if (cfg.rotY) clone.rotation.y = cfg.rotY;
 
   if (cfg.tint || cfg.emissive) {
     clone.traverse((o) => {
