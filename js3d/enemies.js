@@ -502,7 +502,23 @@ function updateSingleEnemy(e, ei, dt, t) {
       if (d < e.def.r + 0.65) damagePlayer(e.def.dmg);
     } else {
       const want = 5.2;
-      if (e.def.ai === 'cross_shooter') {
+      if (e.def.ai === 'spiral_shooter') {
+        // Blizzard Orb: nuolat skraido ratu aplink žaidėją (~4.2 vnt. atstumu)!
+        e.orbitDir = e.orbitDir || (Math.random() < 0.5 ? 1 : -1);
+        e.orbitFlipT = (e.orbitFlipT || rnd(2.5, 4.5)) - dt;
+        if (e.orbitFlipT <= 0) {
+          e.orbitFlipT = rnd(2.8, 4.8);
+          e.orbitDir = -e.orbitDir;
+        }
+        const perp = ang + e.orbitDir * (Math.PI / 2);
+        const rad = d > 4.8 ? 0.65 : (d < 3.2 ? -0.65 : 0.0);
+        const vx = Math.cos(perp) + Math.cos(ang) * rad;
+        const vz = Math.sin(perp) + Math.sin(ang) * rad;
+        const len = Math.hypot(vx, vz) || 1;
+        moveX = vx / len; moveZ = vz / len;
+        e.x += moveX * (e.def.speed * 1.25) * dt;
+        e.z += moveZ * (e.def.speed * 1.25) * dt;
+      } else if (e.def.ai === 'cross_shooter') {
         // Spore Spitter: nuolat juda/keičia poziciją tarp šūvių (sustoja tik šūvio akimirką)
         e.strafeT = (e.strafeT || 0) - dt;
         if (e.strafeT <= 0) {
@@ -573,11 +589,10 @@ function updateSingleEnemy(e, ei, dt, t) {
           e.shootT = rnd(2.0, 2.8) * fr;
           fireEnemyBullet(e.x, e.z, ang, 6.8 * bSpd, false, 'ice', { bouncesLeft: 1, life: 3.0 });
         } else if (e.def.ai === 'spiral_shooter') {
-          // Blizzard Orb: besisukanti 3 spindulių spiralė
-          e.shootT = rnd(2.1, 2.8) * fr;
-          e.spiralPhase = (e.spiralPhase || 0) + 0.45;
-          for (let k = 0; k < 3; k++) {
-            fireEnemyBullet(e.x, e.z, e.spiralPhase + (k * Math.PI * 2) / 3, 5.1 * bSpd, false, 'ice', { life: 2.8 });
+          // Blizzard Orb: greitesnė 5 spindulių ledo spiralė (1 taikosi tiesiai į žaidėją!)
+          e.shootT = rnd(1.45, 1.95) * fr;
+          for (let k = 0; k < 5; k++) {
+            fireEnemyBullet(e.x, e.z, ang + (k * Math.PI * 2) / 5, 6.4 * bSpd, false, 'ice', { life: 2.9 });
           }
         } else if (e.def.ai === 'burst_shooter') {
           // Vine Lancer: 3 nuodų spjūviai iš eilės per 0.14s
