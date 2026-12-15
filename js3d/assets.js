@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   js3d/assets.js — Blender & KayKit CC0 .glb modelių įkėlimas
+   js3d/assets.js — 100% CC0 KayKit + Quaternius animuoti .glb modeliai
                     su THREE.SkeletonUtils + AnimationMixer palaikymu
    ============================================================ */
 
@@ -10,9 +10,11 @@ const ASSETS = {
   loaded: false,
 };
 
-// KayKit CC0 modeliai (su tikromis skeletinėmis animacijomis!)
 const KAYKIT_FILES = [
   'hero_rogue',
+  'barbarian',
+  'knight',
+  'mage',
   'skel_warrior',
   'skel_mage',
   'skel_rogue',
@@ -23,91 +25,96 @@ const KAYKIT_FILES = [
   'torch',
 ];
 
-// Priskyrimas: kurie žaidimo veikėjai naudoja KayKit animuotus modelius + elementines spalvas
+const QUATERNIUS_FILES = [
+  'spider',
+  'wasp',
+  'snake',
+  'frog',
+  'rat',
+  'slime_eye',
+  'crab',
+];
+
+// Visi 18 monstrų + 10 bosų + Herojus priskirti profesionaliems animuotiems CC0 modeliams!
 const KAYKIT_CHAR_MAP = {
-  player_archer:  { model: 'hero_rogue',   scale: 0.62, tint: null,     emissive: null },
-  skeleton:       { model: 'skel_minion',  scale: 0.56, tint: null,     emissive: null },
-  ember_mage:     { model: 'skel_mage',    scale: 0.58, tint: 0xff8a65, emissive: 0xff5722 },
-  cryo_archer:    { model: 'skel_rogue',   scale: 0.58, tint: 0x80deea, emissive: 0x00b0ff },
-  shadow_dasher:  { model: 'skel_rogue',   scale: 0.62, tint: 0x7e57c2, emissive: 0xd500f9 },
-  void_assassin:  { model: 'skel_rogue',   scale: 0.60, tint: 0x9575cd, emissive: 0x7c4dff },
-  void_weaver:    { model: 'skel_mage',    scale: 0.60, tint: 0xb388ff, emissive: 0xaa00ff },
-  bone_king:      { model: 'skel_warrior', scale: 1.05, tint: 0xfff8e1, emissive: 0xffd54f },
-  sand_pharaoh:   { model: 'skel_mage',    scale: 1.06, tint: 0xffe082, emissive: 0xffb300 },
-  blood_lord:     { model: 'skel_warrior', scale: 1.08, tint: 0xef5350, emissive: 0xd50000 },
-  astral_emperor: { model: 'skel_mage',    scale: 1.12, tint: 0xe1bee7, emissive: 0xffd54f },
+  // Herojus
+  player_archer:  { key: 'kk_hero_rogue',   scale: 0.62, tint: null,     emissive: null },
+  // 18 monstrų
+  skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: null,     emissive: null },
+  spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x263238, emissive: 0x76ff03 },
+  imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0xd50000, emissive: 0xff3d00 },
+  fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xff6d00, emissive: 0xff3d00 },
+  lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0xbf360c, emissive: 0xff5722 },
+  ember_mage:     { key: 'kk_skel_mage',    scale: 0.58, tint: 0xff8a65, emissive: 0xff5722 },
+  magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4e342e, emissive: 0xff3d00 },
+  ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x4fc3f7, emissive: 0x00b0ff },
+  frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x80deea, emissive: 0x00e5ff },
+  cryo_archer:    { key: 'kk_skel_rogue',   scale: 0.58, tint: 0x80deea, emissive: 0x00b0ff },
+  blizzard_orb:   { key: 'qt_slime_eye',    scale: 0.42, tint: 0x80d8ff, emissive: 0x00e5ff },
+  spore_spitter:  { key: 'qt_frog',         scale: 0.40, tint: 0x76ff03, emissive: 0x64dd17 },
+  thorn_stalker:  { key: 'qt_rat',          scale: 0.44, tint: 0x2e7d32, emissive: 0x00e676 },
+  vine_lancer:    { key: 'qt_snake',        scale: 0.44, tint: 0x43a047, emissive: 0x69f0ae },
+  void_eye:       { key: 'qt_slime_eye',    scale: 0.44, tint: 0x4a148c, emissive: 0xb388ff },
+  void_weaver:    { key: 'kk_skel_mage',    scale: 0.60, tint: 0xb388ff, emissive: 0xaa00ff },
+  shadow_dasher:  { key: 'kk_skel_rogue',   scale: 0.62, tint: 0x7e57c2, emissive: 0xd500f9 },
+  void_assassin:  { key: 'kk_skel_rogue',   scale: 0.60, tint: 0x9575cd, emissive: 0x7c4dff },
+  // 10 bosų
+  bone_king:      { key: 'kk_skel_warrior', scale: 1.05, tint: 0xfff8e1, emissive: 0xffd54f },
+  magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0xd84315, emissive: 0xff5722 },
+  ice_titan:      { key: 'kk_barbarian',    scale: 1.10, tint: 0x29b6f6, emissive: 0x00e5ff },
+  thorn_queen:    { key: 'kk_mage',         scale: 1.06, tint: 0x2e7d32, emissive: 0xe040fb },
+  void_overlord:  { key: 'kk_mage',         scale: 1.10, tint: 0x311b92, emissive: 0x7c4dff },
+  sand_pharaoh:   { key: 'kk_skel_mage',    scale: 1.06, tint: 0xffe082, emissive: 0xffb300 },
+  plague_hydra:   { key: 'qt_snake',        scale: 0.96, tint: 0x33691e, emissive: 0x76ff03 },
+  storm_warden:   { key: 'kk_knight',       scale: 1.08, tint: 0x0288d1, emissive: 0x00e5ff },
+  blood_lord:     { key: 'kk_skel_warrior', scale: 1.08, tint: 0xef5350, emissive: 0xd50000 },
+  astral_emperor: { key: 'kk_skel_mage',    scale: 1.12, tint: 0xe1bee7, emissive: 0xffd54f },
 };
 
-const ASSET_NAMES = [
-  'wall_pillar',
-  'spider',
-  'imp',
-  'fire_elemental',
-  'lava_brute',
-  'ice_golem',
-  'frost_wisp',
-  'spore_spitter',
-  'thorn_stalker',
-  'void_eye',
-  'magma_bomber',
-  'blizzard_orb',
-  'vine_lancer',
-  'magma_golem',
-  'ice_titan',
-  'thorn_queen',
-  'void_overlord',
-  'plague_hydra',
-  'storm_warden',
-];
+function _registerLoadedGLB(key, gltf, onAfter) {
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  ASSETS.models[key] = root;
+  ASSETS.clips[key] = gltf.animations || [];
+  if (onAfter) onAfter();
+}
 
 function loadAllAssets() {
   if (typeof THREE.GLTFLoader !== 'function') return;
   const loader = new THREE.GLTFLoader();
 
-  // 1. Pirmiausia kraunam KayKit CC0 modelius (herojus, skeletai, požemio detalės)
   for (const kName of KAYKIT_FILES) {
     loader.load(
       `assets/kaykit/${kName}.glb`,
       (gltf) => {
-        const root = gltf.scene;
-        root.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
+        _registerLoadedGLB('kk_' + kName, gltf, () => {
+          if (kName === 'portal_arch' && typeof upgradePortalArchWithKayKit === 'function') {
+            upgradePortalArchWithKayKit();
+          }
+          if (kName === 'torch' && typeof upgradeTorchesWithKayKit === 'function') {
+            upgradeTorchesWithKayKit();
           }
         });
-        ASSETS.models['kk_' + kName] = root;
-        ASSETS.clips['kk_' + kName] = gltf.animations || [];
-        if (kName === 'portal_arch' && typeof upgradePortalArchWithKayKit === 'function') {
-          upgradePortalArchWithKayKit();
-        }
-        if (kName === 'torch' && typeof upgradeTorchesWithKayKit === 'function') {
-          upgradeTorchesWithKayKit();
-        }
       },
       undefined,
       () => {}
     );
   }
 
-  // 2. Kraunam likusius būtybių .glb modelius
-  for (const name of ASSET_NAMES) {
+  for (const qName of QUATERNIUS_FILES) {
     loader.load(
-      `assets/${name}.glb`,
-      (gltf) => {
-        const root = gltf.scene;
-        root.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        ASSETS.models[name] = root;
-      },
+      `assets/quaternius/${qName}.glb`,
+      (gltf) => _registerLoadedGLB('qt_' + qName, gltf),
       undefined,
       () => {}
     );
   }
+
   ASSETS.loaded = true;
 }
 
@@ -120,7 +127,7 @@ function cloneDungeonProp(propName) {
 function cloneAnimatedCharacter(entityKey) {
   const cfg = KAYKIT_CHAR_MAP[entityKey];
   if (!cfg) return null;
-  const key = 'kk_' + cfg.model;
+  const key = cfg.key;
   const src = ASSETS.models[key];
   if (!src) return null;
 
@@ -150,19 +157,25 @@ function cloneAnimatedCharacter(entityKey) {
   const actions = {};
   if (clips.length > 0) {
     mixer = new THREE.AnimationMixer(clone);
-    const findClip = (names) => {
-      for (const n of names) {
-        const c = clips.find((cl) => cl.name === n);
-        if (c) return c;
+    const findClip = (patterns) => {
+      for (const pat of patterns) {
+        const exact = clips.find((cl) => cl.name === pat);
+        if (exact) return exact;
+      }
+      for (const pat of patterns) {
+        const low = pat.toLowerCase();
+        const partial = clips.find((cl) => cl.name.toLowerCase().includes(low));
+        if (partial) return partial;
       }
       return null;
     };
-    const cIdle = findClip(['Idle']);
-    const cRun = findClip(['Running_A']);
-    const cShoot = findClip(['2H_Ranged_Shoot', '1H_Ranged_Shoot', 'Spellcast_Shoot']);
-    const cMelee = findClip(['1H_Melee_Attack_Chop', 'Spellcast_Shoot']);
+    const cIdle = findClip(['Idle', 'idle']);
+    const cRun = findClip(['Running_A', 'Flying', 'Run', 'Walk', 'Jump']);
+    const cShoot = findClip(['2H_Ranged_Shoot', '1H_Ranged_Shoot', 'Spellcast_Shoot', 'Attack', 'Bite']);
+    const cMelee = findClip(['1H_Melee_Attack_Chop', 'Attack', 'Bite', 'Spellcast_Shoot']);
     if (cIdle) actions.idle = mixer.clipAction(cIdle);
     if (cRun) actions.run = mixer.clipAction(cRun);
+    else if (cIdle) actions.run = actions.idle;
     if (cShoot) {
       actions.shoot = mixer.clipAction(cShoot);
       actions.shoot.setLoop(THREE.LoopOnce);
@@ -173,6 +186,7 @@ function cloneAnimatedCharacter(entityKey) {
       actions.attack.setLoop(THREE.LoopOnce);
     }
     if (actions.idle) actions.idle.play();
+    else if (actions.run) actions.run.play();
   }
 
   return { root: clone, mixer, actions, curAnim: 'idle' };
