@@ -376,19 +376,23 @@ function updateBullets(dt) {
           }
           if (b.hitIds) b.hitIds.add(e);
 
-          // Elemental status applications (balanced, stackable!)
-          if (G.stats.fireLv > 0) {
-            e.burnT = 2.5;
-            e.burnDps = (G.stats.dmg || 10) * 0.12 * G.stats.fireLv;
-          }
-          if (G.stats.frostLv > 0) {
-            e.frostT = 2.2;
-            e.frostSlow = Math.min(0.45, 0.18 * G.stats.frostLv);
-          }
-          if (G.stats.poisonLv > 0) {
-            e.poisonDps = Math.max(e.poisonDps || 0, (G.stats.dmg || 10) * 0.08 * G.stats.poisonLv);
-          }
+          // Elementinių efektų pritaikymo funkcija (naudoja ir tiesioginis šūvis, ir Chain Lightning!)
+          const applyElementsTo = (target) => {
+            if (!target || target.dead) return;
+            if (G.stats.fireLv > 0) {
+              target.burnT = 2.5;
+              target.burnDps = (G.stats.dmg || 10) * 0.12 * G.stats.fireLv;
+            }
+            if (G.stats.frostLv > 0) {
+              target.frostT = 2.6;
+              target.frostSlow = G.stats.frostLv >= 2 ? 0.52 : 0.32;
+            }
+            if (G.stats.poisonLv > 0) {
+              target.poisonDps = Math.max(target.poisonDps || 0, (G.stats.dmg || 10) * 0.08 * G.stats.poisonLv);
+            }
+          };
 
+          applyElementsTo(e);
           applyEnemyDamage(e, dmg, isCrit, isCrit ? 0xffd54f : 0xffffff);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
@@ -405,17 +409,17 @@ function updateBullets(dt) {
             }
           }
 
-          // Chain Lightning (Epic, 1-2 nearby foes for 28% DMG + 3D lightning arc!)
+          // Chain Lightning (Epic: kerta PER VISĄ ŽEMĖLAPĮ artimiausiems 1-2 priešams + PERDUODA elementus!)
           if (G.stats.lightningLv > 0) {
-            let chains = G.stats.lightningLv;
-            for (const other of G.enemies3D) {
-              if (chains <= 0) break;
-              if (other === e || other.dead || other.spawnT < 0.25) continue;
-              if (Math.hypot(other.x - e.x, other.z - e.z) < 3.6) {
-                chains--;
-                if (typeof spawnLightningArc === 'function') spawnLightningArc(e.x, e.z, other.x, other.z);
-                applyEnemyDamage(other, dmg * 0.28, false, 0x00e5ff);
-              }
+            const candidates = G.enemies3D
+              .filter((other) => other !== e && !other.dead && other.spawnT >= 0.25)
+              .sort((a, c) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(c.x - e.x, c.z - e.z));
+            const maxChains = Math.min(G.stats.lightningLv, candidates.length);
+            for (let ci = 0; ci < maxChains; ci++) {
+              const other = candidates[ci];
+              if (typeof spawnLightningArc === 'function') spawnLightningArc(e.x, e.z, other.x, other.z);
+              applyElementsTo(other);
+              applyEnemyDamage(other, dmg * 0.28, false, 0x00e5ff);
             }
           }
 

@@ -126,7 +126,7 @@ const CARDS = [
   },
   {
     id: 'frost_arrow', rarity: 'rare', icon: '❄️', maxCount: 2,
-    name: 'Frost Arrows', desc: 'Slow Enemies 18% (2.2s, stacks)',
+    name: 'Frost Arrows', desc: 'Slow Foes 32% (2.6s, stacks)',
     apply: function () { G.stats.frostLv = (G.stats.frostLv || 0) + 1; }
   },
   {
@@ -167,7 +167,7 @@ const CARDS = [
   },
   {
     id: 'lightning', rarity: 'epic', icon: '⚡', maxCount: 2,
-    name: 'Chain Lightning', desc: 'Arcs to 1-2 Foes (28% DMG)',
+    name: 'Chain Lightning', desc: 'Map-Wide Arc + Spreads Elements',
     apply: function () { G.stats.lightningLv = (G.stats.lightningLv || 0) + 1; }
   },
   {

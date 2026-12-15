@@ -180,6 +180,7 @@ function disposeEnemyMesh(e) {
   G.scene.remove(e.group);
   if (e.telegraphRing) G.scene.remove(e.telegraphRing);
   if (e.teleDestRing) G.scene.remove(e.teleDestRing);
+  if (e.frostRing) G.scene.remove(e.frostRing);
 }
 
 function findSafeSpawnPoint() {
@@ -299,12 +300,26 @@ function updateEnemies(dt, t) {
     const e = G.enemies3D[ei];
     if (e.dead) continue;
 
-    // Elementiniai DoT (Fire Burn, Poison) + Frost sulėtinimas (veikia ir monstrams, ir bosams!)
+    // Elementiniai DoT (Fire Burn, Poison) + Frost sulėtinimas + matomas ledo žiedas ant sulėtintų priešų!
     let dtEff = dt;
     if (e.frostT > 0) {
       e.frostT -= dt;
-      dtEff = dt * (1 - (e.frostSlow || 0.18));
-      if (Math.random() < dt * 4) spawnParticles(e.x, 0.6, e.z, 0x80deea, 1, 1.0);
+      dtEff = dt * (1 - (e.frostSlow || 0.32));
+      if (!e.frostRing) {
+        const fg = new THREE.RingGeometry(e.def.r * 0.85, e.def.r * 1.25, 18);
+        const fm = new THREE.MeshBasicMaterial({
+          color: 0x00e5ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false,
+        });
+        e.frostRing = new THREE.Mesh(fg, fm);
+        e.frostRing.rotation.x = -Math.PI / 2;
+        G.scene.add(e.frostRing);
+      }
+      e.frostRing.visible = true;
+      e.frostRing.position.set(e.x, 0.07, e.z);
+      e.frostRing.rotation.z = t * 2.5;
+      if (Math.random() < dt * 8) spawnParticles(e.x, 0.7, e.z, 0x80deea, 1, 1.3);
+    } else if (e.frostRing && e.frostRing.visible) {
+      e.frostRing.visible = false;
     }
     if (e.burnT > 0 && e.burnDps > 0) {
       e.burnT -= dt;
@@ -341,10 +356,47 @@ function updateEnemies(dt, t) {
       continue;
     }
 
+    updateSingleEnemy(e, ei, dtEff, t);
+  }
+
+  G.enemies3D = G.enemies3D.filter((e) => !e.dead);
+
+  // Bangos / kambario užbaigimas (tik kai nėra aktyvių ⊗ spawn žymeklių)
+  if (G.mode === 'PLAY' && G.enemies3D.length === 0 && FX.spawnMarkers.length === 0 && !G.roomCleared) {
+    if (G.wave < G.waveTotal) {
+      G.wave++;
+      spawnFloatingText(G.playerPos.x, 1.8, G.playerPos.z, `WAVE ${G.wave}/${G.waveTotal}`, '#ff8a65', 1.15);
+      triggerCurrentWave(G.run.room, getCurrentBiome());
+    } else {
+      G.roomCleared = true;
+      G.run.score += 50;
+      persistSave();
+      const biome = getCurrentBiome();
+      if (G.run.room >= biome.rooms) {
+        // Biomas nugalėtas!
+        if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {
+          G.save.unlocked = G.biomeIdx + 2;
+        }
+        const bestKey = biome.id;
+        G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
+        persistSave();
+        G.mode = 'VICTORY';
+        G.uiLockUntil = performance.now() + 450;
+        G.uiTouchArmed = false;
+        G.stick.active = false;
+        if (typeof SFX !== 'undefined') SFX.victory();
+      } else {
+        setPortalOpen(true);
+      }
+    }
+  }
+}
+
+function updateSingleEnemy(e, ei, dt, t) {
     e.animPhase += dt;
     if (e.hitT > 0) e.hitT -= dt;
     if (e.animObj && e.animObj.mixer) {
-      e.animObj.mixer.update(dtEff);
+      e.animObj.mixer.update(dt);
       playCharAnim(e.animObj, 'run');
     }
 
@@ -602,37 +654,4 @@ function updateEnemies(dt, t) {
       e.group.rotation.x *= 0.8;
       e.group.scale.setScalar(bs * (e.hitT > 0 ? 1 + e.hitT * 0.45 : 1));
     }
-  }
-
-  G.enemies3D = G.enemies3D.filter((e) => !e.dead);
-
-  // Bangos / kambario užbaigimas (tik kai nėra aktyvių ⊗ spawn žymeklių)
-  if (G.mode === 'PLAY' && G.enemies3D.length === 0 && FX.spawnMarkers.length === 0 && !G.roomCleared) {
-    if (G.wave < G.waveTotal) {
-      G.wave++;
-      spawnFloatingText(G.playerPos.x, 1.8, G.playerPos.z, `WAVE ${G.wave}/${G.waveTotal}`, '#ff8a65', 1.15);
-      triggerCurrentWave(G.run.room, getCurrentBiome());
-    } else {
-      G.roomCleared = true;
-      G.run.score += 50;
-      persistSave();
-      const biome = getCurrentBiome();
-      if (G.run.room >= biome.rooms) {
-        // Biomas nugalėtas!
-        if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {
-          G.save.unlocked = G.biomeIdx + 2;
-        }
-        const bestKey = biome.id;
-        G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
-        persistSave();
-        G.mode = 'VICTORY';
-        G.uiLockUntil = performance.now() + 450;
-        G.uiTouchArmed = false;
-        G.stick.active = false;
-        if (typeof SFX !== 'undefined') SFX.victory();
-      } else {
-        setPortalOpen(true);
-      }
-    }
-  }
 }
