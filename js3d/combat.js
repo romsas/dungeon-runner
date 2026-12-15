@@ -392,6 +392,17 @@ function updateBullets(dt) {
           applyEnemyDamage(e, dmg, isCrit, isCrit ? 0xffd54f : 0xffffff);
           if (typeof SFX !== 'undefined') (isCrit ? SFX.crit() : SFX.hit());
 
+          // Wind Knockback (Epic, max 3 levels: stumia priešus atgal strėlės kryptimi!)
+          if (G.stats.knockbackLv > 0 && !e.dead) {
+            const blen = Math.hypot(b.vx, b.vz) || 1;
+            const push = (e.isBoss ? 0.16 : 0.45) * G.stats.knockbackLv;
+            e.x = clamp(e.x + (b.vx / blen) * push, -ROOM_W / 2 + 0.8, ROOM_W / 2 - 0.8);
+            e.z = clamp(e.z + (b.vz / blen) * push, -ROOM_H / 2 + 1.0, ROOM_H / 2 - 1.0);
+            const isFlyer = e.def && (e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter' || e.def.ai === 'spiral_shooter' || e.def.ai === 'homing_blink');
+            resolveCircleObstacles(e, e.def.r, isFlyer);
+            spawnParticles(e.x, 0.6, e.z, 0xb2ebf2, 4, 2.5);
+          }
+
           // Chain Lightning (Epic, 1-2 nearby foes for 28% DMG + 3D lightning arc!)
           if (G.stats.lightningLv > 0) {
             let chains = G.stats.lightningLv;

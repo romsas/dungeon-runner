@@ -47,13 +47,6 @@ const CARDS = [
     apply: function () { G.stats.regen += 15; }
   },
   {
-    id: 'heal20', rarity: 'common', icon: '❤️‍🩹',
-    name: 'Healing Light', desc: 'Restore +20% HP',
-    apply: function () {
-      G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.20));
-    }
-  },
-  {
     id: 'fire_arrow', rarity: 'common', icon: '🔥', maxCount: 3,
     name: 'Fire Arrows', desc: 'Burn +12% DMG/s (2.5s, stacks)',
     apply: function () { G.stats.fireLv = (G.stats.fireLv || 0) + 1; }
@@ -186,8 +179,21 @@ const CARDS = [
     id: 'explosive', rarity: 'epic', icon: '💥', maxCount: 1,
     name: 'Explosive Arrows', desc: 'Small AoE Splash (30% DMG)',
     apply: function () { G.stats.explosiveLv = 1; }
+  },
+  {
+    id: 'knockback', rarity: 'epic', icon: '🌪️', maxCount: 3,
+    name: 'Wind Knockback', desc: 'Push Enemies Back (stacks)',
+    apply: function () { G.stats.knockbackLv = (G.stats.knockbackLv || 0) + 1; }
   }
 ];
+
+const BONUS_HEAL_CARD = {
+  id: 'heal20', rarity: 'common', icon: '❤️‍🩹',
+  name: 'Healing Light', desc: 'Bonus: Restore +20% HP',
+  apply: function () {
+    G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.20));
+  }
+};
 
 function _cardById(id) {
   for (let i = 0; i < CARDS.length; i++) {
@@ -241,6 +247,10 @@ function rollOfferCards(minRarity) {
   }
 
   G.offerCards = pickedIds.map(_cardById).filter(Boolean);
+  // 15% tikimybė, kad kaip 4-a papildoma korta atsiras pasigydymas (+20% HP)!
+  if (Math.random() < 0.15) {
+    G.offerCards.push(BONUS_HEAL_CARD);
+  }
   return G.offerCards;
 }
 
@@ -295,24 +305,25 @@ function drawCardsOverlay() {
   const narrow = w < 560;
   const pad = Math.round(Math.min(w, h) * 0.03);
   const gap = pad;
+  const nCards = cards.length || 3;
 
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < nCards; i++) {
     const card = cards[i];
     if (!card) continue;
-    const color = CARD_RARITY_COLORS[card.rarity] || '#90a4ae';
+    const color = card.id === 'heal20' ? '#66bb6a' : (CARD_RARITY_COLORS[card.rarity] || '#90a4ae');
 
     let x, y, cw, ch;
     if (narrow) {
-      // vertical stack for portrait phones
+      // vertical stack for portrait phones (cleanly fits 3 OR 4 cards!)
       cw = w - pad * 2;
-      ch = Math.min((h * 0.72) / 3 - gap, 130);
+      ch = Math.min((h * 0.76) / nCards - gap, nCards > 3 ? 106 : 130);
       x = pad;
-      y = h * 0.16 + i * (ch + gap);
+      y = h * 0.15 + i * (ch + gap);
     } else {
       // horizontal row on wider screens
-      cw = Math.min((w - pad * 2 - gap * 2) / 3, 240);
+      cw = Math.min((w - pad * 2 - gap * (nCards - 1)) / nCards, 240);
       ch = Math.min(h * 0.55, 320);
-      x = (w - (cw * 3 + gap * 2)) / 2 + i * (cw + gap);
+      x = (w - (cw * nCards + gap * (nCards - 1))) / 2 + i * (cw + gap);
       y = h * 0.24;
     }
 
