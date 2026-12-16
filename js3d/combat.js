@@ -5,9 +5,6 @@
 
 function spawnSingleArrow(x, z, ang, dmgMul) {
   const b = new THREE.Group();
-  const shaft = new THREE.Mesh(SHARED.arrowShaftGeo, SHARED.arrowShaftMat);
-  shaft.rotation.x = Math.PI / 2;
-  b.add(shaft);
   let tipMat = SHARED.arrowTipMat;
   let trailMat = SHARED.fletchMat;
   let glowCol = 0x40c4ff;
@@ -17,16 +14,26 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
     else if (G.stats.frostLv > 0) { tipMat = SHARED.elemArrowMats.frost.tip; trailMat = SHARED.elemArrowMats.frost.trail; glowCol = 0x00e5ff; }
     else if (G.stats.poisonLv > 0) { tipMat = SHARED.elemArrowMats.poison.tip; trailMat = SHARED.elemArrowMats.poison.trail; glowCol = 0x76ff03; }
   }
+  const kkArrow = (typeof cloneDungeonProp === 'function') ? cloneDungeonProp('arrow') : null;
+  if (kkArrow) {
+    kkArrow.rotation.x = Math.PI / 2;
+    kkArrow.scale.setScalar(1.18);
+    b.add(kkArrow);
+  } else {
+    const shaft = new THREE.Mesh(SHARED.arrowShaftGeo, SHARED.arrowShaftMat);
+    shaft.rotation.x = Math.PI / 2;
+    b.add(shaft);
+    for (const rot of [0, Math.PI / 2]) {
+      const fletch = new THREE.Mesh(SHARED.fletchGeo, trailMat);
+      fletch.rotation.z = rot;
+      fletch.position.z = -0.35;
+      b.add(fletch);
+    }
+  }
   const tip = new THREE.Mesh(SHARED.arrowTipGeo, tipMat);
   tip.rotation.x = Math.PI / 2;
-  tip.position.z = 0.45;
+  tip.position.z = 0.46;
   b.add(tip);
-  for (const rot of [0, Math.PI / 2]) {
-    const fletch = new THREE.Mesh(SHARED.fletchGeo, trailMat);
-    fletch.rotation.z = rot;
-    fletch.position.z = -0.35;
-    b.add(fletch);
-  }
   // Ilga švytinti strėlės uodega (Ribbon Trail) + šviesos aureolė
   const ribbon = new THREE.Mesh(SHARED.fletchGeo, trailMat);
   ribbon.rotation.x = Math.PI / 2;

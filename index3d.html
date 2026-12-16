@@ -10,10 +10,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
 <title>Dungeon Runner 3D</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a; font-family:'Outfit',-apple-system,'Segoe UI',Roboto,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   #game { display:block; width:100vw; height:100vh; }
   #hud { position:fixed; top:0; left:0; width:100%; pointer-events:none; z-index:10; }
   #safe-probe { position:fixed; top:0; left:0; width:0; height:env(safe-area-inset-top, 0px); pointer-events:none; }
@@ -26,22 +29,29 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js3d/textures.js?v=1.29"></script>
-<script src="js3d/state.js?v=1.29"></script>
-<script src="js3d/cloud.js?v=1.29"></script>
-<script src="js3d/biomes.js?v=1.29"></script>
-<script src="js3d/sound.js?v=1.29"></script>
-<script src="js3d/assets.js?v=1.29"></script>
-<script src="js3d/fx.js?v=1.29"></script>
-<script src="js3d/coins.js?v=1.29"></script>
-<script src="js3d/rooms.js?v=1.29"></script>
-<script src="js3d/combat.js?v=1.29"></script>
-<script src="js3d/player.js?v=1.29"></script>
-<script src="js3d/boss.js?v=1.29"></script>
-<script src="js3d/enemies.js?v=1.29"></script>
-<script src="js3d/cards.js?v=1.29"></script>
-<script src="js3d/hud.js?v=1.29"></script>
-<script src="js3d/main.js?v=1.29"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js3d/textures.js?v=1.30"></script>
+<script src="js3d/state.js?v=1.30"></script>
+<script src="js3d/cloud.js?v=1.30"></script>
+<script src="js3d/biomes.js?v=1.30"></script>
+<script src="js3d/sound.js?v=1.30"></script>
+<script src="js3d/assets.js?v=1.30"></script>
+<script src="js3d/fx.js?v=1.30"></script>
+<script src="js3d/coins.js?v=1.30"></script>
+<script src="js3d/rooms.js?v=1.30"></script>
+<script src="js3d/combat.js?v=1.30"></script>
+<script src="js3d/player.js?v=1.30"></script>
+<script src="js3d/boss.js?v=1.30"></script>
+<script src="js3d/enemies.js?v=1.30"></script>
+<script src="js3d/cards.js?v=1.30"></script>
+<script src="js3d/hud.js?v=1.30"></script>
+<script src="js3d/main.js?v=1.30"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -62,17 +62,36 @@ function initUIInput() {
   cv.addEventListener('click', onTap);
 }
 
+const UI_FONT = "'Fredoka','Outfit',-apple-system,sans-serif";
+
 function drawRoundBtn(x, y, w, h, fill, stroke, label, fontSize, textColor) {
+  const r = Math.min(13, h * 0.42);
+  // 1) Apatinis 3D tūrio šešėlis (Supercell stilius)
+  hx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  hx.beginPath(); hx.roundRect(x, y + 3, w, h, r); hx.fill();
+
+  // 2) Pagrindinis mygtuko kūnas
   hx.fillStyle = fill;
-  hx.beginPath(); hx.roundRect(x, y, w, h, 12); hx.fill();
+  hx.beginPath(); hx.roundRect(x, y, w, h, r); hx.fill();
+
+  // 3) Viršutinis stiklo / blizgesio atspindys (top gloss)
+  hx.save();
+  hx.beginPath(); hx.roundRect(x + 2, y + 1.5, Math.max(2, w - 4), h * 0.44, Math.max(3, r - 2));
+  hx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  hx.fill();
+  hx.restore();
+
   if (stroke) {
     hx.strokeStyle = stroke; hx.lineWidth = 2;
-    hx.beginPath(); hx.roundRect(x, y, w, h, 12); hx.stroke();
+    hx.beginPath(); hx.roundRect(x, y, w, h, r); hx.stroke();
   }
-  hx.fillStyle = textColor || '#fff';
-  hx.font = `bold ${fontSize || 15}px sans-serif`;
+  const fs = fontSize || 15;
+  hx.font = `700 ${fs}px ${UI_FONT}`;
   hx.textAlign = 'center';
-  hx.fillText(label, x + w / 2, y + h / 2 + (fontSize || 15) * 0.36);
+  hx.fillStyle = 'rgba(0,0,0,0.55)';
+  hx.fillText(label, x + w / 2, y + h / 2 + fs * 0.36 + 1.5);
+  hx.fillStyle = textColor || '#fff';
+  hx.fillText(label, x + w / 2, y + h / 2 + fs * 0.36);
 }
 
 function drawHUD() {
@@ -98,6 +117,12 @@ function drawHUD() {
     drawEndOverlay(false);
   } else if (G.mode === 'VICTORY') {
     drawEndOverlay(true);
+  }
+
+  // Sklandus perėjimas tarp kambarių įėjus į portalą
+  if (G.roomFadeAlpha && G.roomFadeAlpha > 0.01) {
+    hx.fillStyle = `rgba(8, 12, 24, ${clamp(G.roomFadeAlpha, 0, 1).toFixed(3)})`;
+    hx.fillRect(0, 0, G.W, G.H);
   }
 }
 
@@ -152,12 +177,20 @@ function drawPlayHUD() {
   addUIButton(mx, my, 32, hsBtn, () => { G.muted = !G.muted; });
 
   // Eilutė 2: kairėje Chapter + kambarys, dešinėje taškai + auksas (niekas nepersidengia!)
-  hx.textAlign = 'left'; hx.font = 'bold 12px sans-serif'; hx.fillStyle = '#cfd8dc';
+  hx.textAlign = 'left'; hx.font = `700 12.5px ${UI_FONT}`;
+  hx.fillStyle = 'rgba(0,0,0,0.6)';
   const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`, 14, 54 + top);
+  const chTxt = `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`;
+  hx.fillText(chTxt, 15, 55.5 + top);
+  hx.fillStyle = '#e0e8f0';
+  hx.fillText(chTxt, 14, 54 + top);
 
-  hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 13px sans-serif';
-  hx.fillText(`★ ${G.run.score}  🪙 ${G.save.gold}`, G.W - 14, 54 + top);
+  const scTxt = `★ ${G.run.score}  🪙 ${G.save.gold}`;
+  hx.textAlign = 'right'; hx.font = `700 13.5px ${UI_FONT}`;
+  hx.fillStyle = 'rgba(0,0,0,0.6)';
+  hx.fillText(scTxt, G.W - 13, 55.5 + top);
+  hx.fillStyle = '#ffd54a';
+  hx.fillText(scTxt, G.W - 14, 54 + top);
 
   // Eilutė 3: kairėje aktyvių skill'ų ikonėlės, dešinėje (tik DEV) GOD + BOSS mygtukai
   if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
@@ -209,32 +242,60 @@ function drawPlayHUD() {
     });
   }
 
-  // Virtualus jungštikas
-  const c = stickCenter();
-  hx.fillStyle = 'rgba(255,255,255,0.04)';
+  // Šiuolaikinis švytintis virtualus jungštikas (Joystick)
+  const c = G.stick.active ? { x: G.stick.baseX, y: G.stick.baseY } : stickCenter();
+  const baseGrad = hx.createRadialGradient(c.x, c.y, STICK_R * 0.25, c.x, c.y, STICK_R);
+  baseGrad.addColorStop(0, 'rgba(15, 22, 42, 0.08)');
+  baseGrad.addColorStop(1, 'rgba(64, 196, 255, 0.09)');
+  hx.fillStyle = baseGrad;
   hx.beginPath(); hx.arc(c.x, c.y, STICK_R, 0, Math.PI * 2); hx.fill();
-  hx.strokeStyle = 'rgba(255,255,255,0.09)'; hx.lineWidth = 1.5;
+  hx.strokeStyle = G.stick.active ? 'rgba(128, 216, 255, 0.28)' : 'rgba(255,255,255,0.11)';
+  hx.lineWidth = 2;
   hx.beginPath(); hx.arc(c.x, c.y, STICK_R, 0, Math.PI * 2); hx.stroke();
+
+  if (G.stick.active && G.stick.power > 0.08) {
+    const sAng = Math.atan2(G.stick.dy, G.stick.dx);
+    hx.strokeStyle = 'rgba(0, 229, 255, 0.78)';
+    hx.lineWidth = 3.5;
+    hx.beginPath();
+    hx.arc(c.x, c.y, STICK_R, sAng - 0.48, sAng + 0.48);
+    hx.stroke();
+  }
 
   const kx = G.stick.active ? G.stick.knobX : c.x;
   const ky = G.stick.active ? G.stick.knobY : c.y;
-  const kg = hx.createRadialGradient(kx - 5, ky - 5, 0, kx, ky, KNOB_R);
-  kg.addColorStop(0, 'rgba(255,255,255,0.5)');
-  kg.addColorStop(1, 'rgba(200,200,220,0.3)');
+  const kg = hx.createRadialGradient(kx - 7, ky - 7, 2, kx, ky, KNOB_R);
+  kg.addColorStop(0, G.stick.active ? 'rgba(224, 247, 250, 0.85)' : 'rgba(255,255,255,0.52)');
+  kg.addColorStop(0.65, G.stick.active ? 'rgba(64, 196, 255, 0.58)' : 'rgba(180,195,220,0.34)');
+  kg.addColorStop(1, 'rgba(30, 50, 90, 0.38)');
   hx.fillStyle = kg;
   hx.beginPath(); hx.arc(kx, ky, KNOB_R, 0, Math.PI * 2); hx.fill();
-  hx.strokeStyle = 'rgba(255,255,255,0.22)'; hx.lineWidth = 1;
+  hx.strokeStyle = G.stick.active ? 'rgba(128, 216, 255, 0.75)' : 'rgba(255,255,255,0.26)';
+  hx.lineWidth = 1.8;
   hx.beginPath(); hx.arc(kx, ky, KNOB_R, 0, Math.PI * 2); hx.stroke();
 }
 
 function drawMenuOverlay() {
-  hx.fillStyle = 'rgba(10, 14, 28, 0.86)';
+  // Permatoma kinematografinė vinjetė, kad fone gyvai švytėtų 3D fakelai, vėliavos ir dalelės!
+  const bgGrad = hx.createLinearGradient(0, 0, 0, G.H);
+  bgGrad.addColorStop(0, 'rgba(8, 11, 24, 0.84)');
+  bgGrad.addColorStop(0.45, 'rgba(10, 14, 28, 0.62)');
+  bgGrad.addColorStop(1, 'rgba(8, 11, 24, 0.88)');
+  hx.fillStyle = bgGrad;
   hx.fillRect(0, 0, G.W, G.H);
 
   const cx = G.W / 2;
   const top = G.safeTop || 0;
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
+  hx.font = `700 27px ${UI_FONT}`;
+  hx.lineWidth = 5;
+  hx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+  hx.strokeText('🏹 DUNGEON RUNNER 3D', cx, 72 + top);
+  const titleGrad = hx.createLinearGradient(cx, 48 + top, cx, 76 + top);
+  titleGrad.addColorStop(0, '#fff3b0');
+  titleGrad.addColorStop(0.55, '#ffd54a');
+  titleGrad.addColorStop(1, '#ff9800');
+  hx.fillStyle = titleGrad;
   hx.fillText('🏹 DUNGEON RUNNER 3D', cx, 72 + top);
 
   // Slaptas 5 paspaudimų ant pavadinimo jungiklis DEV režimui (veikia ir Home Screen appse!)
@@ -296,11 +357,21 @@ function drawMenuOverlay() {
 
   const chH = 158;
   const bx = cx - cardW / 2;
-  hx.fillStyle = unlocked ? 'rgba(35, 45, 82, 0.82)' : 'rgba(255,255,255,0.04)';
-  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 16); hx.fill();
-  hx.strokeStyle = unlocked ? (b.accent || '#ffd54a') : 'rgba(255,255,255,0.12)';
+  hx.fillStyle = 'rgba(0,0,0,0.45)';
+  hx.beginPath(); hx.roundRect(bx, y + 4, cardW, chH, 18); hx.fill();
+  const cardGrad = hx.createLinearGradient(bx, y, bx, y + chH);
+  if (unlocked) {
+    cardGrad.addColorStop(0, 'rgba(42, 54, 98, 0.88)');
+    cardGrad.addColorStop(1, 'rgba(20, 26, 52, 0.94)');
+  } else {
+    cardGrad.addColorStop(0, 'rgba(30, 34, 48, 0.75)');
+    cardGrad.addColorStop(1, 'rgba(16, 18, 28, 0.85)');
+  }
+  hx.fillStyle = cardGrad;
+  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 18); hx.fill();
+  hx.strokeStyle = unlocked ? (b.accent || '#ffd54a') : 'rgba(255,255,255,0.14)';
   hx.lineWidth = 2.5;
-  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 16); hx.stroke();
+  hx.beginPath(); hx.roundRect(bx, y, cardW, chH, 18); hx.stroke();
 
   // < ir > rodyklės
   const arrW = 40, arrH = 52, arrY = y + (chH - arrH) / 2;
@@ -311,21 +382,21 @@ function drawMenuOverlay() {
 
   // Chapter kortelės turinys
   hx.textAlign = 'center';
-  hx.fillStyle = b.accent || '#ffd54a'; hx.font = 'bold 12px sans-serif';
+  hx.fillStyle = b.accent || '#ffd54a'; hx.font = `700 12.5px ${UI_FONT}`;
   hx.fillText(`CHAPTER ${G.biomeIdx + 1}`, cx, y + 26);
 
-  hx.font = '34px sans-serif';
+  hx.font = '36px sans-serif';
   hx.fillText(b.icon, cx, y + 66);
 
   hx.fillStyle = unlocked ? '#ffffff' : '#78909c';
-  hx.font = 'bold 20px sans-serif';
-  hx.fillText(b.name, cx, y + 96);
+  hx.font = `700 22px ${UI_FONT}`;
+  hx.fillText(b.name, cx, y + 97);
 
-  hx.fillStyle = '#b0bec5'; hx.font = 'bold 13px sans-serif';
+  hx.fillStyle = '#c5d1db'; hx.font = `600 13px ${UI_FONT}`;
   hx.fillText(`${b.rooms} Rooms  •  ${bossDef ? bossDef.title : 'Boss'}`, cx, y + 120);
 
   const best = G.save.best[b.id] || 0;
-  hx.fillStyle = unlocked ? '#ffd54a' : '#ef5350'; hx.font = 'bold 12px sans-serif';
+  hx.fillStyle = unlocked ? '#ffd54a' : '#ef5350'; hx.font = `700 12.5px ${UI_FONT}`;
   hx.fillText(unlocked ? (best > 0 ? `★ Best: ${best}` : (G.devGodMode && G.biomeIdx >= G.save.unlocked ? '🔓 DEV UNLOCKED' : 'OPEN')) : '🔒 LOCKED', cx, y + 142);
 
   y += chH + 12;

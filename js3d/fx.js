@@ -279,18 +279,24 @@ function initTargetRing() {
 }
 
 function updateFX(dt, t) {
-  // Dalelės
+  // Dalelės su fizikiniu atšokimu nuo akmeninių grindų ir sklandžiu tirpimu!
   for (let i = FX.particles.length - 1; i >= 0; i--) {
     const p = FX.particles[i];
     p.life -= dt;
-    p.vy -= 9.5 * dt;
+    p.vy -= 11.5 * dt;
     p.mesh.position.x += p.vx * dt;
-    p.mesh.position.y = Math.max(0.06, p.mesh.position.y + p.vy * dt);
+    p.mesh.position.y += p.vy * dt;
     p.mesh.position.z += p.vz * dt;
-    p.mesh.rotation.x += 6 * dt;
-    p.mesh.rotation.y += 5 * dt;
+    if (p.mesh.position.y < 0.075 && p.vy < 0) {
+      p.mesh.position.y = 0.075;
+      p.vy = -p.vy * 0.46;
+      p.vx *= 0.72;
+      p.vz *= 0.72;
+    }
+    p.mesh.rotation.x += 7 * dt;
+    p.mesh.rotation.y += 6 * dt;
     const s = clamp(p.life / p.maxLife, 0.01, 1);
-    p.mesh.scale.setScalar(s);
+    p.mesh.scale.setScalar(s * (1.1 - 0.1 * s));
     if (p.life <= 0) {
       G.scene.remove(p.mesh);
       FX.particles.splice(i, 1);

@@ -32,6 +32,13 @@ function computeCameraBase() {
 function onResize3D() {
   if (!G.renderer) return;
   G.renderer.setSize(G.W, G.H);
+  if (G.composer) {
+    G.composer.setPixelRatio(Math.min(G.DPR, 1.5));
+    G.composer.setSize(G.W, G.H);
+  }
+  if (G.bloomPass && G.bloomPass.resolution) {
+    G.bloomPass.resolution.set(Math.round(G.W * 0.5), Math.round(G.H * 0.5));
+  }
   G.camera.aspect = G.W / G.H;
   G.camera.updateProjectionMatrix();
   G.camBase = computeCameraBase();
@@ -60,6 +67,7 @@ function triggerGameOver() {
 }
 
 function enterRoom(roomNum) {
+  G.roomFadeAlpha = 0.85;
   G.run.room = roomNum;
   const biome = getCurrentBiome();
   const isBossRoom = roomNum >= biome.rooms;
@@ -150,6 +158,64 @@ function advanceAfterCard() {
   enterRoom(G.run.room + 1);
 }
 
+function initStudioIBL() {
+  if (!G.renderer || !G.scene || typeof THREE.PMREMGenerator !== 'function') return;
+  try {
+    const pmrem = new THREE.PMREMGenerator(G.renderer);
+    pmrem.compileCubemapShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x161e32);
+    const addCard = (col, x, y, z, sx, sy, sz) => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(sx, sy, sz),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      m.position.set(x, y, z);
+      envScene.add(m);
+    };
+    // Studijiniai HDRI šviesos skydai (auksinis key, žydras sky, violetinis rim, šiltas bounce)
+    addCard(0xfff0d0,  8,  11,  6,  9, 0.4, 9);
+    addCard(0x7ab4ff, -9,  10, -6,  9, 0.4, 9);
+    addCard(0xb388ff,  0,   6, -12, 12, 6, 0.4);
+    addCard(0x3a2a20,  0, -10,  0,  16, 0.4, 16);
+    const rt = pmrem.fromScene(envScene, 0.045);
+    G.scene.environment = rt.texture;
+    G.envRT = rt;
+    pmrem.dispose();
+  } catch (e) {}
+}
+
+function initPostProcessing() {
+  if (!G.renderer || !G.scene || !G.camera) return;
+  if (typeof THREE.EffectComposer !== 'function' || typeof THREE.RenderPass !== 'function' || typeof THREE.UnrealBloomPass !== 'function') return;
+  try {
+    const composer = new THREE.EffectComposer(G.renderer);
+    composer.setPixelRatio(Math.min(G.DPR, 1.5));
+    composer.setSize(G.W, G.H);
+
+    const renderPass = new THREE.RenderPass(G.scene, G.camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new THREE.UnrealBloomPass(
+      new THREE.Vector2(Math.round(G.W * 0.5), Math.round(G.H * 0.5)),
+      0.38,  // strength: švelnus šiuolaikinis HDR švytėjimas be perdegimo
+      0.55,  // radius
+      0.76   // threshold: švyti tik ugnis, magija, žaibai, portalas ir brangakmeniai
+    );
+    composer.addPass(bloomPass);
+
+    if (typeof THREE.ShaderPass === 'function' && THREE.GammaCorrectionShader) {
+      const gammaPass = new THREE.ShaderPass(THREE.GammaCorrectionShader);
+      composer.addPass(gammaPass);
+    }
+
+    G.composer = composer;
+    G.bloomPass = bloomPass;
+  } catch (e) {
+    G.composer = null;
+  }
+}
+
 function init3D() {
   initSharedResources();
 
@@ -163,8 +229,8 @@ function init3D() {
   G.renderer.outputEncoding = THREE.sRGBEncoding;
 
   G.scene = new THREE.Scene();
-  G.scene.background = new THREE.Color(0x0e1226);
-  G.scene.fog = new THREE.Fog(0x0e1226, 48, 88);
+  G.scene.background = new THREE.Color(0x090c18);
+  G.scene.fog = new THREE.FogExp2(0x090c18, 0.016);
 
   G.camera = new THREE.PerspectiveCamera(48, G.W / G.H, 0.1, 150);
   G.camBase = computeCameraBase();
@@ -225,7 +291,20 @@ function init3D() {
     G.floorAOMesh = aoMesh;
   }
 
-  // Išorinės kambario sienos + dekoratyvinis viršutinis akmens apvadas
+  // Gylio bedugnės pamatas po arena (Abyss Citadel Skirt — kad arena stovėtų virš gilios prarajos!)
+  const abyssH = 8.5;
+  const abyssMat = new THREE.MeshStandardMaterial({
+    map: SHARED.wallTex, bumpMap: floorBump, bumpScale: 0.06,
+    color: 0x1b2133, roughness: 0.90, metalness: 0.08,
+  });
+  G.abyssMat = abyssMat;
+  const abyssMesh = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W + 1.35, abyssH, ROOM_H + 1.35), abyssMat);
+  abyssMesh.position.set(0, -abyssH / 2 - 0.02, 0);
+  abyssMesh.receiveShadow = true;
+  G.scene.add(abyssMesh);
+
+  // Atsarginės išorinės sienos (automatiškai pakeičiamos tikrais 3D KayKit akmens moduliais kai užsikrauna!)
+  G.outerFallbackWalls = [];
   const wallH = 1.6, wallT = 0.55;
   const outerWalls = [
     { w: ROOM_W + wallT * 2, h: wallH, d: wallT, x: 0, z: -ROOM_H / 2 - wallT / 2 },
@@ -242,6 +321,7 @@ function init3D() {
     cap.position.set(w.x, wallH + 0.07, w.z);
     cap.receiveShadow = true;
     G.scene.add(cap);
+    G.outerFallbackWalls.push(m, cap);
   }
 
   buildArenaTorches();
@@ -254,6 +334,8 @@ function init3D() {
   initJoystick();
   initUIInput();
 
+  initStudioIBL();
+  initPostProcessing();
   if (typeof applyBiomeTheme === 'function') applyBiomeTheme(getCurrentBiome());
   if (typeof loadAllAssets === 'function') loadAllAssets();
 }
@@ -297,7 +379,12 @@ function loop(now) {
   lastTime = now;
   try {
     update(dt);
-    G.renderer.render(G.scene, G.camera);
+    if (G.roomFadeAlpha > 0) G.roomFadeAlpha = Math.max(0, G.roomFadeAlpha - dt * 2.8);
+    if (G.gfxUltra !== false && G.composer) {
+      G.composer.render();
+    } else {
+      G.renderer.render(G.scene, G.camera);
+    }
     drawHUD();
   } catch (err) {
     showError(err.message || err);

@@ -24,6 +24,10 @@ const KAYKIT_FILES = [
   'skel_minion',
   'pillar',
   'wall_seg',
+  'wall_half',
+  'wall_corner',
+  'wall_arched',
+  'foundation',
   'portal_arch',
   'torch',
   'pillar_dec',
@@ -37,6 +41,8 @@ const KAYKIT_FILES = [
   'chest_gold',
   'torch_wall',
   'candles',
+  'arrow',
+  'coin_stack',
 ];
 
 const QUATERNIUS_FILES = [
@@ -49,19 +55,27 @@ const QUATERNIUS_FILES = [
   'crab',
 ];
 
-// Visi 18 monstrų + 10 bosų + Herojus priskirti profesionaliems animuotiems CC0 modeliams!
+const KAYKIT_ALL_WEAPONS = [
+  'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable',
+  '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug',
+  '1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
+  'Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff',
+];
+
+// Visi 18 monstrų + 10 bosų + Herojus priskirti profesionaliems animuotiems CC0 modeliams
+// su tiksliais ginklais (be persidengiančių skydų ar kardų rankose)!
 const KAYKIT_CHAR_MAP = {
-  // Herojus
-  player_archer:  { key: 'kk_hero_rogue',   scale: 0.62, tint: null,     emissive: null },
+  // Herojus — laiko tik tvarkingą 2H arbaletą priekyje!
+  player_archer:  { key: 'kk_hero_rogue',   scale: 0.62, tint: null,     emissive: null,     keepWeapons: ['2H_Crossbow'] },
   // 18 monstrų
   skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: null,     emissive: null },
   spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x263238, emissive: 0x76ff03 },
   imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0xd50000, emissive: 0xff3d00, rotY: -Math.PI / 2 },
-  fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xff6d00, emissive: 0xff3d00 },
-  lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0xbf360c, emissive: 0xff5722 },
+  fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xff6d00, emissive: 0xff3d00, keepWeapons: ['1H_Wand'] },
+  lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0xbf360c, emissive: 0xff5722, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
   ember_mage:     { key: 'kk_skel_mage',    scale: 0.58, tint: 0xff8a65, emissive: 0xff5722 },
-  magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4e342e, emissive: 0xff3d00 },
-  ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x4fc3f7, emissive: 0x00b0ff },
+  magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4e342e, emissive: 0xff3d00, keepWeapons: ['1H_Sword', 'Spike_Shield'] },
+  ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x4fc3f7, emissive: 0x00b0ff, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
   frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x80deea, emissive: 0x00e5ff, rotY: -Math.PI / 2 },
   cryo_archer:    { key: 'kk_skel_rogue',   scale: 0.58, tint: 0x80deea, emissive: 0x00b0ff },
   blizzard_orb:   { key: 'qt_slime_eye',    scale: 0.42, tint: 0x80d8ff, emissive: 0x00e5ff },
@@ -74,13 +88,13 @@ const KAYKIT_CHAR_MAP = {
   void_assassin:  { key: 'kk_skel_rogue',   scale: 0.60, tint: 0x9575cd, emissive: 0x7c4dff },
   // 10 bosų
   bone_king:      { key: 'kk_skel_warrior', scale: 1.05, tint: 0xfff8e1, emissive: 0xffd54f },
-  magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0xd84315, emissive: 0xff5722 },
-  ice_titan:      { key: 'kk_barbarian',    scale: 1.10, tint: 0x29b6f6, emissive: 0x00e5ff },
-  thorn_queen:    { key: 'kk_mage',         scale: 1.06, tint: 0x2e7d32, emissive: 0xe040fb },
-  void_overlord:  { key: 'kk_mage',         scale: 1.10, tint: 0x311b92, emissive: 0x7c4dff },
+  magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0xd84315, emissive: 0xff5722, keepWeapons: ['2H_Axe'] },
+  ice_titan:      { key: 'kk_barbarian',    scale: 1.10, tint: 0x29b6f6, emissive: 0x00e5ff, keepWeapons: ['2H_Axe'] },
+  thorn_queen:    { key: 'kk_mage',         scale: 1.06, tint: 0x2e7d32, emissive: 0xe040fb, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
+  void_overlord:  { key: 'kk_mage',         scale: 1.10, tint: 0x311b92, emissive: 0x7c4dff, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
   sand_pharaoh:   { key: 'kk_skel_mage',    scale: 1.06, tint: 0xffe082, emissive: 0xffb300 },
   plague_hydra:   { key: 'qt_snake',        scale: 0.96, tint: 0x33691e, emissive: 0x76ff03 },
-  storm_warden:   { key: 'kk_knight',       scale: 1.08, tint: 0x0288d1, emissive: 0x00e5ff },
+  storm_warden:   { key: 'kk_knight',       scale: 1.08, tint: 0x0288d1, emissive: 0x00e5ff, keepWeapons: ['2H_Sword'] },
   blood_lord:     { key: 'kk_skel_warrior', scale: 1.08, tint: 0xef5350, emissive: 0xd50000 },
   astral_emperor: { key: 'kk_skel_mage',    scale: 1.12, tint: 0xe1bee7, emissive: 0xffd54f },
 };
@@ -155,10 +169,21 @@ function loadAllAssets() {
   ASSETS.loaded = true;
 }
 
-function cloneDungeonProp(propName) {
+function cloneDungeonProp(propName, tintHex, tintStrength) {
   const src = ASSETS.models['kk_' + propName];
   if (!src) return null;
-  return src.clone(true);
+  const cl = src.clone(true);
+  if (tintHex != null) {
+    const tc = new THREE.Color(tintHex);
+    const k = tintStrength != null ? tintStrength : 0.42;
+    cl.traverse((o) => {
+      if (o.isMesh && o.material) {
+        o.material = o.material.clone();
+        if (o.material.color) o.material.color.lerp(tc, k);
+      }
+    });
+  }
+  return cl;
 }
 
 function cloneAnimatedCharacter(entityKey) {
@@ -174,6 +199,15 @@ function cloneAnimatedCharacter(entityKey) {
 
   clone.scale.setScalar(cfg.scale);
   if (cfg.rotY) clone.rotation.y = cfg.rotY;
+
+  // Paslepiam nenaudojamus ginklų/skydų mazgus, kad kiekvienas veikėjas laikytų tik savo ginklą!
+  if (cfg.keepWeapons) {
+    clone.traverse((o) => {
+      if (o.name && KAYKIT_ALL_WEAPONS.indexOf(o.name) !== -1) {
+        o.visible = cfg.keepWeapons.indexOf(o.name) !== -1;
+      }
+    });
+  }
 
   if (cfg.tint || cfg.emissive) {
     clone.traverse((o) => {

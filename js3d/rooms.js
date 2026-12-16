@@ -166,6 +166,53 @@ function rebuildArenaDecorations() {
   const hh = ROOM_H / 2;
   const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
   const bannerKey = getBiomeBannerKey(biome);
+  const wTint = (biome && biome.wallColor) ? biome.wallColor : null;
+
+  // 0) Modulinės tikros 3D KayKit išorinės sienos (be jokio guminio tampymo, nudažytos biomo akmens spalva!)
+  const hasWallSeg = !!(typeof ASSETS !== 'undefined' && ASSETS.models && ASSETS.models.kk_wall_seg);
+  if (hasWallSeg) {
+    if (G.outerFallbackWalls) {
+      for (const fw of G.outerFallbackWalls) fw.visible = false;
+    }
+    // Kairė ir dešinė sienos: 10 modulių po 2m (z = -9 .. +9)
+    for (let i = 0; i < 10; i++) {
+      const wz = -9 + i * 2;
+      const propKey = (i % 3 === 1 && ASSETS.models.kk_wall_arched) ? 'wall_arched' : 'wall_seg';
+      const wl = cloneDungeonProp(propKey, wTint, 0.36);
+      if (wl) {
+        wl.position.set(-hw - 0.28, 0, wz);
+        wl.rotation.y = Math.PI / 2;
+        wl.scale.set(0.50, 0.44, 0.55);
+        grp.add(wl);
+      }
+      const wr = cloneDungeonProp(propKey, wTint, 0.36);
+      if (wr) {
+        wr.position.set(hw + 0.28, 0, wz);
+        wr.rotation.y = -Math.PI / 2;
+        wr.scale.set(0.50, 0.44, 0.55);
+        grp.add(wr);
+      }
+    }
+    // Apatinė siena: 7 moduliai po 2m (x = -6 .. +6)
+    for (let i = 0; i < 7; i++) {
+      const wx = -6 + i * 2;
+      const wb = cloneDungeonProp('wall_seg', wTint, 0.36);
+      if (wb) {
+        wb.position.set(wx, 0, hh + 0.28);
+        wb.scale.set(0.50, 0.44, 0.55);
+        grp.add(wb);
+      }
+    }
+    // Viršutinė siena: 6 moduliai po 2m (paliekam centrą portalui x ∈ [-1.3, 1.3])
+    for (const wx of [-6, -4, -2.15, 2.15, 4, 6]) {
+      const wt = cloneDungeonProp('wall_seg', wTint, 0.36);
+      if (wt) {
+        wt.position.set(wx, 0, -hh - 0.28);
+        wt.scale.set(0.48, 0.44, 0.55);
+        grp.add(wt);
+      }
+    }
+  }
 
   // 1) 4 kampiniai dekoruoti akmeniniai bokšteliai (pillar_dec)
   const corners = [
@@ -175,7 +222,7 @@ function rebuildArenaDecorations() {
     [ hw + 0.34,  hh + 0.34],
   ];
   for (const [cx, cz] of corners) {
-    const p = cloneDungeonProp('pillar_dec') || cloneDungeonProp('pillar');
+    const p = cloneDungeonProp('pillar_dec', wTint, 0.34) || cloneDungeonProp('pillar', wTint, 0.34);
     if (p) {
       p.position.set(cx, 0, cz);
       p.scale.set(0.62, 0.72, 0.62);
@@ -189,7 +236,7 @@ function rebuildArenaDecorations() {
     [-hw - 0.34,  3.2], [ hw + 0.34,  3.2],
   ];
   for (const [bx, bz] of sideButtresses) {
-    const p = cloneDungeonProp('pillar');
+    const p = cloneDungeonProp('pillar', wTint, 0.34);
     if (p) {
       p.position.set(bx, 0, bz);
       p.scale.set(0.50, 0.56, 0.50);
@@ -283,6 +330,9 @@ function buildArenaTorches() {
 }
 
 function updateArenaAtmosphere(dt, t) {
+  if (SHARED.liquidShaderMat && SHARED.liquidShaderMat.uniforms) {
+    SHARED.liquidShaderMat.uniforms.uTime.value = t;
+  }
   if (SHARED.waterTex) {
     SHARED.waterTex.offset.x = (t * 0.16) % 1;
     SHARED.waterTex.offset.y = (t * 0.10) % 1;
@@ -386,6 +436,12 @@ function upgradePortalArchWithKayKit() {
   }
   arch.scale.set(0.88, 0.82, 0.85);
   arch.position.set(0, 0, -0.05);
+  arch.traverse((o) => {
+    if (o.name === 'wall_doorway_door') {
+      G.portalGroup.userData.kkDoor = o;
+      o.visible = !G.portalOpen;
+    }
+  });
   G.portalGroup.add(arch);
   G.portalGroup.userData.kkArch = arch;
 }
@@ -410,7 +466,12 @@ function setPortalOpen(open) {
   G.portalRing.visible = open;
   if (G.portalGroup.userData.innerRing) G.portalGroup.userData.innerRing.visible = open;
   if (G.portalGroup.userData.portalGlow) G.portalGroup.userData.portalGlow.visible = open;
-  G.portalGroup.userData.closedDoor.visible = !open;
+  if (G.portalGroup.userData.kkDoor) {
+    G.portalGroup.userData.kkDoor.visible = !open;
+    G.portalGroup.userData.closedDoor.visible = false;
+  } else {
+    G.portalGroup.userData.closedDoor.visible = !open;
+  }
   G.portalLight.intensity = open ? 2.2 : 0;
   if (open) {
     spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 22, 4.8);
@@ -786,48 +847,77 @@ function clearRoomMeshes() {
 }
 
 function buildRoomMeshes(content) {
+  const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  const wTint = (biome && biome.wallColor) ? biome.wallColor : null;
+
   for (const c of content.walls) {
     const isSquarePillar = c.w <= 1.5 && c.d <= 1.5;
-    const kkPillar = (isSquarePillar && typeof cloneDungeonProp === 'function') ? cloneDungeonProp('pillar') : null;
-    const kkWall = (!kkPillar && typeof cloneDungeonProp === 'function') ? cloneDungeonProp('wall_seg') : null;
-    const glb = (!kkPillar && !kkWall && typeof cloneAssetModel === 'function') ? cloneAssetModel('wall_pillar') : null;
-    let m;
-    if (kkPillar) {
-      m = kkPillar;
-      m.scale.set(c.w * 0.55, 0.52, c.d * 0.55);
+    if (isSquarePillar && typeof cloneDungeonProp === 'function' && ASSETS.models.kk_pillar_dec) {
+      const m = cloneDungeonProp('pillar_dec', wTint, 0.38);
+      m.scale.set(c.w * 0.52, 0.46, c.d * 0.52);
       m.position.set(c.x, 0, c.z);
-    } else if (kkWall) {
-      m = kkWall;
-      if (c.w >= c.d) {
-        m.scale.set(c.w / 4.0, 0.34, Math.max(0.65, c.d));
-      } else {
-        m.rotation.y = Math.PI / 2;
-        m.scale.set(c.d / 4.0, 0.34, Math.max(0.65, c.w));
+      if (typeof attachContactShadow === 'function') attachContactShadow(m, 2.2);
+      G.scene.add(m);
+      G.wallMeshes.push(m);
+    } else if (typeof cloneDungeonProp === 'function' && ASSETS.models.kk_wall_seg) {
+      // Modulinė siena iš neištampytų 3D akmens blokų + galinių kolonų!
+      const grp = new THREE.Group();
+      grp.position.set(c.x, 0, c.z);
+      const horiz = c.w >= c.d;
+      const len = horiz ? c.w : c.d;
+      const thick = horiz ? c.d : c.w;
+      const nSeg = Math.max(1, Math.round(len / 1.8));
+      const segLen = len / nSeg;
+      for (let i = 0; i < nSeg; i++) {
+        const seg = cloneDungeonProp('wall_seg', wTint, 0.38);
+        const off = -len / 2 + (i + 0.5) * segLen;
+        seg.scale.set(segLen / 4.0, 0.34, Math.max(0.58, thick * 0.92));
+        if (horiz) {
+          seg.position.set(off, 0, 0);
+        } else {
+          seg.rotation.y = Math.PI / 2;
+          seg.position.set(0, 0, off);
+        }
+        grp.add(seg);
       }
-      m.position.set(c.x, 0, c.z);
-    } else if (glb) {
-      m = glb;
-      m.scale.set(c.w, 1.2, c.d);
-      m.position.set(c.x, 0, c.z);
+      // Galinės kolonos tvirtam 3D užbaigimui
+      if (ASSETS.models.kk_pillar) {
+        for (const sgn of [-1, 1]) {
+          const cap = cloneDungeonProp('pillar', wTint, 0.34);
+          cap.scale.set(0.32, 0.37, 0.32);
+          if (horiz) cap.position.set(sgn * (len / 2 - 0.08), 0, 0);
+          else cap.position.set(0, 0, sgn * (len / 2 - 0.08));
+          grp.add(cap);
+        }
+      }
+      G.scene.add(grp);
+      G.wallMeshes.push(grp);
     } else {
-      m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), SHARED.wallMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, 1.2, c.d), SHARED.wallMat);
       m.position.set(c.x, 0.6, c.z);
       m.castShadow = true; m.receiveShadow = true;
+      G.scene.add(m);
+      G.wallMeshes.push(m);
     }
-    G.scene.add(m);
-    G.wallMeshes.push(m);
   }
   for (const w of content.waters) {
-    // Ryškus įgilintas akmens bortelis aplink vandens / ledo / lavos baseiną
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.24, 0.14, w.d + 0.24), SHARED.wallTrimMat);
-    rim.position.set(w.x, 0.02, w.z);
+    // Įgilintas akmens bortelis + tamsus baseino dugnas gylio iliuzijai + GLSL banguojantis skystis!
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.28, 0.16, w.d + 0.28), SHARED.wallTrimMat);
+    rim.position.set(w.x, 0.025, w.z);
     rim.receiveShadow = true;
     G.scene.add(rim);
     G.waterMeshes.push(rim);
 
-    const wg = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.d), SHARED.waterMat);
+    const basin = new THREE.Mesh(new THREE.PlaneGeometry(w.w + 0.02, w.d + 0.02), SHARED.liquidBasinMat || SHARED.wallMat);
+    basin.rotation.x = -Math.PI / 2;
+    basin.position.set(w.x, 0.106, w.z);
+    G.scene.add(basin);
+    G.waterMeshes.push(basin);
+
+    const liqMat = (G.gfxUltra !== false && SHARED.liquidShaderMat) ? SHARED.liquidShaderMat : SHARED.waterMat;
+    const wg = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.d), liqMat);
     wg.rotation.x = -Math.PI / 2;
-    wg.position.set(w.x, 0.095, w.z);
+    wg.position.set(w.x, 0.114, w.z);
     G.scene.add(wg);
     G.waterMeshes.push(wg);
   }

@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.29';
+const GAME_VERSION = 'v1.30';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -243,7 +243,7 @@ function initSharedResources() {
   SHARED.meteorRingVoidMat = new THREE.MeshBasicMaterial({ color: 0xb388ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 
   // FX / Spawn / Taikinys / Monetos / Portalas
-  SHARED.particleGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  SHARED.particleGeo = new THREE.IcosahedronGeometry(0.085, 0);
   SHARED.spawnRingGeo = new THREE.RingGeometry(0.42, 0.56, 24);
   SHARED.spawnBarGeo = new THREE.PlaneGeometry(0.68, 0.11);
   SHARED.spawnMat = new THREE.MeshBasicMaterial({
@@ -253,6 +253,10 @@ function initSharedResources() {
   SHARED.targetRingMat = new THREE.MeshBasicMaterial({
     color: 0xffeb3b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
   });
+  if (typeof createLiquidShaderMaterial === 'function') {
+    SHARED.liquidShaderMat = createLiquidShaderMaterial();
+  }
+  SHARED.liquidBasinMat = new THREE.MeshStandardMaterial({ color: 0x05080f, roughness: 0.95 });
   if (typeof makeGlowSpriteTexture === 'function') {
     SHARED.glowTex = makeGlowSpriteTexture();
   }
@@ -275,10 +279,11 @@ function initSharedResources() {
   SHARED.telegraphMat = new THREE.MeshBasicMaterial({
     color: 0xff1744, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false,
   });
-  SHARED.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
+  SHARED.coinGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.068, 18);
   SHARED.coinMat = new THREE.MeshStandardMaterial({
-    color: 0xffd54f, emissive: 0xffa000, emissiveIntensity: 0.45, metalness: 0.7, roughness: 0.25,
+    color: 0xffe066, emissive: 0xffa000, emissiveIntensity: 0.38, metalness: 0.92, roughness: 0.16,
   });
+  SHARED.coinRimGeo = new THREE.TorusGeometry(0.18, 0.032, 6, 18);
   SHARED.portalStoneMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.85 });
   SHARED.portalVortexMat = new THREE.MeshBasicMaterial({
     color: 0x00e5ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide,

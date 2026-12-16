@@ -337,3 +337,79 @@ function makeFloorAOTexture() {
 
   return new THREE.CanvasTexture(c);
 }
+
+/* ---------- Šiuolaikinis GLSL Vandens / Lavos / Ledo / Rūgšties Shaderis ---------- */
+function createLiquidShaderMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime:      { value: 0 },
+      uDeepColor: { value: new THREE.Color(0x062b52) },
+      uMidColor:  { value: new THREE.Color(0x0288d1) },
+      uFoamColor: { value: new THREE.Color(0xb3e5fc) },
+      uMode:      { value: 0.0 }, // 0=vanduo, 1=lava, 2=ledas, 3=nuodai/magija
+    },
+    vertexShader: [
+      'varying vec2 vUv;',
+      'varying vec3 vWorldPos;',
+      'void main() {',
+      '  vUv = uv;',
+      '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+      '  vWorldPos = wp.xyz;',
+      '  gl_Position = projectionMatrix * viewMatrix * wp;',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float uTime;',
+      'uniform vec3 uDeepColor;',
+      'uniform vec3 uMidColor;',
+      'uniform vec3 uFoamColor;',
+      'uniform float uMode;',
+      'varying vec2 vUv;',
+      'varying vec3 vWorldPos;',
+      '',
+      'float hash(vec2 p) {',
+      '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);',
+      '}',
+      'float noise(vec2 p) {',
+      '  vec2 i = floor(p);',
+      '  vec2 f = fract(p);',
+      '  f = f * f * (3.0 - 2.0 * f);',
+      '  float a = hash(i);',
+      '  float b = hash(i + vec2(1.0, 0.0));',
+      '  float c = hash(i + vec2(0.0, 1.0));',
+      '  float d = hash(i + vec2(1.0, 1.0));',
+      '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
+      '}',
+      'void main() {',
+      '  vec2 wp = vWorldPos.xz * 1.35;',
+      '  float spd = (uMode > 1.5 && uMode < 2.5) ? 0.22 : 0.85;',
+      '  float n1 = noise(wp * 1.4 + vec2(uTime * 0.45 * spd, -uTime * 0.32 * spd));',
+      '  float n2 = noise(wp * 2.6 - vec2(uTime * 0.38 * spd, uTime * 0.52 * spd));',
+      '  float wave = n1 * 0.55 + n2 * 0.45;',
+      '',
+      '  // Caustic šviesos tinklas',
+      '  float caustic = smoothstep(0.56, 0.84, wave) * 0.75;',
+      '  float sparkle = smoothstep(0.82, 0.96, n1 * n2 * 1.65);',
+      '',
+      '  vec3 col = mix(uDeepColor, uMidColor, smoothstep(0.18, 0.78, wave));',
+      '  col = mix(col, uFoamColor, caustic * 0.65 + sparkle * 0.85);',
+      '',
+      '  // Kranto putos / karštos lavos krašto efektas palei baseino briaunas',
+      '  vec2 edgeDist = min(vUv, 1.0 - vUv);',
+      '  float dEdge = min(edgeDist.x, edgeDist.y);',
+      '  float shoreWave = dEdge + (n2 - 0.5) * 0.045;',
+      '  float foam = 1.0 - smoothstep(0.015, 0.085, shoreWave);',
+      '  col = mix(col, uFoamColor * (uMode > 0.5 && uMode < 1.5 ? 1.45 : 1.15), foam * 0.88);',
+      '',
+      '  // Lavos ar magijos papildomas HDR švytėjimas (kad UnrealBloomPass gražiai švytėtų!)',
+      '  if (uMode > 0.5 && uMode < 1.5) {',
+      '    col *= 1.25;',
+      '  }',
+      '  float alpha = (uMode > 1.5 && uMode < 2.5) ? 0.94 : (0.86 + foam * 0.12);',
+      '  gl_FragColor = vec4(col, alpha);',
+      '}'
+    ].join('\n'),
+  });
+}

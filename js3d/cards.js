@@ -356,10 +356,11 @@ function drawCardsOverlay() {
     ctx.stroke();
 
     // rarity badge
-    ctx.font = 'bold ' + Math.round(Math.min(cw * 0.07, 13)) + 'px system-ui, sans-serif';
+    const cFont = "'Fredoka','Outfit',system-ui,sans-serif";
+    ctx.font = '700 ' + Math.round(Math.min(cw * 0.07, 13)) + 'px ' + cFont;
     ctx.fillStyle = color;
     ctx.textAlign = 'left';
-    ctx.fillText(card.rarity.toUpperCase(), x + 14, y + 18);
+    ctx.fillText(card.rarity.toUpperCase(), x + 14, y + 19);
 
     // icon
     ctx.textAlign = 'center';
@@ -368,13 +369,13 @@ function drawCardsOverlay() {
     ctx.fillText(card.icon, x + cw / 2, y + ch * (narrow ? 0.32 : 0.28));
 
     // name
-    ctx.font = 'bold ' + Math.round(Math.min(cw * 0.1, 20)) + 'px system-ui, sans-serif';
+    ctx.font = '700 ' + Math.round(Math.min(cw * 0.1, 20)) + 'px ' + cFont;
     ctx.fillStyle = '#ffffff';
     ctx.fillText(card.name, x + cw / 2, y + ch * (narrow ? 0.58 : 0.55));
 
     // description
-    ctx.font = Math.round(Math.min(cw * 0.075, 15)) + 'px system-ui, sans-serif';
-    ctx.fillStyle = '#b8c0d8';
+    ctx.font = '600 ' + Math.round(Math.min(cw * 0.075, 15)) + 'px ' + cFont;
+    ctx.fillStyle = '#c5d0e6';
     ctx.fillText(card.desc, x + cw / 2, y + ch * (narrow ? 0.8 : 0.72));
 
     // register tap target

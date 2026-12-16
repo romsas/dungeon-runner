@@ -31,17 +31,32 @@ function buyMetaUpgrade(key) {
 
 function spawnCoins(x, z, count) {
   for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
-    m.rotation.x = Math.PI / 2;
-    m.position.set(x, 0.45, z);
-    G.scene.add(m);
+    const grp = new THREE.Group();
+    const disc = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
+    disc.rotation.x = Math.PI / 2;
+    disc.castShadow = true;
+    grp.add(disc);
+    if (SHARED.coinRimGeo) {
+      const rim = new THREE.Mesh(SHARED.coinRimGeo, SHARED.coinMat);
+      grp.add(rim);
+    }
+    if (G.gfxUltra !== false && SHARED.glowTex) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: SHARED.glowTex, color: 0xffd54f, transparent: true, opacity: 0.45,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      sp.scale.set(0.65, 0.65, 1);
+      grp.add(sp);
+    }
+    grp.position.set(x, 0.45, z);
+    G.scene.add(grp);
     const ang = Math.random() * Math.PI * 2;
     const spd = 1.8 + Math.random() * 2.2;
     G.coins3D.push({
-      mesh: m,
+      mesh: grp,
       x, y: 0.45, z,
       vx: Math.cos(ang) * spd,
-      vy: 3.2 + Math.random() * 1.5,
+      vy: 3.4 + Math.random() * 1.6,
       vz: Math.sin(ang) * spd,
       val: 1,
       age: 0,
@@ -59,7 +74,7 @@ function updateCoins(dt) {
   for (let i = G.coins3D.length - 1; i >= 0; i--) {
     const c = G.coins3D[i];
     c.age += dt;
-    c.mesh.rotation.z += 5 * dt;
+    c.mesh.rotation.y += 4.8 * dt;
 
     if (c.y > 0.25 || c.vy > 0) {
       c.vy -= 11 * dt;
@@ -85,11 +100,12 @@ function updateCoins(dt) {
 
     c.mesh.position.set(c.x, c.y + Math.sin(c.age * 5) * 0.05, c.z);
 
-    if (c.age > 0.2 && d < 0.75) {
+    if (c.age > 0.2 && d < 0.78) {
       G.scene.remove(c.mesh);
       G.coins3D.splice(i, 1);
       G.run.goldEarned += c.val;
       G.save.gold += c.val;
+      if (typeof spawnParticles === 'function') spawnParticles(c.x, 0.4, c.z, 0xffe066, 4, 2.2);
       if (typeof SFX !== 'undefined') SFX.coin();
       spawnFloatingText(G.playerPos.x, 1.4, G.playerPos.z, '+1 🪙', '#ffd54f', 0.85);
     }

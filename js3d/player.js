@@ -206,13 +206,17 @@ function buildPlayer3D() {
   // Minkštas kontaktinis šešėlis po Herojumi
   if (typeof attachContactShadow === 'function') {
     const sh = attachContactShadow(player3D, 0.96);
-    if (sh) sh.position.y = -0.205;
+    if (sh) {
+      sh.position.y = -0.205;
+      sh.userData.keepOnHeroSwap = true;
+    }
   }
   // Energijos skydo burbulas ir grindų žiedas (matomas tik kai Shield > 0)
   if (SHARED.shieldBubbleGeo && SHARED.shieldBubbleMat) {
     const sb = new THREE.Mesh(SHARED.shieldBubbleGeo, SHARED.shieldBubbleMat);
     sb.position.y = 0.68;
     sb.visible = false;
+    sb.userData.keepOnHeroSwap = true;
     player3D.add(sb);
     player3D.userData.shieldBubble = sb;
   }
@@ -221,6 +225,7 @@ function buildPlayer3D() {
     sr.rotation.x = -Math.PI / 2;
     sr.position.y = -0.19;
     sr.visible = false;
+    sr.userData.keepOnHeroSwap = true;
     player3D.add(sr);
     player3D.userData.shieldRing = sr;
   }
@@ -479,23 +484,15 @@ function updatePlayer(dt, t) {
 
   G.player3D.position.y = anim.baseY + bobT;
 
-  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis — perjungiam į jį!
+  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis ir 2H_Crossbow — perjungiam į jį!
   if (!G.player3D.userData.kkHero && typeof cloneAnimatedCharacter === 'function') {
     const kk = cloneAnimatedCharacter('player_archer');
     if (kk) {
       for (const ch of G.player3D.children) {
-        if (!ch.isLight) ch.visible = false;
+        if (!ch.isLight && !ch.userData.keepOnHeroSwap) ch.visible = false;
       }
       kk.root.position.y = -anim.baseY;
       G.player3D.add(kk.root);
-      // Švytintis energijos lankas priekyje (+Z)
-      const bow = new THREE.Mesh(
-        new THREE.TorusGeometry(0.32, 0.03, 6, 14, Math.PI * 1.15),
-        SHARED.arrowTipMat
-      );
-      bow.position.set(0.18, 0.65, 0.42);
-      bow.rotation.set(0, Math.PI / 2, -Math.PI * 0.58);
-      G.player3D.add(bow);
       G.player3D.userData.kkHero = kk;
       G.player3D.userData.kkLastShoot = -10;
     }

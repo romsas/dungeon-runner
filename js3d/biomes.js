@@ -195,6 +195,31 @@ function applyBiomeTheme(biome) {
       SHARED.waterMat.emissiveIntensity = 0.50;
     }
   }
+  if (SHARED && SHARED.liquidShaderMat && SHARED.liquidShaderMat.uniforms) {
+    const u = SHARED.liquidShaderMat.uniforms;
+    const mid = new THREE.Color(biome.waterColor);
+    const deep = mid.clone().multiplyScalar(0.28);
+    const foam = mid.clone().lerp(new THREE.Color(0xffffff), biome.id === 'fire' ? 0.65 : 0.72);
+    if (biome.id === 'fire') {
+      deep.setHex(0x4a0e04);
+      foam.setHex(0xffe066);
+      u.uMode.value = 1.0; // lava
+    } else if (biome.id === 'ice' || biome.id === 'storm') {
+      deep.setHex(0x0a3854);
+      foam.setHex(0xe0f7fa);
+      u.uMode.value = biome.id === 'ice' ? 2.0 : 0.0;
+    } else if (biome.id === 'swamp' || biome.id === 'void' || biome.id === 'astral' || biome.id === 'crypt') {
+      u.uMode.value = 1.0; // švelniai švytintis HDR skystis
+    } else {
+      u.uMode.value = 0.0;
+    }
+    u.uDeepColor.value.copy(deep);
+    u.uMidColor.value.copy(mid);
+    u.uFoamColor.value.copy(foam);
+  }
+  if (G.abyssMat && G.abyssMat.color) {
+    G.abyssMat.color.setHex(biome.wallColor).multiplyScalar(0.52);
+  }
   if (G.torches && biome.accent) {
     const tc = new THREE.Color(biome.accent);
     for (const torch of G.torches) {
