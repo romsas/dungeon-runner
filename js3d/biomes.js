@@ -239,14 +239,19 @@ function applyBiomeTheme(biome) {
     var mat = G.floorMesh.material;
     if (typeof getBiomeFloorTextures === 'function') {
       var pack = getBiomeFloorTextures(biome);
+      var maxAniso = (G.renderer && G.renderer.capabilities) ? Math.min(4, G.renderer.capabilities.getMaxAnisotropy()) : 1;
+      if (pack.map) pack.map.anisotropy = maxAniso;
       mat.map = pack.map;
       mat.bumpMap = pack.bumpMap;
+      mat.bumpScale = 0.028;
       mat.emissiveMap = pack.emissiveMap || null;
       mat.emissive = new THREE.Color(pack.emissiveMap ? 0xffffff : 0x000000);
       mat.emissiveIntensity = pack.emissiveIntensity || 0;
       mat.userData.baseEmissive = pack.emissiveIntensity || 0;
-      mat.roughness = pack.roughness;
-      mat.metalness = pack.metalness;
+      // Matinis akmuo be veidrodinio atspindžio slankiojimo!
+      mat.roughness = Math.max(0.84, pack.roughness);
+      mat.metalness = Math.min(0.05, pack.metalness);
+      mat.envMapIntensity = 0.0;
     } else {
       if (mat.map && typeof mat.map.dispose === 'function') {
         mat.map.dispose();

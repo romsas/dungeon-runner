@@ -901,16 +901,16 @@ function buildRoomMeshes(content) {
     }
   }
   for (const w of content.waters) {
-    // Įgilintas akmens bortelis + tamsus baseino dugnas gylio iliuzijai + GLSL banguojantis skystis!
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.28, 0.16, w.d + 0.28), SHARED.wallTrimMat);
-    rim.position.set(w.x, 0.025, w.z);
+    // Įgilintas akmens bortelis + tamsus baseino dugnas (su aiškiu tarpu be Z-fighting mirgėjimo!) + GLSL skystis
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.28, 0.11, w.d + 0.28), SHARED.wallTrimMat);
+    rim.position.set(w.x, 0.02, w.z);
     rim.receiveShadow = true;
     G.scene.add(rim);
     G.waterMeshes.push(rim);
 
     const basin = new THREE.Mesh(new THREE.PlaneGeometry(w.w + 0.02, w.d + 0.02), SHARED.liquidBasinMat || SHARED.wallMat);
     basin.rotation.x = -Math.PI / 2;
-    basin.position.set(w.x, 0.106, w.z);
+    basin.position.set(w.x, 0.092, w.z);
     G.scene.add(basin);
     G.waterMeshes.push(basin);
 

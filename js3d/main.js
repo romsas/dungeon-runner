@@ -164,21 +164,21 @@ function initStudioIBL() {
     const pmrem = new THREE.PMREMGenerator(G.renderer);
     pmrem.compileCubemapShader();
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x161e32);
-    const addCard = (col, x, y, z, sx, sy, sz) => {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(sx, sy, sz),
-        new THREE.MeshBasicMaterial({ color: col })
-      );
-      m.position.set(x, y, z);
-      envScene.add(m);
-    };
-    // Studijiniai HDRI šviesos skydai (auksinis key, žydras sky, violetinis rim, šiltas bounce)
-    addCard(0xfff0d0,  8,  11,  6,  9, 0.4, 9);
-    addCard(0x7ab4ff, -9,  10, -6,  9, 0.4, 9);
-    addCard(0xb388ff,  0,   6, -12, 12, 6, 0.4);
-    addCard(0x3a2a20,  0, -10,  0,  16, 0.4, 16);
-    const rt = pmrem.fromScene(envScene, 0.045);
+    // Tik švelnus išsklaidytas dangaus-žemės gradientas (JOKIŲ ryškių baltų „veidrodinių“ kvadratų virš grindų!)
+    envScene.background = new THREE.Color(0x1e2638);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x2c3854, side: THREE.BackSide })
+    );
+    envScene.add(dome);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshBasicMaterial({ color: 0x121016 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -6;
+    envScene.add(ground);
+    const rt = pmrem.fromScene(envScene, 0.14);
     G.scene.environment = rt.texture;
     G.envRT = rt;
     pmrem.dispose();
@@ -272,7 +272,8 @@ function init3D() {
   SHARED.waterMat.needsUpdate = true;
 
   const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex, bumpMap: floorBump, bumpScale: 0.065, roughness: 0.78, metalness: 0.14,
+    map: floorTex, bumpMap: floorBump, bumpScale: 0.028,
+    roughness: 0.90, metalness: 0.04, envMapIntensity: 0.0,
   });
   G.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), floorMat);
   G.floorMesh.rotation.x = -Math.PI / 2;
@@ -335,7 +336,6 @@ function init3D() {
   initUIInput();
 
   initStudioIBL();
-  initPostProcessing();
   if (typeof applyBiomeTheme === 'function') applyBiomeTheme(getCurrentBiome());
   if (typeof loadAllAssets === 'function') loadAllAssets();
 }
@@ -366,11 +366,12 @@ function update(dt) {
   updateFX(dt, t);
   if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(dt, t);
 
+  // Stabili kamera be „plaukiojančio veidrodžio“ poslinkio vaikštant (juda tik nuo kovos smūgių shake!)
   const sx = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const sz = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const cb = G.camBase || computeCameraBase();
-  G.camera.position.set(G.playerPos.x * 0.05 + sx, cb.y, cb.z + G.playerPos.z * 0.04 + sz);
-  G.camera.lookAt(G.playerPos.x * 0.04, 0, cb.lookZ);
+  G.camera.position.set(sx, cb.y, cb.z + sz);
+  G.camera.lookAt(0, 0, cb.lookZ);
 }
 
 let lastTime = performance.now();
@@ -380,11 +381,8 @@ function loop(now) {
   try {
     update(dt);
     if (G.roomFadeAlpha > 0) G.roomFadeAlpha = Math.max(0, G.roomFadeAlpha - dt * 2.8);
-    if (G.gfxUltra !== false && G.composer) {
-      G.composer.render();
-    } else {
-      G.renderer.render(G.scene, G.camera);
-    }
+    // Pilnas Retina DPR + iPhone aparatinis 4x MSAA (be post-processing mirgėjimo!)
+    G.renderer.render(G.scene, G.camera);
     drawHUD();
   } catch (err) {
     showError(err.message || err);
