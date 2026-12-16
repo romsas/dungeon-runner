@@ -24,7 +24,7 @@ function buyMetaUpgrade(key) {
   if (G.save.gold < cost) return false;
   G.save.gold -= cost;
   G.save.meta[key] = lv + 1;
-  persistSave(true);
+  persistSave();
   if (typeof SFX !== 'undefined') SFX.coin();
   return true;
 }
@@ -108,8 +108,6 @@ function updateCoins(dt) {
       G.coins3D.splice(i, 1);
       G.run.goldEarned += c.val;
       G.save.gold += c.val;
-      if (typeof persistSaveLocal === 'function') persistSaveLocal();
-      if (typeof cloudPushSave === 'function') cloudPushSave(false);
       if (!G.portalOpen && typeof spawnParticles === 'function') {
         spawnParticles(c.x, 0.4, c.z, 0xffe066, 2, 2.0);
       }

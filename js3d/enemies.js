@@ -392,7 +392,7 @@ function updateEnemies(dt, t) {
         }
         const bestKey = biome.id;
         G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
-        persistSave(true);
+        persistSave();
         G.mode = 'VICTORY';
         G.uiLockUntil = performance.now() + 450;
         G.uiTouchArmed = false;

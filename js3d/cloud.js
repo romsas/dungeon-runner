@@ -66,41 +66,11 @@ async function cloudLogin(nick, pin, silent) {
       try { localStorage.removeItem('dr3d_dev'); } catch (e) {}
     }
     if (data.save) {
-      const srv = Object.assign(
-        { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 }, updatedAt: 0 },
+      G.save = Object.assign(
+        { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } },
         data.save
       );
-      const loc = G.save || { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 }, updatedAt: 0 };
-      const locMetaSum = (loc.meta.hp || 0) + (loc.meta.dmg || 0) + (loc.meta.magnet || 0) + (loc.meta.crit || 0);
-      const srvMetaSum = (srv.meta.hp || 0) + (srv.meta.dmg || 0) + (srv.meta.magnet || 0) + (srv.meta.crit || 0);
-      const localIsNewer = (loc.updatedAt && loc.updatedAt > (srv.updatedAt || 0))
-        || (!srv.updatedAt && loc.gold > srv.gold && locMetaSum >= srvMetaSum);
-
-      const mergedBest = Object.assign({}, srv.best || {});
-      for (const k of Object.keys(loc.best || {})) {
-        mergedBest[k] = Math.max(mergedBest[k] || 0, loc.best[k] || 0);
-      }
-      if (localIsNewer) {
-        // Vietinis telefonas turi naujesnes monetas (pvz., po pralaimėjimo prieš uždarant tab'ą) — neperrašom, o nusiunčiam į Cloud!
-        G.save = {
-          unlocked: Math.max(loc.unlocked || 1, srv.unlocked || 1),
-          gold: loc.gold || 0,
-          best: mergedBest,
-          meta: locMetaSum >= srvMetaSum ? loc.meta : srv.meta,
-          updatedAt: Math.max(loc.updatedAt || 0, Date.now()),
-        };
-        try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
-        cloudPushSave(true);
-      } else {
-        G.save = {
-          unlocked: Math.max(srv.unlocked || 1, loc.unlocked || 1),
-          gold: srv.gold || 0,
-          best: mergedBest,
-          meta: srv.meta,
-          updatedAt: srv.updatedAt || Date.now(),
-        };
-        try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
-      }
+      try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
     }
     CLOUD.status = 'Synced ✓';
     if (!silent) {
@@ -116,28 +86,21 @@ async function cloudLogin(nick, pin, silent) {
   }
 }
 
-function _sendCloudSaveNow() {
+function cloudPushSave() {
   if (!CLOUD.nick || !CLOUD.pin) return;
-  const payload = JSON.stringify({ nick: CLOUD.nick, pin: CLOUD.pin, save: G.save });
-  fetch(`${CLOUD_API}/save`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: payload,
-    keepalive: true,
-  }).then(() => { CLOUD.status = 'Synced ✓'; }).catch(() => { CLOUD.status = 'Offline'; });
-}
-
-function cloudPushSave(immediate) {
-  if (!CLOUD.nick || !CLOUD.pin) return;
-  if (CLOUD._saveTimer) {
-    clearTimeout(CLOUD._saveTimer);
-    CLOUD._saveTimer = null;
-  }
-  if (immediate) {
-    _sendCloudSaveNow();
-    return;
-  }
-  CLOUD._saveTimer = setTimeout(_sendCloudSaveNow, 350);
+  if (CLOUD._saveTimer) clearTimeout(CLOUD._saveTimer);
+  CLOUD._saveTimer = setTimeout(async () => {
+    try {
+      await fetch(`${CLOUD_API}/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nick: CLOUD.nick, pin: CLOUD.pin, save: G.save }),
+      });
+      CLOUD.status = 'Synced ✓';
+    } catch (e) {
+      CLOUD.status = 'Offline';
+    }
+  }, 400);
 }
 
 function promptCloudAccount() {
