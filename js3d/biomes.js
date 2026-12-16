@@ -200,17 +200,35 @@ function applyBiomeTheme(biome) {
     for (const torch of G.torches) {
       if (torch.light) torch.light.color.copy(tc);
       if (torch.flame && torch.flame.material) torch.flame.material.color.copy(tc);
+      if (torch.glow && torch.glow.material) torch.glow.material.color.copy(tc);
     }
+  }
+  if (G.rimLight && biome.accent) {
+    G.rimLight.color.set(biome.accent).lerp(new THREE.Color(0x5c85ff), 0.45);
+  }
+  if (typeof rebuildArenaDecorations === 'function' && typeof ASSETS !== 'undefined' && ASSETS.ready) {
+    rebuildArenaDecorations();
   }
 
   if (G.floorMesh && G.floorMesh.material) {
     var mat = G.floorMesh.material;
-    // dispose previous map texture cleanly before replacing
-    if (mat.map && typeof mat.map.dispose === 'function') {
-      mat.map.dispose();
-      mat.map = null;
+    if (typeof getBiomeFloorTextures === 'function') {
+      var pack = getBiomeFloorTextures(biome);
+      mat.map = pack.map;
+      mat.bumpMap = pack.bumpMap;
+      mat.emissiveMap = pack.emissiveMap || null;
+      mat.emissive = new THREE.Color(pack.emissiveMap ? 0xffffff : 0x000000);
+      mat.emissiveIntensity = pack.emissiveIntensity || 0;
+      mat.userData.baseEmissive = pack.emissiveIntensity || 0;
+      mat.roughness = pack.roughness;
+      mat.metalness = pack.metalness;
+    } else {
+      if (mat.map && typeof mat.map.dispose === 'function') {
+        mat.map.dispose();
+        mat.map = null;
+      }
+      mat.map = makeFloorTexture(biome.floorShades);
     }
-    mat.map = makeFloorTexture(biome.floorShades);
     mat.needsUpdate = true;
   }
 }

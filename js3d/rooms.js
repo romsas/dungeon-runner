@@ -137,6 +137,108 @@ function makeWaterTexture() {
   return tex;
 }
 
+function attachContactShadow(parentGroup, scale) {
+  if (!parentGroup || !SHARED.contactShadowGeo || !SHARED.contactShadowMat) return null;
+  const sh = new THREE.Mesh(SHARED.contactShadowGeo, SHARED.contactShadowMat);
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.y = 0.024;
+  sh.scale.setScalar(scale || 1.0);
+  parentGroup.add(sh);
+  return sh;
+}
+
+function getBiomeBannerKey(biome) {
+  const id = (biome && biome.id) ? biome.id : 'ruins';
+  if (id === 'fire' || id === 'crypt') return 'banner_red';
+  if (id === 'garden' || id === 'swamp') return 'banner_green';
+  if (id === 'desert' || id === 'astral') return 'banner_yellow';
+  return 'banner_blue';
+}
+
+function rebuildArenaDecorations() {
+  if (!G.scene || typeof cloneDungeonProp !== 'function') return;
+  if (G.arenaDecorGroup) {
+    G.scene.remove(G.arenaDecorGroup);
+    G.arenaDecorGroup = null;
+  }
+  const grp = new THREE.Group();
+  const hw = ROOM_W / 2;
+  const hh = ROOM_H / 2;
+  const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  const bannerKey = getBiomeBannerKey(biome);
+
+  // 1) 4 kampiniai dekoruoti akmeniniai bokšteliai (pillar_dec)
+  const corners = [
+    [-hw - 0.34, -hh - 0.34],
+    [ hw + 0.34, -hh - 0.34],
+    [-hw - 0.34,  hh + 0.34],
+    [ hw + 0.34,  hh + 0.34],
+  ];
+  for (const [cx, cz] of corners) {
+    const p = cloneDungeonProp('pillar_dec') || cloneDungeonProp('pillar');
+    if (p) {
+      p.position.set(cx, 0, cz);
+      p.scale.set(0.62, 0.72, 0.62);
+      grp.add(p);
+    }
+  }
+
+  // 2) Vidurinės sienų atramos (buttress kolonos) šonuose
+  const sideButtresses = [
+    [-hw - 0.34, -3.2], [ hw + 0.34, -3.2],
+    [-hw - 0.34,  3.2], [ hw + 0.34,  3.2],
+  ];
+  for (const [bx, bz] of sideButtresses) {
+    const p = cloneDungeonProp('pillar');
+    if (p) {
+      p.position.set(bx, 0, bz);
+      p.scale.set(0.50, 0.56, 0.50);
+      grp.add(p);
+    }
+  }
+
+  // 3) Biomo spalvų viduramžių vėliavos ant viršutinės ir šoninių sienų
+  const bannerSpecs = [
+    { x: -3.2, y: 0.35, z: -hh + 0.08, ry: 0 },
+    { x:  3.2, y: 0.35, z: -hh + 0.08, ry: 0 },
+    { x: -hw + 0.08, y: 0.35, z: -0.2, ry: Math.PI / 2 },
+    { x:  hw - 0.08, y: 0.35, z: -0.2, ry: -Math.PI / 2 },
+  ];
+  for (const bs of bannerSpecs) {
+    const b = cloneDungeonProp(bannerKey);
+    if (b) {
+      b.position.set(bs.x, bs.y, bs.z);
+      b.rotation.y = bs.ry;
+      b.scale.setScalar(0.58);
+      grp.add(b);
+    }
+  }
+
+  // 4) Atmosferiniai rekvizitai palei išorinius sienų pakraščius (0 kolizijų!)
+  if (G.gfxUltra !== false) {
+    const outerProps = [
+      { key: 'barrels', x: -hw - 1.15, z: -hh + 3.2, ry: 0.4, s: 0.68 },
+      { key: 'crates',  x:  hw + 1.15, z: -hh + 3.8, ry: -0.5, s: 0.64 },
+      { key: 'rubble',  x: -hw - 1.05, z:  hh - 4.2, ry: 1.1, s: 0.72 },
+      { key: 'barrels', x:  hw + 1.12, z:  hh - 4.8, ry: 2.0, s: 0.65 },
+      { key: 'candles', x: -2.05,      z: -hh + 0.35, ry: 0.2, s: 0.75 },
+      { key: 'candles', x:  2.05,      z: -hh + 0.35, ry: -0.4, s: 0.75 },
+    ];
+    for (const op of outerProps) {
+      const m = cloneDungeonProp(op.key);
+      if (m) {
+        m.position.set(op.x, 0, op.z);
+        m.rotation.y = op.ry;
+        m.scale.setScalar(op.s);
+        grp.add(m);
+      }
+    }
+  }
+
+  G.scene.add(grp);
+  G.arenaDecorGroup = grp;
+}
+
 function buildArenaTorches() {
   G.torches = [];
   const positions = [
@@ -158,24 +260,48 @@ function buildArenaTorches() {
     const flame = new THREE.Mesh(flameGeo, flameMat);
     flame.position.y = 0.34;
     grp.add(flame);
-    const light = new THREE.PointLight(0xffb74d, 1.05, 8.5);
+
+    // Švelni švytėjimo aureolė (Additive Glow Sprite)
+    let glow = null;
+    if (SHARED.glowTex) {
+      const gMat = new THREE.SpriteMaterial({
+        map: SHARED.glowTex, color: 0xffb74d, transparent: true, opacity: 0.72,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      glow = new THREE.Sprite(gMat);
+      glow.position.y = 0.44;
+      glow.scale.set(2.3, 2.3, 1);
+      grp.add(glow);
+    }
+
+    const light = new THREE.PointLight(0xffb74d, 1.15, 9.2);
     light.position.y = 0.6;
     grp.add(light);
     G.scene.add(grp);
-    G.torches.push({ group: grp, flame, light, phase: i * 1.7 });
+    G.torches.push({ group: grp, flame, glow, light, phase: i * 1.7 });
   }
 }
 
 function updateArenaAtmosphere(dt, t) {
   if (SHARED.waterTex) {
-    SHARED.waterTex.offset.x = (t * 0.14) % 1;
-    SHARED.waterTex.offset.y = (t * 0.09) % 1;
+    SHARED.waterTex.offset.x = (t * 0.16) % 1;
+    SHARED.waterTex.offset.y = (t * 0.10) % 1;
+  }
+  // Subtilus švytinčių grindų plyšių (lava/runos/žvaigždės) pulsas
+  if (G.floorMesh && G.floorMesh.material && G.floorMesh.material.emissiveMap) {
+    const baseE = G.floorMesh.material.userData.baseEmissive || 0.5;
+    G.floorMesh.material.emissiveIntensity = baseE * (0.85 + Math.sin(t * 2.2) * 0.18);
   }
   if (G.torches) {
     for (const tr of G.torches) {
       const f = 0.88 + Math.sin(t * 11 + tr.phase) * 0.14 + Math.sin(t * 19 + tr.phase) * 0.06;
       tr.flame.scale.set(0.92 + f * 0.1, f, 0.92 + f * 0.1);
-      tr.light.intensity = 0.85 + f * 0.35;
+      tr.light.intensity = 0.92 + f * 0.38;
+      if (tr.glow) {
+        const gs = 2.05 + f * 0.45;
+        tr.glow.scale.set(gs, gs, 1);
+        tr.glow.material.opacity = (G.gfxUltra !== false ? 0.62 : 0.42) + f * 0.14;
+      }
     }
   }
 }
@@ -207,18 +333,39 @@ function buildTopPortalArch() {
   g.add(closedDoor);
   g.userData.closedDoor = closedDoor;
 
-  // Besisukantis švytintis portalas (atsiveria išvalius kambarį)
-  const vortex = new THREE.Mesh(new THREE.CircleGeometry(0.92, 24), SHARED.portalVortexMat);
+  // Besisukantis švytintis 3D portalas (atsiveria išvalius kambarį)
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(0.94, 28), SHARED.portalVortexMat);
   vortex.position.set(0, 1.05, 0.14);
   vortex.visible = false;
   g.add(vortex);
 
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.96, 24), SHARED.portalRingMat);
-  ring.position.set(0, 1.05, 0.16);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.98, 28), SHARED.portalRingMat);
+  ring.position.set(0, 1.05, 0.17);
   ring.visible = false;
   g.add(ring);
 
-  const light = new THREE.PointLight(0x00e5ff, 0, 7);
+  const innerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.56, 24),
+    new THREE.MeshBasicMaterial({ color: 0xe0f7fa, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+  );
+  innerRing.position.set(0, 1.05, 0.20);
+  innerRing.visible = false;
+  g.add(innerRing);
+  g.userData.innerRing = innerRing;
+
+  if (SHARED.glowTex) {
+    const pGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: 0x00e5ff, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    pGlow.position.set(0, 1.1, 0.35);
+    pGlow.scale.set(3.4, 3.4, 1);
+    pGlow.visible = false;
+    g.add(pGlow);
+    g.userData.portalGlow = pGlow;
+  }
+
+  const light = new THREE.PointLight(0x00e5ff, 0, 8.5);
   light.position.set(0, 1.2, 0.9);
   g.add(light);
 
@@ -261,10 +408,12 @@ function setPortalOpen(open) {
   if (!G.portalGroup) return;
   G.portalVortex.visible = open;
   G.portalRing.visible = open;
+  if (G.portalGroup.userData.innerRing) G.portalGroup.userData.innerRing.visible = open;
+  if (G.portalGroup.userData.portalGlow) G.portalGroup.userData.portalGlow.visible = open;
   G.portalGroup.userData.closedDoor.visible = !open;
-  G.portalLight.intensity = open ? 1.8 : 0;
+  G.portalLight.intensity = open ? 2.2 : 0;
   if (open) {
-    spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 18, 4.5);
+    spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 22, 4.8);
     if (typeof SFX !== 'undefined') SFX.portal();
     spawnFloatingText(0, 2.3, -ROOM_H / 2 + 0.6, 'PORTAL OPEN!', '#80d8ff', 1.15);
   }
@@ -272,10 +421,18 @@ function setPortalOpen(open) {
 
 function updatePortal(dt, t) {
   if (!G.portalOpen || !G.portalGroup) return;
-  G.portalRing.rotation.z = t * 2.4;
+  G.portalRing.rotation.z = t * 2.5;
+  if (G.portalGroup.userData.innerRing) {
+    G.portalGroup.userData.innerRing.rotation.z = -t * 3.8;
+    G.portalGroup.userData.innerRing.scale.setScalar(0.92 + Math.sin(t * 6.5) * 0.10);
+  }
+  if (G.portalGroup.userData.portalGlow) {
+    const s = 3.2 + Math.sin(t * 4.5) * 0.45;
+    G.portalGroup.userData.portalGlow.scale.set(s, s, 1);
+  }
   G.portalVortex.scale.setScalar(0.95 + Math.sin(t * 5) * 0.06);
-  if (Math.random() < dt * 8) {
-    spawnParticles(rnd(-0.7, 0.7), rnd(0.4, 1.6), -ROOM_H / 2 + 0.4, 0x80d8ff, 1, 1.2);
+  if (Math.random() < dt * (G.gfxUltra !== false ? 12 : 6)) {
+    spawnParticles(rnd(-0.75, 0.75), rnd(0.4, 1.65), -ROOM_H / 2 + 0.42, 0x80d8ff, 1, 1.3);
   }
   // Žaidėjas įeina į portalą viršuje
   if (Math.hypot(G.playerPos.x, G.playerPos.z - (-ROOM_H / 2 + 0.9)) < 1.35) {
@@ -287,6 +444,18 @@ function updatePortal(dt, t) {
 function buildCampfireProp() {
   clearCampfireProp();
   const g = new THREE.Group();
+  // Akmeninis laužavietės žiedas
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.9 });
+  const rockGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const rk = new THREE.Mesh(rockGeo, rockMat);
+    rk.position.set(Math.cos(a) * 0.62, 0.10, Math.sin(a) * 0.62);
+    rk.scale.set(1.1, 0.72, 1.0);
+    rk.rotation.y = a;
+    rk.castShadow = true;
+    g.add(rk);
+  }
   const logMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
   for (let i = 0; i < 4; i++) {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6), logMat);
@@ -296,13 +465,37 @@ function buildCampfireProp() {
     g.add(log);
   }
   const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.75, 7),
-    new THREE.MeshBasicMaterial({ color: 0xff9100 })
+    new THREE.ConeGeometry(0.32, 0.85, 7),
+    new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.88 })
   );
-  flame.position.y = 0.45;
+  flame.position.y = 0.48;
   g.add(flame);
-  const light = new THREE.PointLight(0xff9100, 1.8, 9);
-  light.position.set(0, 1.0, 0);
+  const innerFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.18, 0.56, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffea00 })
+  );
+  innerFlame.position.y = 0.36;
+  g.add(innerFlame);
+  if (SHARED.glowTex) {
+    const cfGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: 0xff9100, transparent: true, opacity: 0.82,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    cfGlow.position.y = 0.65;
+    cfGlow.scale.set(3.8, 3.8, 1);
+    g.add(cfGlow);
+  }
+  if (typeof cloneDungeonProp === 'function') {
+    const chest = cloneDungeonProp('chest_gold');
+    if (chest) {
+      chest.position.set(1.35, 0, -0.35);
+      chest.rotation.y = -0.55;
+      chest.scale.setScalar(0.55);
+      g.add(chest);
+    }
+  }
+  const light = new THREE.PointLight(0xff9100, 2.2, 11);
+  light.position.set(0, 1.1, 0);
   g.add(light);
   g.position.set(0, 0, -1.5);
   G.scene.add(g);

@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.28';
+const GAME_VERSION = 'v1.29';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -57,7 +57,12 @@ const G = {
   save: loadSave(),
   biomeIdx: 0,
   muted: false,
+  gfxUltra: (function () { try { return localStorage.getItem('dr3d_gfx') !== 'smooth'; } catch (e) { return true; } })(),
   devGodMode: IS_DEV,
+  hpTrailPct: 1.0,
+  arenaDecorGroup: null,
+  rimLight: null,
+  floorAOMesh: null,
 
   run: { hp: 100, maxHp: 100, score: 0, room: 1, kills: 0, goldEarned: 0, upgrades: [] },
   stats: {},
@@ -247,6 +252,24 @@ function initSharedResources() {
   SHARED.targetRingGeo = new THREE.RingGeometry(0.5, 0.64, 24);
   SHARED.targetRingMat = new THREE.MeshBasicMaterial({
     color: 0xffeb3b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
+  });
+  if (typeof makeGlowSpriteTexture === 'function') {
+    SHARED.glowTex = makeGlowSpriteTexture();
+  }
+  if (typeof makeContactShadowTexture === 'function') {
+    SHARED.contactShadowGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    SHARED.contactShadowMat = new THREE.MeshBasicMaterial({
+      map: makeContactShadowTexture(), transparent: true, opacity: 0.72, depthWrite: false,
+    });
+  }
+  SHARED.bossAuraGeo = new THREE.RingGeometry(1.05, 1.32, 32);
+  SHARED.shieldBubbleGeo = new THREE.SphereGeometry(0.76, 18, 14);
+  SHARED.shieldBubbleMat = new THREE.MeshBasicMaterial({
+    color: 0x40c4ff, transparent: true, opacity: 0.24, wireframe: false, depthWrite: false, side: THREE.DoubleSide,
+  });
+  SHARED.shieldRingGeo = new THREE.RingGeometry(0.68, 0.82, 28);
+  SHARED.shieldRingMat = new THREE.MeshBasicMaterial({
+    color: 0x80d8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false,
   });
   SHARED.telegraphGeo = new THREE.RingGeometry(0.7, 1.0, 28);
   SHARED.telegraphMat = new THREE.MeshBasicMaterial({

@@ -26,6 +26,17 @@ const KAYKIT_FILES = [
   'wall_seg',
   'portal_arch',
   'torch',
+  'pillar_dec',
+  'banner_blue',
+  'banner_red',
+  'banner_green',
+  'banner_yellow',
+  'barrels',
+  'crates',
+  'rubble',
+  'chest_gold',
+  'torch_wall',
+  'candles',
 ];
 
 const QUATERNIUS_FILES = [
@@ -99,7 +110,10 @@ function loadAllAssets() {
 
   const markDone = () => {
     ASSETS.done++;
-    if (ASSETS.done >= ASSETS.total) ASSETS.ready = true;
+    if (ASSETS.done >= ASSETS.total) {
+      ASSETS.ready = true;
+      if (typeof rebuildArenaDecorations === 'function') rebuildArenaDecorations();
+    }
   };
   // Saugiklis: jei tinklas lėtas, po 8 sek. vis tiek leidžiam žaisti
   setTimeout(() => { ASSETS.ready = true; }, 8000);
@@ -112,8 +126,11 @@ function loadAllAssets() {
           if (kName === 'portal_arch' && typeof upgradePortalArchWithKayKit === 'function') {
             upgradePortalArchWithKayKit();
           }
-          if (kName === 'torch' && typeof upgradeTorchesWithKayKit === 'function') {
-            upgradeTorchesWithKayKit();
+          if (kName === 'torch' || kName === 'torch_wall') {
+            if (typeof upgradeTorchesWithKayKit === 'function') upgradeTorchesWithKayKit();
+          }
+          if (kName === 'pillar_dec' && typeof rebuildArenaDecorations === 'function') {
+            rebuildArenaDecorations();
           }
         });
         markDone();

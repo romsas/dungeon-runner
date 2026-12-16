@@ -199,9 +199,31 @@ function buildPlayer3D() {
   handL.castShadow = true;
   leftElbowGroup.add(handL);
 
-  const glowLight = new THREE.PointLight(0x40c4ff, 0.6, 3);
+  const glowLight = new THREE.PointLight(0x40c4ff, 0.65, 3.6);
   glowLight.position.set(0, 0.5, 0);
   player3D.add(glowLight);
+
+  // Minkštas kontaktinis šešėlis po Herojumi
+  if (typeof attachContactShadow === 'function') {
+    const sh = attachContactShadow(player3D, 0.96);
+    if (sh) sh.position.y = -0.205;
+  }
+  // Energijos skydo burbulas ir grindų žiedas (matomas tik kai Shield > 0)
+  if (SHARED.shieldBubbleGeo && SHARED.shieldBubbleMat) {
+    const sb = new THREE.Mesh(SHARED.shieldBubbleGeo, SHARED.shieldBubbleMat);
+    sb.position.y = 0.68;
+    sb.visible = false;
+    player3D.add(sb);
+    player3D.userData.shieldBubble = sb;
+  }
+  if (SHARED.shieldRingGeo && SHARED.shieldRingMat) {
+    const sr = new THREE.Mesh(SHARED.shieldRingGeo, SHARED.shieldRingMat);
+    sr.rotation.x = -Math.PI / 2;
+    sr.position.y = -0.19;
+    sr.visible = false;
+    player3D.add(sr);
+    player3D.userData.shieldRing = sr;
+  }
 
   player3D.userData.anim = {
     walkPhase: 0,
@@ -365,6 +387,22 @@ function updatePlayer(dt, t) {
   G.player3D.position.x = G.playerPos.x;
   G.player3D.position.z = G.playerPos.z;
   G.player3D.rotation.y = -G.playerAngle + Math.PI / 2;
+
+  // Energijos skydo (Shield) vizualinė aura aplink Herojų
+  const hasShield = G.mode === 'PLAY' && G.stats && G.stats.shield > 0;
+  if (G.player3D.userData.shieldBubble) {
+    const sb = G.player3D.userData.shieldBubble;
+    sb.visible = hasShield;
+    if (hasShield) {
+      const sp = 0.96 + Math.sin(t * 5.2) * 0.05;
+      sb.scale.setScalar(sp);
+    }
+  }
+  if (G.player3D.userData.shieldRing) {
+    const sr = G.player3D.userData.shieldRing;
+    sr.visible = hasShield;
+    if (hasShield) sr.rotation.z = t * 2.2;
+  }
 
   // ---- 1) Einos / stovėjimo pozos tikslai ----
   let legSwing = 0, kneeLT = 0.06, kneeRT = 0.06;

@@ -327,11 +327,31 @@ function drawCardsOverlay() {
       y = h * 0.24;
     }
 
-    // card body
+    // card body with subtle gradient + animated shimmer for Epic/Rare
     _roundRect(ctx, x, y, cw, ch, 14);
-    ctx.fillStyle = 'rgba(18, 22, 36, 0.96)';
+    const cg = ctx.createLinearGradient(x, y, x, y + ch);
+    cg.addColorStop(0, card.rarity === 'epic' ? 'rgba(42, 24, 68, 0.97)' : 'rgba(22, 27, 46, 0.96)');
+    cg.addColorStop(1, 'rgba(13, 16, 28, 0.98)');
+    ctx.fillStyle = cg;
     ctx.fill();
-    ctx.lineWidth = 3;
+
+    if (card.rarity === 'epic' || card.rarity === 'rare') {
+      ctx.save();
+      _roundRect(ctx, x, y, cw, ch, 14);
+      ctx.clip();
+      const sweep = ((performance.now() * 0.00055 + i * 0.33) % 1.6) - 0.3;
+      const sx = x + sweep * cw;
+      const shGrad = ctx.createLinearGradient(sx - 40, y, sx + 40, y + ch);
+      shGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      shGrad.addColorStop(0.5, card.rarity === 'epic' ? 'rgba(224,160,255,0.22)' : 'rgba(100,200,255,0.14)');
+      shGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shGrad;
+      ctx.fillRect(x, y, cw, ch);
+      ctx.restore();
+    }
+
+    _roundRect(ctx, x, y, cw, ch, 14);
+    ctx.lineWidth = card.rarity === 'epic' ? 3.5 : 2.5;
     ctx.strokeStyle = color;
     ctx.stroke();
 

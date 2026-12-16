@@ -181,6 +181,7 @@ function disposeEnemyMesh(e) {
   if (e.telegraphRing) G.scene.remove(e.telegraphRing);
   if (e.teleDestRing) G.scene.remove(e.teleDestRing);
   if (e.frostRing) G.scene.remove(e.frostRing);
+  if (e.auraRing) { G.scene.remove(e.auraRing); if (e.auraRing.material) e.auraRing.material.dispose(); }
 }
 
 function findSafeSpawnPoint() {
@@ -196,6 +197,9 @@ function findSafeSpawnPoint() {
 function spawnMinionAt(type, x, z) {
   const def = ENEMY_DEFS[type] || ENEMY_DEFS.imp;
   const e = makeEnemy3D(def);
+  if (typeof attachContactShadow === 'function') {
+    attachContactShadow(e.group, Math.max(0.75, def.r * 2.1));
+  }
   // 1 biomas (biomeIdx=0) lieka lengvas; nuo 2 biomo pasikartojantys ir nauji monstrai švelniai stiprėja
   const hpScale = G.biomeIdx === 0
     ? (1 + (G.run.room - 1) * 0.12)
@@ -309,6 +313,7 @@ function updateEnemies(dt, t) {
     if (e.dead) continue;
 
     // Elementiniai DoT (Fire Burn, Poison) + Frost sulėtinimas + matomas ledo žiedas ant sulėtintų priešų!
+    if (typeof updateEntityHitFlash === 'function') updateEntityHitFlash(e, dt);
     let dtEff = dt;
     if (e.frostT > 0) {
       e.frostT -= dt;

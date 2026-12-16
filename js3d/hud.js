@@ -113,12 +113,35 @@ function drawPlayHUD() {
     if (typeof clearFX === 'function') clearFX();
   });
 
-  const bx = 54, bw = Math.max(120, G.W - 108), bh = 14, by = 18 + top;
-  hx.fillStyle = 'rgba(0,0,0,0.5)';
-  hx.beginPath(); hx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 8); hx.fill();
+  const bx = 54, bw = Math.max(120, G.W - 108), bh = 15, by = 18 + top;
   const frac = clamp(G.run.hp / G.run.maxHp, 0, 1);
-  hx.fillStyle = frac > 0.3 ? '#66bb6a' : '#ef5350';
+  if (G.hpTrailPct === undefined || G.hpTrailPct < frac) G.hpTrailPct = frac;
+  else G.hpTrailPct = Math.max(frac, G.hpTrailPct - 0.012);
+
+  // Hades/Archero stiliaus rėmelis + vėluojanti žalos juostelė
+  hx.fillStyle = 'rgba(8, 10, 20, 0.72)';
+  hx.beginPath(); hx.roundRect(bx - 2.5, by - 2.5, bw + 5, bh + 5, 9); hx.fill();
+  hx.strokeStyle = 'rgba(255, 224, 130, 0.35)';
+  hx.lineWidth = 1.5;
+  hx.beginPath(); hx.roundRect(bx - 2.5, by - 2.5, bw + 5, bh + 5, 9); hx.stroke();
+
+  if (G.hpTrailPct > frac + 0.005) {
+    hx.fillStyle = 'rgba(255, 235, 160, 0.85)';
+    hx.beginPath(); hx.roundRect(bx, by, bw * G.hpTrailPct, bh, 6); hx.fill();
+  }
+  const hpGrad = hx.createLinearGradient(bx, by, bx, by + bh);
+  if (frac > 0.3) {
+    hpGrad.addColorStop(0, '#81c784'); hpGrad.addColorStop(1, '#388e3c');
+  } else {
+    hpGrad.addColorStop(0, '#ff6b6b'); hpGrad.addColorStop(1, '#c62828');
+  }
+  hx.fillStyle = hpGrad;
   hx.beginPath(); hx.roundRect(bx, by, bw * frac, bh, 6); hx.fill();
+  // Subtilus viršutinis blizgesys
+  if (frac > 0.03) {
+    hx.fillStyle = 'rgba(255,255,255,0.22)';
+    hx.beginPath(); hx.roundRect(bx + 2, by + 1.5, Math.max(4, bw * frac - 4), bh * 0.36, 4); hx.fill();
+  }
   if (G.stats.shield > 0) {
     hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
     hx.fillText(`🛡️${G.stats.shield}`, G.W / 2, by + bh - 2.5);
@@ -370,12 +393,28 @@ function drawMenuOverlay() {
     }
   }
 
-  // Žaidimo versija iškart po Permanent Upgrades (aiškiai matoma virš iPhone Home juostos)
-  const verY = Math.min(G.H - 36, y + 2 * (shopH + 8) + 18);
+  // Grafikos kokybės mygtukas (✨ Ultra / ⚡ Smooth) + žaidimo versija po Permanent Upgrades
+  const footY = Math.min(G.H - 44, y + 2 * (shopH + 8) + 8);
+  const gfxW = 128, gfxH = 26;
+  drawRoundBtn(
+    cx - gfxW / 2, footY, gfxW, gfxH,
+    G.gfxUltra !== false ? 'rgba(124, 77, 255, 0.28)' : 'rgba(255,255,255,0.08)',
+    G.gfxUltra !== false ? '#b388ff' : 'rgba(255,255,255,0.22)',
+    G.gfxUltra !== false ? '✨ GFX: ULTRA' : '⚡ GFX: SMOOTH',
+    11
+  );
+  addUIButton(cx - gfxW / 2, footY, gfxW, gfxH, () => {
+    G.gfxUltra = !G.gfxUltra;
+    try { localStorage.setItem('dr3d_gfx', G.gfxUltra ? 'ultra' : 'smooth'); } catch (e) {}
+    if (typeof rebuildArenaDecorations === 'function') rebuildArenaDecorations();
+    if (typeof rebuildAmbientParticles === 'function') rebuildAmbientParticles();
+  });
+
+  const verY = Math.min(G.H - 12, footY + gfxH + 15);
   hx.textAlign = 'center';
   hx.fillStyle = 'rgba(176, 190, 197, 0.72)';
-  hx.font = 'bold 12px sans-serif';
-  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.8'}`, cx, verY);
+  hx.font = 'bold 11px sans-serif';
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.29'}`, cx, verY);
 }
 
 function drawEndOverlay(victory) {

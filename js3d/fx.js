@@ -10,7 +10,122 @@ const FX = {
   meteors: [],
   bolts: [],
   shockwaves: [],
+  flashes: [],
+  ambient: [],
+  ambientBiomeId: null,
 };
+
+function spawnMuzzleFlash(x, z, colorHex) {
+  if (!SHARED.glowTex || !G.scene) return;
+  const mat = new THREE.SpriteMaterial({
+    map: SHARED.glowTex, color: colorHex || 0x80d8ff, transparent: true, opacity: 0.92,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.position.set(x, 0.78, z);
+  sp.scale.set(0.95, 0.95, 1);
+  G.scene.add(sp);
+  FX.flashes.push({ sprite: sp, life: 0.09, maxLife: 0.09 });
+}
+
+function rebuildAmbientParticles() {
+  if (!G.scene || !SHARED.glowTex) return;
+  for (const a of FX.ambient) {
+    G.scene.remove(a.sprite);
+    if (a.sprite.material) a.sprite.material.dispose();
+  }
+  FX.ambient = [];
+  const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  const id = (biome && biome.id) ? biome.id : 'ruins';
+  FX.ambientBiomeId = id;
+
+  const count = G.gfxUltra !== false ? 24 : 10;
+  const colMap = {
+    ruins:  0xffe082,
+    fire:   0xff6d00,
+    ice:    0xb3e5fc,
+    garden: 0xb2ff59,
+    void:   0xb388ff,
+    desert: 0xffd54f,
+    swamp:  0x76ff03,
+    storm:  0x40c4ff,
+    crypt:  0xff5252,
+    astral: 0xffe082,
+  };
+  const col = colMap[id] || 0xffe082;
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: col, transparent: true, opacity: rnd(0.35, 0.78),
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    const sz = id === 'ice' ? rnd(0.22, 0.42) : id === 'fire' ? rnd(0.20, 0.38) : rnd(0.24, 0.48);
+    sp.scale.set(sz, sz, 1);
+    sp.position.set(rnd(-ROOM_W / 2, ROOM_W / 2), rnd(0.4, 4.2), rnd(-ROOM_H / 2, ROOM_H / 2));
+    G.scene.add(sp);
+    FX.ambient.push({
+      sprite: sp,
+      baseOp: mat.opacity,
+      phase: rnd(0, Math.PI * 2),
+      vx: id === 'desert' ? rnd(0.9, 1.8) : rnd(-0.35, 0.35),
+      vy: (id === 'ice' || id === 'crypt') ? -rnd(0.55, 1.15) : (id === 'fire' || id === 'void' || id === 'astral') ? rnd(0.45, 1.05) : rnd(-0.15, 0.25),
+      vz: rnd(-0.25, 0.25),
+    });
+  }
+}
+
+function updateAmbientParticles(dt, t) {
+  const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  const id = (biome && biome.id) ? biome.id : 'ruins';
+  if (FX.ambient.length === 0 || FX.ambientBiomeId !== id) {
+    rebuildAmbientParticles();
+  }
+  const hw = ROOM_W / 2 + 0.6, hh = ROOM_H / 2 + 0.6;
+  for (const a of FX.ambient) {
+    const p = a.sprite.position;
+    p.x += (a.vx + Math.sin(t * 1.4 + a.phase) * 0.25) * dt;
+    p.y += a.vy * dt;
+    p.z += (a.vz + Math.cos(t * 1.2 + a.phase) * 0.20) * dt;
+    if (p.y > 4.6) { p.y = 0.25; p.x = rnd(-hw, hw); p.z = rnd(-hh, hh); }
+    if (p.y < 0.2) { p.y = 4.4; p.x = rnd(-hw, hw); p.z = rnd(-hh, hh); }
+    if (p.x > hw) p.x = -hw;
+    if (p.x < -hw) p.x = hw;
+    if (p.z > hh) p.z = -hh;
+    if (p.z < -hh) p.z = hh;
+    a.sprite.material.opacity = a.baseOp * (0.65 + Math.sin(t * 3.2 + a.phase) * 0.35);
+  }
+}
+
+function triggerEntityHitFlash(entity) {
+  if (!entity || !entity.group) return;
+  entity.hitFlashT = 0.075;
+  entity.group.traverse((o) => {
+    if (o.isMesh && o.material && o.material.emissive && !o.userData.isRing) {
+      if (o.userData._origEmissive === undefined) {
+        o.userData._origEmissive = o.material.emissive.getHex();
+        o.userData._origEmissiveInt = o.material.emissiveIntensity || 0;
+      }
+      o.material.emissive.setHex(0xffffff);
+      o.material.emissiveIntensity = 0.85;
+    }
+  });
+}
+
+function updateEntityHitFlash(entity, dt) {
+  if (!entity || !entity.hitFlashT || entity.hitFlashT <= 0) return;
+  entity.hitFlashT -= dt;
+  if (entity.hitFlashT <= 0) {
+    entity.hitFlashT = 0;
+    if (entity.group) {
+      entity.group.traverse((o) => {
+        if (o.isMesh && o.material && o.material.emissive && o.userData._origEmissive !== undefined) {
+          o.material.emissive.setHex(o.userData._origEmissive);
+          o.material.emissiveIntensity = o.userData._origEmissiveInt;
+        }
+      });
+    }
+  }
+}
 
 function spawnLightningArc(x0, z0, x1, z1) {
   const pts = [];
@@ -276,6 +391,23 @@ function updateFX(dt, t) {
     }
   }
 
+  // Šūvio šviesos blyksniai (Muzzle Flash)
+  for (let i = FX.flashes.length - 1; i >= 0; i--) {
+    const fl = FX.flashes[i];
+    fl.life -= dt;
+    const u = clamp(fl.life / fl.maxLife, 0, 1);
+    fl.sprite.material.opacity = u * 0.92;
+    fl.sprite.scale.setScalar(0.55 + (1 - u) * 0.7);
+    if (fl.life <= 0) {
+      G.scene.remove(fl.sprite);
+      fl.sprite.material.dispose();
+      FX.flashes.splice(i, 1);
+    }
+  }
+
+  // Biomo atmosferos dalelės (žarijos, snaigės, jonvabaliai, žvaigždžių dulkės)
+  updateAmbientParticles(dt, t);
+
   if (G.damageFlash > 0) G.damageFlash = Math.max(0, G.damageFlash - dt * 2.8);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 3.5);
 }
@@ -314,6 +446,25 @@ function drawFX2D() {
     hx.fillStyle = tx.color;
     hx.fillText(tx.text, p.x, p.y);
     hx.restore();
+  }
+
+  // Subtilus tamsus ekrano vinjetės rėmelis (Ultra režime)
+  if (G.mode === 'PLAY' && G.gfxUltra !== false) {
+    const vGrad = hx.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.36, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.72);
+    vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vGrad.addColorStop(1, 'rgba(0,0,0,0.34)');
+    hx.fillStyle = vGrad;
+    hx.fillRect(0, 0, G.W, G.H);
+  }
+
+  // Žemo HP raudonas pulsas ekrano kraštuose (< 28% HP)
+  if (G.mode === 'PLAY' && G.run && G.run.maxHp > 0 && (G.run.hp / G.run.maxHp) < 0.28) {
+    const pulse = 0.14 + Math.sin(performance.now() * 0.008) * 0.09;
+    const rGrad = hx.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.28, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.68);
+    rGrad.addColorStop(0, 'rgba(220,20,20,0)');
+    rGrad.addColorStop(1, `rgba(220,20,20,${pulse.toFixed(3)})`);
+    hx.fillStyle = rGrad;
+    hx.fillRect(0, 0, G.W, G.H);
   }
 
   // Raudonas ekrano blyksnis gavus žalos

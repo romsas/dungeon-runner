@@ -171,14 +171,14 @@ function init3D() {
   G.camera.position.set(0, G.camBase.y, G.camBase.z);
   G.camera.lookAt(0, 0, G.camBase.lookZ);
 
-  G.hemiLight = new THREE.HemisphereLight(0x88a2e8, 0x1a1412, 0.55);
+  G.hemiLight = new THREE.HemisphereLight(0x8eaaff, 0x181210, 0.52);
   G.scene.add(G.hemiLight);
 
-  G.ambientLight = new THREE.AmbientLight(0x303852, 0.25);
+  G.ambientLight = new THREE.AmbientLight(0x28304a, 0.22);
   G.scene.add(G.ambientLight);
 
-  G.dirLight = new THREE.DirectionalLight(0xffe8c8, 1.05);
-  G.dirLight.position.set(7, 16, 7);
+  G.dirLight = new THREE.DirectionalLight(0xffe6c0, 1.14);
+  G.dirLight.position.set(7.5, 16.5, 7.5);
   G.dirLight.castShadow = true;
   G.dirLight.shadow.mapSize.set(1536, 1536);
   G.dirLight.shadow.bias = -0.0005;
@@ -186,9 +186,10 @@ function init3D() {
   G.dirLight.shadow.camera.top = 14; G.dirLight.shadow.camera.bottom = -14;
   G.scene.add(G.dirLight);
 
-  const fill = new THREE.DirectionalLight(0x5c85ff, 0.55);
-  fill.position.set(-6, 8, -8);
+  const fill = new THREE.DirectionalLight(0x5c85ff, 0.68);
+  fill.position.set(-7, 9, -8);
   G.scene.add(fill);
+  G.rimLight = fill;
 
   // Grindys su 512px akmens plytelėmis ir 3D bump reljefu
   const floorTex = makeFloorTexture();
@@ -205,12 +206,24 @@ function init3D() {
   SHARED.waterMat.needsUpdate = true;
 
   const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex, bumpMap: floorBump, bumpScale: 0.06, roughness: 0.82, metalness: 0.12,
+    map: floorTex, bumpMap: floorBump, bumpScale: 0.065, roughness: 0.78, metalness: 0.14,
   });
   G.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), floorMat);
   G.floorMesh.rotation.x = -Math.PI / 2;
   G.floorMesh.receiveShadow = true;
   G.scene.add(G.floorMesh);
+
+  // Vidinis arenos perimetro Ambient Occlusion šešėlis (sienos „įauga“ į grindis!)
+  if (typeof makeFloorAOTexture === 'function') {
+    const aoMat = new THREE.MeshBasicMaterial({
+      map: makeFloorAOTexture(), transparent: true, opacity: 0.92, depthWrite: false,
+    });
+    const aoMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), aoMat);
+    aoMesh.rotation.x = -Math.PI / 2;
+    aoMesh.position.y = 0.015;
+    G.scene.add(aoMesh);
+    G.floorAOMesh = aoMesh;
+  }
 
   // Išorinės kambario sienos + dekoratyvinis viršutinis akmens apvadas
   const wallH = 1.6, wallT = 0.55;

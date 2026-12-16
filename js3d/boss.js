@@ -95,6 +95,20 @@ function spawnBoss3D(bossId, biomeScale) {
   if (visual) g.add(visual);
   else g.add(buildProceduralBossMesh(def));
 
+  if (typeof attachContactShadow === 'function') {
+    attachContactShadow(g, def.r * 2.5);
+  }
+  let auraRing = null;
+  if (SHARED.bossAuraGeo) {
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: def.accent, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false,
+    });
+    auraRing = new THREE.Mesh(SHARED.bossAuraGeo, auraMat);
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.set(0, 0.045, -ROOM_H / 2 + 4.2);
+    G.scene.add(auraRing);
+  }
+
   const scaledHp = Math.round(def.hp * (biomeScale || 1));
   const teleRing = new THREE.Mesh(SHARED.telegraphGeo, SHARED.telegraphMat);
   teleRing.rotation.x = -Math.PI / 2;
@@ -110,6 +124,7 @@ function spawnBoss3D(bossId, biomeScale) {
 
   const boss = {
     group: g,
+    auraRing,
     def: Object.assign({}, def),
     bossId: def.id,
     isBoss: true,
@@ -720,6 +735,14 @@ function updateBoss(e, dt, t) {
   e.z = clamp(e.z, -ROOM_H / 2 + 1.2, ROOM_H / 2 - 1.2);
   resolveCircleObstacles(e, 0.75);
   e.group.position.set(e.x, Math.sin(e.animPhase * 3.5) * 0.08, e.z);
+  if (e.auraRing) {
+    e.auraRing.position.set(e.x, 0.045, e.z);
+    e.auraRing.rotation.z = t * (e.phase === 2 ? 2.6 : 1.1);
+    const pulse = 1 + Math.sin(t * (e.phase === 2 ? 7 : 3.5)) * 0.08;
+    e.auraRing.scale.setScalar(pulse);
+    e.auraRing.material.color.setHex(e.phase === 2 ? 0xff1744 : e.def.accent);
+    e.auraRing.material.opacity = e.phase === 2 ? 0.80 : 0.52;
+  }
   if (e.shootAnimT > 0) {
     e.shootAnimT = Math.max(0, e.shootAnimT - dt);
     const sp = Math.sin((e.shootAnimT / 0.32) * Math.PI);

@@ -10,11 +10,12 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
   b.add(shaft);
   let tipMat = SHARED.arrowTipMat;
   let trailMat = SHARED.fletchMat;
+  let glowCol = 0x40c4ff;
   if (G.stats && SHARED.elemArrowMats) {
-    if (G.stats.lightningLv > 0) { tipMat = SHARED.elemArrowMats.lightning.tip; trailMat = SHARED.elemArrowMats.lightning.trail; }
-    else if (G.stats.fireLv > 0) { tipMat = SHARED.elemArrowMats.fire.tip; trailMat = SHARED.elemArrowMats.fire.trail; }
-    else if (G.stats.frostLv > 0) { tipMat = SHARED.elemArrowMats.frost.tip; trailMat = SHARED.elemArrowMats.frost.trail; }
-    else if (G.stats.poisonLv > 0) { tipMat = SHARED.elemArrowMats.poison.tip; trailMat = SHARED.elemArrowMats.poison.trail; }
+    if (G.stats.lightningLv > 0) { tipMat = SHARED.elemArrowMats.lightning.tip; trailMat = SHARED.elemArrowMats.lightning.trail; glowCol = 0xffea00; }
+    else if (G.stats.fireLv > 0) { tipMat = SHARED.elemArrowMats.fire.tip; trailMat = SHARED.elemArrowMats.fire.trail; glowCol = 0xff6d00; }
+    else if (G.stats.frostLv > 0) { tipMat = SHARED.elemArrowMats.frost.tip; trailMat = SHARED.elemArrowMats.frost.trail; glowCol = 0x00e5ff; }
+    else if (G.stats.poisonLv > 0) { tipMat = SHARED.elemArrowMats.poison.tip; trailMat = SHARED.elemArrowMats.poison.trail; glowCol = 0x76ff03; }
   }
   const tip = new THREE.Mesh(SHARED.arrowTipGeo, tipMat);
   tip.rotation.x = Math.PI / 2;
@@ -25,6 +26,21 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
     fletch.rotation.z = rot;
     fletch.position.z = -0.35;
     b.add(fletch);
+  }
+  // Ilga švytinti strėlės uodega (Ribbon Trail) + šviesos aureolė
+  const ribbon = new THREE.Mesh(SHARED.fletchGeo, trailMat);
+  ribbon.rotation.x = Math.PI / 2;
+  ribbon.scale.set(0.85, 2.3, 1);
+  ribbon.position.z = -0.82;
+  b.add(ribbon);
+  if (G.gfxUltra !== false && SHARED.glowTex) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: glowCol, transparent: true, opacity: 0.65,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    sp.position.z = 0.35;
+    sp.scale.set(0.55, 0.55, 1);
+    b.add(sp);
   }
   const spd = (G.stats && G.stats.arrowSpeed) ? G.stats.arrowSpeed : 14;
   b.position.set(x, 0.85, z);
@@ -62,6 +78,13 @@ function firePlayerArrow(x, z, ang) {
       // Įstrižos strėlės daro 75% pagrindinės strėlės žalos (Archero balansas)
       fireParallelArrows(px, pz, a0 + da, count, 0.75);
       fireParallelArrows(px, pz, a0 - da, count, 0.75);
+    }
+    if (typeof spawnMuzzleFlash === 'function') {
+      const mCol = (G.stats && G.stats.lightningLv > 0) ? 0xffea00
+        : (G.stats && G.stats.fireLv > 0) ? 0xff6d00
+        : (G.stats && G.stats.frostLv > 0) ? 0x00e5ff
+        : (G.stats && G.stats.poisonLv > 0) ? 0x76ff03 : 0x80d8ff;
+      spawnMuzzleFlash(px + Math.cos(a0) * 0.55, pz + Math.sin(a0) * 0.55, mCol);
     }
     if (typeof SFX !== 'undefined') SFX.shoot();
   }
@@ -239,12 +262,18 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
   if (!e || e.dead) return;
   e.hp -= dmg;
   e.hitT = 0.14;
-  if (fxColor) spawnParticles(e.x, 0.7, e.z, fxColor, isCrit ? 9 : 4, 3.2);
+  if (typeof triggerEntityHitFlash === 'function') triggerEntityHitFlash(e);
+  if (isCrit) G.shake = Math.max(G.shake, 0.10);
+  if (fxColor) spawnParticles(e.x, 0.7, e.z, fxColor, isCrit ? 11 : 4, isCrit ? 4.2 : 3.2);
   if (e.hp <= 0) {
     e.dead = true;
     G.run.score += e.def.score;
     G.run.kills++;
-    spawnParticles(e.x, 0.7, e.z, e.isBoss ? 0xffd54f : 0xff7043, e.isBoss ? 28 : 14, 5.5);
+    spawnParticles(e.x, 0.7, e.z, e.isBoss ? 0xffd54f : 0xff7043, e.isBoss ? 34 : 14, 5.8);
+    if (e.isBoss && typeof spawnShockwaveRing === 'function') {
+      spawnShockwaveRing(e.x, e.z, 5.2, 0xffd54f);
+      G.shake = Math.max(G.shake, 0.42);
+    }
     const baseCoins = e.isBoss ? 12 : rndi(1, 3);
     const coinCount = Math.max(1, Math.round(baseCoins * ((G.stats && G.stats.goldMul) || 1.0)));
     spawnCoins(e.x, e.z, coinCount);
