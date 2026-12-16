@@ -169,21 +169,29 @@ function loadAllAssets() {
   ASSETS.loaded = true;
 }
 
+const _tintedPropMatCache = {};
+
 function cloneDungeonProp(propName, tintHex, tintStrength) {
   const src = ASSETS.models['kk_' + propName];
   if (!src) return null;
   const cl = src.clone(true);
+  const k = tintStrength != null ? tintStrength : 0.42;
+  const cacheSuffix = '_' + propName + '_' + (tintHex != null ? tintHex : 'raw') + '_' + Math.round(k * 100);
   cl.traverse((o) => {
     if (o.isMesh && o.material) {
-      o.material = o.material.clone();
-      if (tintHex != null && o.material.color) {
-        o.material.color.lerp(new THREE.Color(tintHex), tintStrength != null ? tintStrength : 0.42);
+      const mKey = o.material.uuid + cacheSuffix;
+      if (!_tintedPropMatCache[mKey]) {
+        const m = o.material.clone();
+        if (tintHex != null && m.color) {
+          m.color.lerp(new THREE.Color(tintHex), k);
+        }
+        if (propName !== 'chest_gold' && propName !== 'coin_stack') {
+          m.envMapIntensity = 0.15;
+          if (m.roughness !== undefined) m.roughness = Math.max(0.82, m.roughness);
+        }
+        _tintedPropMatCache[mKey] = m;
       }
-      // Matinis akmuo/medis be veidrodinio blizgesio
-      if (propName !== 'chest_gold' && propName !== 'coin_stack') {
-        o.material.envMapIntensity = 0.15;
-        if (o.material.roughness !== undefined) o.material.roughness = Math.max(0.82, o.material.roughness);
-      }
+      o.material = _tintedPropMatCache[mKey];
     }
   });
   return cl;

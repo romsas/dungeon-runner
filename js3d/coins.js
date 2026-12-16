@@ -30,6 +30,12 @@ function buyMetaUpgrade(key) {
 }
 
 function spawnCoins(x, z, count) {
+  if (!SHARED.coinGlowMat && SHARED.glowTex) {
+    SHARED.coinGlowMat = new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: 0xffd54f, transparent: true, opacity: 0.45,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+  }
   for (let i = 0; i < count; i++) {
     const grp = new THREE.Group();
     const disc = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
@@ -40,11 +46,8 @@ function spawnCoins(x, z, count) {
       const rim = new THREE.Mesh(SHARED.coinRimGeo, SHARED.coinMat);
       grp.add(rim);
     }
-    if (G.gfxUltra !== false && SHARED.glowTex) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: SHARED.glowTex, color: 0xffd54f, transparent: true, opacity: 0.45,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }));
+    if (G.gfxUltra !== false && SHARED.coinGlowMat) {
+      const sp = new THREE.Sprite(SHARED.coinGlowMat);
       sp.scale.set(0.65, 0.65, 1);
       grp.add(sp);
     }
@@ -105,9 +108,28 @@ function updateCoins(dt) {
       G.coins3D.splice(i, 1);
       G.run.goldEarned += c.val;
       G.save.gold += c.val;
-      if (typeof spawnParticles === 'function') spawnParticles(c.x, 0.4, c.z, 0xffe066, 4, 2.2);
+      if (!G.portalOpen && typeof spawnParticles === 'function') {
+        spawnParticles(c.x, 0.4, c.z, 0xffe066, 2, 2.0);
+      }
       if (typeof SFX !== 'undefined') SFX.coin();
-      spawnFloatingText(G.playerPos.x, 1.4, G.playerPos.z, '+1 🪙', '#ffd54f', 0.85);
+      // Sujungiam greitai surenkamas monetas į 1 bendrą užrašą BE lėtų Canvas2D emoji!
+      const existingTxt = (typeof FX !== 'undefined' && FX.texts)
+        ? FX.texts.find((t) => t.isCoinCombo && t.life > 0.15)
+        : null;
+      if (existingTxt) {
+        existingTxt.coinSum = (existingTxt.coinSum || 1) + c.val;
+        existingTxt.text = `+${existingTxt.coinSum} GOLD`;
+        existingTxt.wx = G.playerPos.x;
+        existingTxt.wz = G.playerPos.z;
+        existingTxt.wy = 1.45;
+        existingTxt.life = 0.65;
+      } else if (typeof FX !== 'undefined' && FX.texts) {
+        FX.texts.push({
+          wx: G.playerPos.x, wy: 1.45, wz: G.playerPos.z,
+          text: `+${c.val} GOLD`, color: '#ffd54f', scale: 0.92,
+          life: 0.65, maxLife: 0.65, isCoinCombo: true, coinSum: c.val,
+        });
+      }
     }
   }
 }

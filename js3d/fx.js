@@ -179,11 +179,21 @@ function spawnMeteor(x, z, delaySec, isVoid, dmg) {
   });
 }
 
+const _particlePool = [];
+
 function spawnParticles(x, y, z, colorHex, count, speed) {
+  if (FX.particles.length > 90) count = Math.min(count, 3);
   const mat = getParticleMat(colorHex);
   const spd = speed || 4;
   for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(SHARED.particleGeo, mat);
+    let m = _particlePool.pop();
+    if (m) {
+      m.material = mat;
+      m.scale.setScalar(1);
+      m.visible = true;
+    } else {
+      m = new THREE.Mesh(SHARED.particleGeo, mat);
+    }
     m.position.set(x, y, z);
     const ang = Math.random() * Math.PI * 2;
     const v = spd * (0.4 + Math.random() * 0.8);
@@ -250,7 +260,10 @@ function scheduleWaveMarkers(spawnList, delaySec, onReady) {
 }
 
 function clearFX() {
-  for (const p of FX.particles) G.scene.remove(p.mesh);
+  for (const p of FX.particles) {
+    G.scene.remove(p.mesh);
+    if (_particlePool.length < 120) _particlePool.push(p.mesh);
+  }
   FX.particles.length = 0;
   FX.texts.length = 0;
   for (const sm of FX.spawnMarkers) {
@@ -299,6 +312,7 @@ function updateFX(dt, t) {
     p.mesh.scale.setScalar(s * (1.1 - 0.1 * s));
     if (p.life <= 0) {
       G.scene.remove(p.mesh);
+      if (_particlePool.length < 120) _particlePool.push(p.mesh);
       FX.particles.splice(i, 1);
     }
   }
@@ -454,16 +468,7 @@ function drawFX2D() {
     hx.restore();
   }
 
-  // Subtilus tamsus ekrano vinjetės rėmelis (Ultra režime)
-  if (G.mode === 'PLAY' && G.gfxUltra !== false) {
-    const vGrad = hx.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.36, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.72);
-    vGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    vGrad.addColorStop(1, 'rgba(0,0,0,0.34)');
-    hx.fillStyle = vGrad;
-    hx.fillRect(0, 0, G.W, G.H);
-  }
-
-  // Žemo HP raudonas pulsas ekrano kraštuose (< 28% HP)
+  // Žemo HP raudonas pulsas ekrano kraštuose (< 28% HP) — vinjetė perkelta į 0ms CSS #vignette!
   if (G.mode === 'PLAY' && G.run && G.run.maxHp > 0 && (G.run.hp / G.run.maxHp) < 0.28) {
     const pulse = 0.14 + Math.sin(performance.now() * 0.008) * 0.09;
     const rGrad = hx.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.28, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.68);

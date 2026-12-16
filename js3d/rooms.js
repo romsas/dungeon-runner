@@ -413,17 +413,27 @@ function buildTopPortalArch() {
     pGlow.visible = false;
     g.add(pGlow);
     g.userData.portalGlow = pGlow;
-  }
 
-  const light = new THREE.PointLight(0x00e5ff, 0, 8.5);
-  light.position.set(0, 1.2, 0.9);
-  g.add(light);
+    // Šviesos atspindys ant grindų priešais portalą (0 GPU šviesų perkompiliavimo vietoj PointLight 0->2.2!)
+    const floorGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.2),
+      new THREE.MeshBasicMaterial({
+        map: SHARED.glowTex, color: 0x00e5ff, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      })
+    );
+    floorGlow.rotation.x = -Math.PI / 2;
+    floorGlow.position.set(0, 0.03, 1.15);
+    floorGlow.visible = false;
+    g.add(floorGlow);
+    g.userData.floorGlow = floorGlow;
+  }
 
   G.scene.add(g);
   G.portalGroup = g;
   G.portalVortex = vortex;
   G.portalRing = ring;
-  G.portalLight = light;
+  G.portalLight = null;
   G.portalFallbackCols = [colL, colR, lintel];
 }
 
@@ -466,15 +476,15 @@ function setPortalOpen(open) {
   G.portalRing.visible = open;
   if (G.portalGroup.userData.innerRing) G.portalGroup.userData.innerRing.visible = open;
   if (G.portalGroup.userData.portalGlow) G.portalGroup.userData.portalGlow.visible = open;
+  if (G.portalGroup.userData.floorGlow) G.portalGroup.userData.floorGlow.visible = open;
   if (G.portalGroup.userData.kkDoor) {
     G.portalGroup.userData.kkDoor.visible = !open;
     G.portalGroup.userData.closedDoor.visible = false;
   } else {
     G.portalGroup.userData.closedDoor.visible = !open;
   }
-  G.portalLight.intensity = open ? 2.2 : 0;
   if (open) {
-    spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 22, 4.8);
+    spawnParticles(0, 1.1, -ROOM_H / 2 + 0.5, 0x00e5ff, 12, 4.2);
     if (typeof SFX !== 'undefined') SFX.portal();
     spawnFloatingText(0, 2.3, -ROOM_H / 2 + 0.6, 'PORTAL OPEN!', '#80d8ff', 1.15);
   }
@@ -492,7 +502,7 @@ function updatePortal(dt, t) {
     G.portalGroup.userData.portalGlow.scale.set(s, s, 1);
   }
   G.portalVortex.scale.setScalar(0.95 + Math.sin(t * 5) * 0.06);
-  if (Math.random() < dt * (G.gfxUltra !== false ? 12 : 6)) {
+  if (Math.random() < dt * (G.gfxUltra !== false ? 5 : 2.5)) {
     spawnParticles(rnd(-0.75, 0.75), rnd(0.4, 1.65), -ROOM_H / 2 + 0.42, 0x80d8ff, 1, 1.3);
   }
   // Žaidėjas įeina į portalą viršuje

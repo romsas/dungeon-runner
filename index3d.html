@@ -19,12 +19,14 @@
   html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a; font-family:'Outfit',-apple-system,'Segoe UI',Roboto,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   #game { display:block; width:100vw; height:100vh; }
   #hud { position:fixed; top:0; left:0; width:100%; pointer-events:none; z-index:10; }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:5; box-shadow:inset 0 0 95px rgba(0,0,0,0.48); }
   #safe-probe { position:fixed; top:0; left:0; width:0; height:env(safe-area-inset-top, 0px); pointer-events:none; }
 </style>
 </head>
 <body>
 <div id="safe-probe"></div>
 <canvas id="game"></canvas>
+<div id="vignette"></div>
 <canvas id="hud"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -36,22 +38,22 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="js3d/textures.js?v=1.31"></script>
-<script src="js3d/state.js?v=1.31"></script>
-<script src="js3d/cloud.js?v=1.31"></script>
-<script src="js3d/biomes.js?v=1.31"></script>
-<script src="js3d/sound.js?v=1.31"></script>
-<script src="js3d/assets.js?v=1.31"></script>
-<script src="js3d/fx.js?v=1.31"></script>
-<script src="js3d/coins.js?v=1.31"></script>
-<script src="js3d/rooms.js?v=1.31"></script>
-<script src="js3d/combat.js?v=1.31"></script>
-<script src="js3d/player.js?v=1.31"></script>
-<script src="js3d/boss.js?v=1.31"></script>
-<script src="js3d/enemies.js?v=1.31"></script>
-<script src="js3d/cards.js?v=1.31"></script>
-<script src="js3d/hud.js?v=1.31"></script>
-<script src="js3d/main.js?v=1.31"></script>
+<script src="js3d/textures.js?v=1.32"></script>
+<script src="js3d/state.js?v=1.32"></script>
+<script src="js3d/cloud.js?v=1.32"></script>
+<script src="js3d/biomes.js?v=1.32"></script>
+<script src="js3d/sound.js?v=1.32"></script>
+<script src="js3d/assets.js?v=1.32"></script>
+<script src="js3d/fx.js?v=1.32"></script>
+<script src="js3d/coins.js?v=1.32"></script>
+<script src="js3d/rooms.js?v=1.32"></script>
+<script src="js3d/combat.js?v=1.32"></script>
+<script src="js3d/player.js?v=1.32"></script>
+<script src="js3d/boss.js?v=1.32"></script>
+<script src="js3d/enemies.js?v=1.32"></script>
+<script src="js3d/cards.js?v=1.32"></script>
+<script src="js3d/hud.js?v=1.32"></script>
+<script src="js3d/main.js?v=1.32"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
