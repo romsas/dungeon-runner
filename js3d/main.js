@@ -56,9 +56,17 @@ function startNewRun(biomeIndex) {
 }
 
 function triggerGameOver() {
+  // Surenkam visas kambaryje ant grindų iškritusias monetas iš jau nužudytų monstrų prieš išsaugant!
+  if (G.coins3D && G.coins3D.length > 0) {
+    for (const c of G.coins3D) {
+      G.run.goldEarned += (c.val || 1);
+      G.save.gold += (c.val || 1);
+    }
+    if (typeof clearCoins === 'function') clearCoins();
+  }
   const biome = getCurrentBiome();
   G.save.best[biome.id] = Math.max(G.save.best[biome.id] || 0, G.run.score);
-  persistSave();
+  persistSave(true);
   G.mode = 'GAMEOVER';
   G.uiLockUntil = performance.now() + 450;
   G.uiTouchArmed = false;

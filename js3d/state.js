@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.32';
+const GAME_VERSION = 'v1.33';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -24,7 +24,7 @@ const hud = document.getElementById('hud');
 const hx = hud.getContext('2d');
 
 function loadSave() {
-  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } };
+  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 }, updatedAt: 0 };
   try {
     const raw = localStorage.getItem('dr3d_save');
     if (raw) {
@@ -34,6 +34,7 @@ function loadSave() {
         gold: parsed.gold || 0,
         best: parsed.best || {},
         meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0 }, parsed.meta || {}),
+        updatedAt: parsed.updatedAt || 0,
       };
     }
   } catch (e) {}
@@ -101,10 +102,21 @@ const G = {
   lastError: null,
 };
 
-function persistSave() {
+function persistSaveLocal() {
+  G.save.updatedAt = Date.now();
   try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
-  if (typeof cloudPushSave === 'function') cloudPushSave();
 }
+
+function persistSave(immediateCloud) {
+  persistSaveLocal();
+  if (typeof cloudPushSave === 'function') cloudPushSave(!!immediateCloud);
+}
+
+// Android Chrome / Messenger WebView apsauga: išsaugom vos nuleidus ar uždarius naršyklę!
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persistSave(true);
+});
+window.addEventListener('pagehide', () => { persistSave(true); });
 
 function resetRun(biomeIndex) {
   if (typeof biomeIndex === 'number') G.biomeIdx = biomeIndex;

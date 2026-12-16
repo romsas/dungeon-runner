@@ -134,6 +134,7 @@ function drawPlayHUD() {
   drawRoundBtn(12, 10 + top, 32, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '🏠', 14);
   addUIButton(12, 10 + top, 32, hsBtn, () => {
     G.stick.active = false;
+    persistSave(true);
     G.mode = 'MENU';
     if (typeof clearFX === 'function') clearFX();
   });
@@ -501,8 +502,8 @@ function drawEndOverlay(victory) {
 
   hx.fillStyle = '#eceff1'; hx.font = 'bold 16px sans-serif';
   hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 10);
-  hx.fillStyle = '#ffd54a'; hx.font = 'bold 18px sans-serif';
-  hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 24);
+  hx.fillStyle = '#ffd54a'; hx.font = `700 17px ${UI_FONT}`;
+  hx.fillText(`★ Score: ${G.run.score}  •  🪙 +${G.run.goldEarned} (Total: ${G.save.gold})`, cx, cy + 24);
   hx.fillStyle = '#90a4ae'; hx.font = '14px sans-serif';
   hx.fillText(`Kills: ${G.run.kills}   •   Best: ★ ${G.save.best[biome.id] || G.run.score}`, cx, cy + 52);
 
@@ -516,7 +517,7 @@ function drawEndOverlay(victory) {
   }
 
   drawRoundBtn(cx - bw / 2, cy + 140, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', '🏠  MAIN MENU', 15);
-  addUIButton(cx - bw / 2, cy + 140, bw, 44, () => { G.mode = 'MENU'; });
+  addUIButton(cx - bw / 2, cy + 140, bw, 44, () => { persistSave(true); G.mode = 'MENU'; });
 }
 
 function showError(msg) {
