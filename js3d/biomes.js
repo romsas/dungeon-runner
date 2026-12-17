@@ -229,17 +229,24 @@ function applyBiomeTheme(biome) {
     const u = SHARED.liquidShaderMat.uniforms;
     const mid = new THREE.Color(biome.waterColor);
     const deep = mid.clone().multiplyScalar(0.28);
-    const foam = mid.clone().lerp(new THREE.Color(0xffffff), biome.id === 'fire' ? 0.65 : 0.72);
+    const foam = mid.clone().lerp(new THREE.Color(0xffffff), 0.38);
     if (biome.id === 'fire') {
-      deep.setHex(0x4a0e04);
-      foam.setHex(0xffe066);
+      deep.setHex(0x3b0802);
+      mid.setHex(0xd84315);
+      foam.setHex(0xffb74d);
       u.uMode.value = 1.0; // lava
     } else if (biome.id === 'ice' || biome.id === 'storm') {
-      deep.setHex(0x0a3854);
-      foam.setHex(0xe0f7fa);
+      deep.setHex(0x0a324d);
+      mid.setHex(0x29b6f6);
+      foam.setHex(0xb3e5fc);
       u.uMode.value = biome.id === 'ice' ? 2.0 : 0.0;
-    } else if (biome.id === 'swamp' || biome.id === 'void' || biome.id === 'astral' || biome.id === 'crypt') {
-      u.uMode.value = 1.0; // švelniai švytintis HDR skystis
+    } else if (biome.id === 'swamp') {
+      deep.setHex(0x0a2608);
+      mid.setHex(0x2e7d1e);
+      foam.setHex(0xaeea00);
+      u.uMode.value = 1.0;
+    } else if (biome.id === 'void' || biome.id === 'astral' || biome.id === 'crypt') {
+      u.uMode.value = 1.0;
     } else {
       u.uMode.value = 0.0;
     }

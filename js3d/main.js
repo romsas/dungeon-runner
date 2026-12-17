@@ -81,11 +81,11 @@ function syncMenuBossPreview(biome) {
 }
 
 function startNewRun(biomeIndex) {
+  G.mode = 'PLAY';
   clearMenuBossPreview();
   resetRun(biomeIndex);
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
-  G.mode = 'PLAY';
   enterRoom(1);
 }
 
@@ -118,6 +118,7 @@ function quitRunToMenu() {
 }
 
 function enterRoom(roomNum) {
+  clearMenuBossPreview();
   G.roomFadeAlpha = 0.85;
   G.run.room = roomNum;
   const biome = getCurrentBiome();
@@ -374,6 +375,9 @@ function update(dt) {
   if (G.hitStopT > 0) {
     G.hitStopT = Math.max(0, G.hitStopT - dt);
     effDt = dt * 0.08;
+  }
+  if (G.mode !== 'MENU' && G.menuPreviewBoss) {
+    clearMenuBossPreview();
   }
   if (G.mode === 'PLAY') {
     updatePlayer(effDt, t);
