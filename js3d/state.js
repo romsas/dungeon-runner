@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.32';
+const GAME_VERSION = 'v1.33';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -81,6 +81,7 @@ const G = {
   enemies3D: [],
   boss: null,
   bullets3D: [],
+  pendingVolleys: [],
   coins3D: [],
   roomContent: { walls: [], waters: [] },
   wallMeshes: [],
@@ -159,10 +160,11 @@ function resetRun(biomeIndex) {
   G.damageFlash = 0;
   G.shake = 0;
   G.boss = null;
+  G.pendingVolleys = [];
 }
 
 // Bendri Three.js geometrijos ir medžiagų resursai (0 GPU nutekėjimų)
-const SHARED = { particleMats: {} };
+const SHARED = { particleMats: {}, arrowGlowMats: {} };
 function initSharedResources() {
   SHARED.wallMat = new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.78, metalness: 0.12 });
   SHARED.wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x526080, roughness: 0.65, metalness: 0.22 });
@@ -275,6 +277,12 @@ function initSharedResources() {
   SHARED.shieldRingMat = new THREE.MeshBasicMaterial({
     color: 0x80d8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false,
   });
+  SHARED.orbGeo = new THREE.SphereGeometry(0.18, 8, 8);
+  SHARED.orbMat = new THREE.MeshBasicMaterial({ color: 0xe040fb });
+  SHARED.frostRingGeo = new THREE.RingGeometry(0.85, 1.25, 18);
+  SHARED.frostRingMat = new THREE.MeshBasicMaterial({
+    color: 0x00e5ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false,
+  });
   SHARED.telegraphGeo = new THREE.RingGeometry(0.7, 1.0, 28);
   SHARED.telegraphMat = new THREE.MeshBasicMaterial({
     color: 0xff1744, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false,
@@ -328,4 +336,15 @@ function getParticleMat(hex) {
     SHARED.particleMats[hex] = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.95 });
   }
   return SHARED.particleMats[hex];
+}
+
+function getArrowGlowMat(hex) {
+  if (!SHARED.glowTex) return null;
+  if (!SHARED.arrowGlowMats[hex]) {
+    SHARED.arrowGlowMats[hex] = new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: hex, transparent: true, opacity: 0.65,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+  }
+  return SHARED.arrowGlowMats[hex];
 }

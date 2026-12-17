@@ -356,17 +356,13 @@ function updatePlayer(dt, t) {
   const wantOrbs = (G.mode === 'PLAY' && G.stats && G.stats.orbsLv > 0) ? G.stats.orbsLv * 2 : 0;
   if (!G.playerOrbs) G.playerOrbs = [];
   while (G.playerOrbs.length < wantOrbs) {
-    const om = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xe040fb })
-    );
+    const om = new THREE.Mesh(SHARED.orbGeo, SHARED.orbMat);
     G.scene.add(om);
     G.playerOrbs.push({ mesh: om, cd: 0 });
   }
   while (G.playerOrbs.length > wantOrbs) {
     const old = G.playerOrbs.pop();
     G.scene.remove(old.mesh);
-    if (old.mesh.geometry) old.mesh.geometry.dispose();
   }
   for (let i = 0; i < G.playerOrbs.length; i++) {
     const orb = G.playerOrbs[i];
@@ -409,7 +405,35 @@ function updatePlayer(dt, t) {
     if (hasShield) sr.rotation.z = t * 2.2;
   }
 
-  // ---- 1) Einos / stovėjimo pozos tikslai ----
+  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis ir 2H_Crossbow — perjungiam į jį prieš proceduralinį rig'ą!
+  if (!G.player3D.userData.kkHero && typeof cloneAnimatedCharacter === 'function') {
+    const kk = cloneAnimatedCharacter('player_archer');
+    if (kk) {
+      for (const ch of G.player3D.children) {
+        if (!ch.isLight && !ch.userData.keepOnHeroSwap) ch.visible = false;
+      }
+      kk.root.position.y = -anim.baseY;
+      G.player3D.add(kk.root);
+      G.player3D.userData.kkHero = kk;
+      G.player3D.userData.kkLastShoot = -10;
+    }
+  }
+  if (G.player3D.userData.kkHero) {
+    G.player3D.position.y = anim.baseY;
+    const kk = G.player3D.userData.kkHero;
+    if (kk.mixer) kk.mixer.update(dt);
+    if (anim.lastShoot !== G.player3D.userData.kkLastShoot) {
+      G.player3D.userData.kkLastShoot = anim.lastShoot;
+      playCharAnim(kk, 'shoot');
+    } else if (isMoving) {
+      playCharAnim(kk, 'run');
+    } else if (t - anim.lastShoot > 0.28) {
+      playCharAnim(kk, 'idle');
+    }
+    return;
+  }
+
+  // ---- 1) Einos / stovėjimo pozos tikslai (tik fallback proceduraliniam rig'ui) ----
   let legSwing = 0, kneeLT = 0.06, kneeRT = 0.06;
   let torsoYawT = 0, torsoRollT = 0, headYawT = 0, headRollT = 0;
   let rArmXT = 0, rArmYT = 0, rArmZT = 0;
@@ -483,33 +507,6 @@ function updatePlayer(dt, t) {
   anim.leftElbowGroup.rotation.x += (elbowXT - anim.leftElbowGroup.rotation.x) * kk;
 
   G.player3D.position.y = anim.baseY + bobT;
-
-  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis ir 2H_Crossbow — perjungiam į jį!
-  if (!G.player3D.userData.kkHero && typeof cloneAnimatedCharacter === 'function') {
-    const kk = cloneAnimatedCharacter('player_archer');
-    if (kk) {
-      for (const ch of G.player3D.children) {
-        if (!ch.isLight && !ch.userData.keepOnHeroSwap) ch.visible = false;
-      }
-      kk.root.position.y = -anim.baseY;
-      G.player3D.add(kk.root);
-      G.player3D.userData.kkHero = kk;
-      G.player3D.userData.kkLastShoot = -10;
-    }
-  }
-  if (G.player3D.userData.kkHero) {
-    const kk = G.player3D.userData.kkHero;
-    if (kk.mixer) kk.mixer.update(dt);
-    if (anim.lastShoot !== G.player3D.userData.kkLastShoot) {
-      G.player3D.userData.kkLastShoot = anim.lastShoot;
-      playCharAnim(kk, 'shoot');
-    } else if (isMoving) {
-      playCharAnim(kk, 'run');
-    } else if (t - anim.lastShoot > 0.28) {
-      playCharAnim(kk, 'idle');
-    }
-    return;
-  }
 
   anim.leftElbowGroup.position.z = anim.base.leftElbowZ + elbowPullT;
   anim.rightArmGroup.position.z = anim.base.rightArmZ + draw * 0.03;

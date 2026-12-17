@@ -178,6 +178,18 @@ function makeEnemy3D(def) {
 
 function disposeEnemyMesh(e) {
   G.scene.remove(e.group);
+  const disposeMats = (mats) => {
+    if (!mats) return;
+    for (const m of mats) {
+      if (m && typeof m.dispose === 'function') m.dispose();
+    }
+  };
+  if (e.animObj && e.animObj.root && e.animObj.root.userData) {
+    disposeMats(e.animObj.root.userData._clonedMats);
+  }
+  if (e.group && e.group.userData) {
+    disposeMats(e.group.userData._clonedMats);
+  }
   if (e.telegraphRing) G.scene.remove(e.telegraphRing);
   if (e.teleDestRing) G.scene.remove(e.teleDestRing);
   if (e.frostRing) G.scene.remove(e.frostRing);
@@ -318,18 +330,17 @@ function updateEnemies(dt, t) {
     if (e.frostT > 0) {
       e.frostT -= dt;
       dtEff = dt * (1 - (e.frostSlow || 0.32));
-      if (!e.frostRing) {
-        const fg = new THREE.RingGeometry(e.def.r * 0.85, e.def.r * 1.25, 18);
-        const fm = new THREE.MeshBasicMaterial({
-          color: 0x00e5ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false,
-        });
-        e.frostRing = new THREE.Mesh(fg, fm);
+      if (!e.frostRing && SHARED.frostRingGeo && SHARED.frostRingMat) {
+        e.frostRing = new THREE.Mesh(SHARED.frostRingGeo, SHARED.frostRingMat);
         e.frostRing.rotation.x = -Math.PI / 2;
+        e.frostRing.scale.setScalar(e.def.r);
         G.scene.add(e.frostRing);
       }
-      e.frostRing.visible = true;
-      e.frostRing.position.set(e.x, 0.07, e.z);
-      e.frostRing.rotation.z = t * 2.5;
+      if (e.frostRing) {
+        e.frostRing.visible = true;
+        e.frostRing.position.set(e.x, 0.07, e.z);
+        e.frostRing.rotation.z = t * 2.5;
+      }
       if (Math.random() < dt * 8) spawnParticles(e.x, 0.7, e.z, 0x80deea, 1, 1.3);
     } else if (e.frostRing && e.frostRing.visible) {
       e.frostRing.visible = false;
@@ -408,6 +419,14 @@ function updateEnemies(dt, t) {
 function updateSingleEnemy(e, ei, dt, t) {
     e.animPhase += dt;
     if (e.hitT > 0) e.hitT -= dt;
+    if (e.burstLeft > 0) {
+      e.burstCd -= dt;
+      if (e.burstCd <= 0) {
+        e.burstLeft--;
+        e.burstCd = 0.14;
+        fireEnemyBullet(e.x, e.z, e.burstAng, e.burstSpd, false, 'venom');
+      }
+    }
     if (e.animObj && e.animObj.mixer) {
       e.animObj.mixer.update(dt);
       playCharAnim(e.animObj, 'run');
@@ -602,14 +621,11 @@ function updateSingleEnemy(e, ei, dt, t) {
         } else if (e.def.ai === 'burst_shooter') {
           // Vine Lancer: 3 nuodų spjūviai iš eilės per 0.14s
           e.shootT = rnd(2.4, 3.2) * fr;
-          const sx = e.x, sz = e.z, sa = ang;
-          fireEnemyBullet(sx, sz, sa, 6.4 * bSpd, false, 'venom');
-          for (let k = 1; k <= 2; k++) {
-            setTimeout(() => {
-              if (G.mode !== 'PLAY' || e.dead) return;
-              fireEnemyBullet(e.x, e.z, sa, 6.4 * bSpd, false, 'venom');
-            }, k * 140);
-          }
+          fireEnemyBullet(e.x, e.z, ang, 6.4 * bSpd, false, 'venom');
+          e.burstLeft = 2;
+          e.burstCd = 0.14;
+          e.burstAng = ang;
+          e.burstSpd = 6.4 * bSpd;
         } else if (e.def.ai === 'homing_blink') {
           // Void Weaver: 2 lėtai sekančios sferos iš šonų (±0.45 rad)
           e.shootT = rnd(2.5, 3.4) * fr;

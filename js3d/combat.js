@@ -40,14 +40,14 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
   ribbon.scale.set(0.85, 2.3, 1);
   ribbon.position.z = -0.82;
   b.add(ribbon);
-  if (G.gfxUltra !== false && SHARED.glowTex) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: SHARED.glowTex, color: glowCol, transparent: true, opacity: 0.65,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    sp.position.z = 0.35;
-    sp.scale.set(0.55, 0.55, 1);
-    b.add(sp);
+  if (G.gfxUltra !== false && typeof getArrowGlowMat === 'function') {
+    const glowMat = getArrowGlowMat(glowCol);
+    if (glowMat) {
+      const sp = new THREE.Sprite(glowMat);
+      sp.position.z = 0.35;
+      sp.scale.set(0.55, 0.55, 1);
+      b.add(sp);
+    }
   }
   const spd = (G.stats && G.stats.arrowSpeed) ? G.stats.arrowSpeed : 14;
   b.position.set(x, 0.85, z);
@@ -73,39 +73,32 @@ function fireParallelArrows(x, z, ang, count, dmgMul) {
   }
 }
 
-function firePlayerArrow(x, z, ang) {
+function firePlayerVolley(px, pz, a0) {
   const count = 1 + ((G.stats && G.stats.multishot) || 0);
   const diag = (G.stats && G.stats.diagonal) || 0;
-  const burstExtra = (G.stats && G.stats.burst) || 0;
-
-  function fireVolley(px, pz, a0) {
-    fireParallelArrows(px, pz, a0, count, 1.0);
-    for (let d = 1; d <= diag; d++) {
-      const da = 0.34 * d;
-      // Įstrižos strėlės daro 75% pagrindinės strėlės žalos (Archero balansas)
-      fireParallelArrows(px, pz, a0 + da, count, 0.75);
-      fireParallelArrows(px, pz, a0 - da, count, 0.75);
-    }
-    if (typeof spawnMuzzleFlash === 'function') {
-      const mCol = (G.stats && G.stats.lightningLv > 0) ? 0xffea00
-        : (G.stats && G.stats.fireLv > 0) ? 0xff6d00
-        : (G.stats && G.stats.frostLv > 0) ? 0x00e5ff
-        : (G.stats && G.stats.poisonLv > 0) ? 0x76ff03 : 0x80d8ff;
-      spawnMuzzleFlash(px + Math.cos(a0) * 0.55, pz + Math.sin(a0) * 0.55, mCol);
-    }
-    if (typeof SFX !== 'undefined') SFX.shoot();
+  fireParallelArrows(px, pz, a0, count, 1.0);
+  for (let d = 1; d <= diag; d++) {
+    const da = 0.34 * d;
+    // Įstrižos strėlės daro 75% pagrindinės strėlės žalos (Archero balansas)
+    fireParallelArrows(px, pz, a0 + da, count, 0.75);
+    fireParallelArrows(px, pz, a0 - da, count, 0.75);
   }
+  if (typeof spawnMuzzleFlash === 'function') {
+    const mCol = (G.stats && G.stats.lightningLv > 0) ? 0xffea00
+      : (G.stats && G.stats.fireLv > 0) ? 0xff6d00
+      : (G.stats && G.stats.frostLv > 0) ? 0x00e5ff
+      : (G.stats && G.stats.poisonLv > 0) ? 0x76ff03 : 0x80d8ff;
+    spawnMuzzleFlash(px + Math.cos(a0) * 0.55, pz + Math.sin(a0) * 0.55, mCol);
+  }
+  if (typeof SFX !== 'undefined') SFX.shoot();
+}
 
-  fireVolley(x, z, ang);
-  // Burst (viena paskui kitą per 0.085 s ta pačia kryptimi)
+function firePlayerArrow(x, z, ang) {
+  const burstExtra = (G.stats && G.stats.burst) || 0;
+  firePlayerVolley(x, z, ang);
+  // Burst (viena paskui kitą per 0.085 s ta pačia kryptimi per dt laikmačius)
   for (let b = 1; b <= burstExtra; b++) {
-    setTimeout(() => {
-      if (G.mode !== 'PLAY') return;
-      const aimA = (G.targetEnemy && !G.targetEnemy.dead)
-        ? Math.atan2(G.targetEnemy.z - G.playerPos.z, G.targetEnemy.x - G.playerPos.x)
-        : ang;
-      fireVolley(G.playerPos.x, G.playerPos.z, aimA);
-    }, b * 85);
+    G.pendingVolleys.push({ delay: b * 0.085, ang });
   }
 }
 
@@ -295,9 +288,25 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
 function clearBullets() {
   for (const b of G.bullets3D) G.scene.remove(b.mesh);
   G.bullets3D.length = 0;
+  if (G.pendingVolleys) G.pendingVolleys.length = 0;
 }
 
 function updateBullets(dt) {
+  if (G.pendingVolleys && G.pendingVolleys.length > 0) {
+    for (let i = G.pendingVolleys.length - 1; i >= 0; i--) {
+      const pv = G.pendingVolleys[i];
+      pv.delay -= dt;
+      if (pv.delay <= 0) {
+        G.pendingVolleys.splice(i, 1);
+        if (G.mode === 'PLAY') {
+          const aimA = (G.targetEnemy && !G.targetEnemy.dead)
+            ? Math.atan2(G.targetEnemy.z - G.playerPos.z, G.targetEnemy.x - G.playerPos.x)
+            : pv.ang;
+          firePlayerVolley(G.playerPos.x, G.playerPos.z, aimA);
+        }
+      }
+    }
+  }
   for (const b of G.bullets3D) {
     const prevX = b.mesh.position.x, prevZ = b.mesh.position.z;
     // Homing Arrows: sklandus strėlės sukimas lanku link artimiausio dar nepataikyto priešo

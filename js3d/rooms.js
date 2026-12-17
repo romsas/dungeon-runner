@@ -515,9 +515,13 @@ function updatePortal(dt, t) {
 function buildCampfireProp() {
   clearCampfireProp();
   const g = new THREE.Group();
+  const ownGeos = [];
+  const ownMats = [];
   // Akmeninis laužavietės žiedas
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.9 });
   const rockGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  ownGeos.push(rockGeo);
+  ownMats.push(rockMat);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     const rk = new THREE.Mesh(rockGeo, rockMat);
@@ -528,30 +532,37 @@ function buildCampfireProp() {
     g.add(rk);
   }
   const logMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+  const logGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6);
+  ownGeos.push(logGeo);
+  ownMats.push(logMat);
   for (let i = 0; i < 4; i++) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6), logMat);
+    const log = new THREE.Mesh(logGeo, logMat);
     log.rotation.z = Math.PI / 2;
     log.rotation.y = (i * Math.PI) / 4;
     log.position.y = 0.09;
     g.add(log);
   }
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.32, 0.85, 7),
-    new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.88 })
-  );
+  const flameGeo = new THREE.ConeGeometry(0.32, 0.85, 7);
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.88 });
+  ownGeos.push(flameGeo);
+  ownMats.push(flameMat);
+  const flame = new THREE.Mesh(flameGeo, flameMat);
   flame.position.y = 0.48;
   g.add(flame);
-  const innerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.18, 0.56, 6),
-    new THREE.MeshBasicMaterial({ color: 0xffea00 })
-  );
+  const innerGeo = new THREE.ConeGeometry(0.18, 0.56, 6);
+  const innerMat = new THREE.MeshBasicMaterial({ color: 0xffea00 });
+  ownGeos.push(innerGeo);
+  ownMats.push(innerMat);
+  const innerFlame = new THREE.Mesh(innerGeo, innerMat);
   innerFlame.position.y = 0.36;
   g.add(innerFlame);
   if (SHARED.glowTex) {
-    const cfGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    const cfGlowMat = new THREE.SpriteMaterial({
       map: SHARED.glowTex, color: 0xff9100, transparent: true, opacity: 0.82,
       blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
+    });
+    ownMats.push(cfGlowMat);
+    const cfGlow = new THREE.Sprite(cfGlowMat);
     cfGlow.position.y = 0.65;
     cfGlow.scale.set(3.8, 3.8, 1);
     g.add(cfGlow);
@@ -568,6 +579,8 @@ function buildCampfireProp() {
   const light = new THREE.PointLight(0xff9100, 2.2, 11);
   light.position.set(0, 1.1, 0);
   g.add(light);
+  g.userData._ownGeos = ownGeos;
+  g.userData._ownMats = ownMats;
   g.position.set(0, 0, -1.5);
   G.scene.add(g);
   G.campfireGroup = g;
@@ -576,7 +589,10 @@ function buildCampfireProp() {
 function clearCampfireProp() {
   if (!G.campfireGroup) return;
   G.scene.remove(G.campfireGroup);
-  G.campfireGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  const geos = G.campfireGroup.userData && G.campfireGroup.userData._ownGeos;
+  if (geos) for (const geo of geos) geo.dispose();
+  const mats = G.campfireGroup.userData && G.campfireGroup.userData._ownMats;
+  if (mats) for (const mat of mats) mat.dispose();
   G.campfireGroup = null;
 }
 

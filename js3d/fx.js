@@ -275,10 +275,19 @@ function clearFX() {
     G.scene.remove(mt.rock);
   }
   FX.meteors.length = 0;
-  for (const b of FX.bolts) { G.scene.remove(b.line); b.line.geometry.dispose(); }
+  for (const b of FX.bolts) {
+    G.scene.remove(b.line);
+    b.line.geometry.dispose();
+    if (b.line.material) b.line.material.dispose();
+  }
   FX.bolts.length = 0;
   for (const sw of FX.shockwaves) { G.scene.remove(sw.mesh); sw.mesh.material.dispose(); }
   FX.shockwaves.length = 0;
+  for (const fl of FX.flashes) {
+    G.scene.remove(fl.sprite);
+    if (fl.sprite.material) fl.sprite.material.dispose();
+  }
+  FX.flashes.length = 0;
   if (typeof clearBossFX === 'function') clearBossFX();
 }
 
@@ -323,7 +332,9 @@ function updateFX(dt, t) {
     b.life -= dt;
     b.line.material.opacity = clamp(b.life / b.maxLife, 0, 1);
     if (b.life <= 0) {
-      G.scene.remove(b.line); b.line.geometry.dispose();
+      G.scene.remove(b.line);
+      b.line.geometry.dispose();
+      if (b.line.material) b.line.material.dispose();
       FX.bolts.splice(i, 1);
     }
   }

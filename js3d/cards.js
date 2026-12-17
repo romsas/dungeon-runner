@@ -162,7 +162,7 @@ const CARDS = [
     apply: function () {
       G.stats.bounce += 1;
       G.stats.pierce += 1;
-      G.stats.dmg = Math.round(G.stats.dmg * 1.2);
+      G.stats.dmg *= 1.2;
     }
   },
   {

@@ -79,6 +79,7 @@ function buildProceduralBossMesh(def) {
     ring2.position.y = 1.35; ring2.rotation.y = Math.PI / 3; g.add(ring2);
     g.userData.rings = [ring1, ring2];
   }
+  g.userData._clonedMats = [bodyMat, accentMat];
   return g;
 }
 
@@ -188,17 +189,24 @@ function spawnMeteorRain(count, isVoid, dmg) {
 
 const BOSS_FX = { pools: [], lobBubbles: [], tornadoes: [], lasers: [], mines: [], orbits: [], dashLines: [] };
 
+function _disposeMeshGeoMat(m) {
+  if (!m) return;
+  G.scene.remove(m);
+  if (m.geometry) m.geometry.dispose();
+  if (m.material) m.material.dispose();
+}
+
 function clearBossFX() {
-  for (const p of BOSS_FX.pools) { G.scene.remove(p.mesh); if (p.mesh.geometry) p.mesh.geometry.dispose(); }
+  for (const p of BOSS_FX.pools) _disposeMeshGeoMat(p.mesh);
   for (const b of BOSS_FX.lobBubbles) {
-    G.scene.remove(b.mesh); if (b.mesh.geometry) b.mesh.geometry.dispose();
-    G.scene.remove(b.ring); if (b.ring.geometry) b.ring.geometry.dispose();
+    _disposeMeshGeoMat(b.mesh);
+    _disposeMeshGeoMat(b.ring);
   }
-  for (const tr of BOSS_FX.tornadoes) { G.scene.remove(tr.mesh); if (tr.mesh.geometry) tr.mesh.geometry.dispose(); }
-  for (const l of BOSS_FX.lasers) { G.scene.remove(l.mesh); if (l.mesh.geometry) l.mesh.geometry.dispose(); }
-  for (const m of BOSS_FX.mines) { G.scene.remove(m.mesh); if (m.mesh.geometry) m.mesh.geometry.dispose(); }
-  for (const o of BOSS_FX.orbits) { G.scene.remove(o.mesh); if (o.mesh.geometry) o.mesh.geometry.dispose(); }
-  for (const dl of BOSS_FX.dashLines) { G.scene.remove(dl.mesh); if (dl.mesh.geometry) dl.mesh.geometry.dispose(); }
+  for (const tr of BOSS_FX.tornadoes) _disposeMeshGeoMat(tr.mesh);
+  for (const l of BOSS_FX.lasers) _disposeMeshGeoMat(l.mesh);
+  for (const m of BOSS_FX.mines) _disposeMeshGeoMat(m.mesh);
+  for (const o of BOSS_FX.orbits) _disposeMeshGeoMat(o.mesh);
+  for (const dl of BOSS_FX.dashLines) _disposeMeshGeoMat(dl.mesh);
   BOSS_FX.pools.length = 0;
   BOSS_FX.lobBubbles.length = 0;
   BOSS_FX.tornadoes.length = 0;
@@ -322,8 +330,8 @@ function updateBossFX(dt, t) {
     b.mesh.scale.setScalar(0.85 + Math.sin(u * Math.PI) * 0.45);
     b.ring.scale.setScalar(0.75 + u * 0.28);
     if (u >= 1) {
-      G.scene.remove(b.mesh); b.mesh.geometry.dispose();
-      G.scene.remove(b.ring); b.ring.geometry.dispose();
+      _disposeMeshGeoMat(b.mesh);
+      _disposeMeshGeoMat(b.ring);
       BOSS_FX.lobBubbles.splice(i, 1);
       spawnParticles(b.tx, 0.35, b.tz, 0x76ff03, 14, 4.5);
       spawnAcidPool(b.tx, b.tz, b.r, b.poolDuration);
@@ -345,7 +353,7 @@ function updateBossFX(dt, t) {
       damagePlayer(16);
     }
     if (tr.life <= 0) {
-      G.scene.remove(tr.mesh); tr.mesh.geometry.dispose();
+      _disposeMeshGeoMat(tr.mesh);
       BOSS_FX.tornadoes.splice(i, 1);
     }
   }
@@ -364,7 +372,7 @@ function updateBossFX(dt, t) {
       }
     }
     if (p.life <= 0) {
-      G.scene.remove(p.mesh); p.mesh.geometry.dispose();
+      _disposeMeshGeoMat(p.mesh);
       BOSS_FX.pools.splice(i, 1);
     }
   }
@@ -373,7 +381,7 @@ function updateBossFX(dt, t) {
   for (let i = BOSS_FX.lasers.length - 1; i >= 0; i--) {
     const l = BOSS_FX.lasers[i];
     if (!l.boss || l.boss.dead) {
-      G.scene.remove(l.mesh); l.mesh.geometry.dispose();
+      _disposeMeshGeoMat(l.mesh);
       BOSS_FX.lasers.splice(i, 1);
       continue;
     }
@@ -395,7 +403,7 @@ function updateBossFX(dt, t) {
       const dist = Math.hypot(px - dx * proj, pz - dz * proj);
       if (G.mode === 'PLAY' && dist < 0.62) damagePlayer(18);
       if (l.activeT <= 0) {
-        G.scene.remove(l.mesh); l.mesh.geometry.dispose();
+        _disposeMeshGeoMat(l.mesh);
         BOSS_FX.lasers.splice(i, 1);
       }
     }
@@ -407,7 +415,7 @@ function updateBossFX(dt, t) {
     m.t += dt;
     m.mesh.scale.setScalar(0.85 + Math.sin(m.t * 24) * 0.22);
     if (m.t >= m.delay) {
-      G.scene.remove(m.mesh); m.mesh.geometry.dispose();
+      _disposeMeshGeoMat(m.mesh);
       BOSS_FX.mines.splice(i, 1);
       spawnParticles(m.x, 0.5, m.z, 0xff1744, 10, 4.2);
       for (let k = 0; k < 4; k++) {
@@ -420,7 +428,7 @@ function updateBossFX(dt, t) {
   for (let i = BOSS_FX.orbits.length - 1; i >= 0; i--) {
     const o = BOSS_FX.orbits[i];
     if (!o.boss || o.boss.dead) {
-      G.scene.remove(o.mesh); o.mesh.geometry.dispose();
+      _disposeMeshGeoMat(o.mesh);
       BOSS_FX.orbits.splice(i, 1);
       continue;
     }
@@ -440,9 +448,19 @@ function updateBossFX(dt, t) {
     dl.life -= dt;
     dl.mesh.material.opacity = 0.35 + Math.sin(t * 32) * 0.22;
     if (dl.life <= 0) {
-      G.scene.remove(dl.mesh); dl.mesh.geometry.dispose();
+      _disposeMeshGeoMat(dl.mesh);
       BOSS_FX.dashLines.splice(i, 1);
     }
+  }
+}
+
+function fireSandWall(e, baseAng) {
+  const gapIdx = rndi(1, 7);
+  const total = 10;
+  for (let i = 0; i < total; i++) {
+    if (i === gapIdx || i === gapIdx + 1) continue;
+    const a = baseAng - 0.9 + (i / (total - 1)) * 1.8;
+    fireEnemyBullet(e.x, e.z, a, 5.6, true, 'bone', { life: 3.4, dmg: 17 });
   }
 }
 
@@ -488,35 +506,17 @@ function executeBossAttack(e) {
       });
     }
     if (p2) {
-      for (let k = 1; k <= 3; k++) {
-        setTimeout(() => {
-          if (G.mode !== 'PLAY' || e.dead) return;
-          const aNow = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
-          fireEnemyBullet(e.x, e.z, aNow, 6.8, true, 'venom', { life: 2.6, dmg: 15 });
-        }, k * 140);
-      }
+      e.pendingThornBursts = 3;
+      e.pendingThornCd = 0.14;
     }
   } else if (id === 'sand_pharaoh') {
     // Ch.6 UNIKALI MECHANIKA: SMĖLIO SŪKURYS (traukia žaidėją + smėlio banga su saugiu tarpu;
     // 2 fazėje — DVIGUBA smėlio banga su kintančiu tarpu + 3D klajojantys SMĖLIO TORNADAI!)
     e.vortexT = p2 ? 2.2 : 1.5;
-    const fireSandWall = (baseAng) => {
-      const gapIdx = rndi(1, 7);
-      const total = 10;
-      for (let i = 0; i < total; i++) {
-        if (i === gapIdx || i === gapIdx + 1) continue;
-        const a = baseAng - 0.9 + (i / (total - 1)) * 1.8;
-        fireEnemyBullet(e.x, e.z, a, 5.6, true, 'bone', { life: 3.4, dmg: 17 });
-      }
-    };
-    fireSandWall(ang);
+    fireSandWall(e, ang);
     if (p2) {
       if (BOSS_FX.tornadoes.length < 2) spawnSandTornado(e.x, e.z, 4.8);
-      setTimeout(() => {
-        if (G.mode !== 'PLAY' || e.dead) return;
-        const a2 = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
-        fireSandWall(a2);
-      }, 520);
+      e.pendingSandWallT = 0.52;
     }
   } else if (id === 'plague_hydra') {
     // Ch.7 UNIKALI MECHANIKA: IŠŠAUNA RŪGŠTIES BURBULUS Į VIRŠŲ -> NUKRITĘ TAMPA BALOMIS (6 sek.!)
@@ -604,6 +604,24 @@ function updateBoss(e, dt, t) {
       for (let i = 0; i < 4; i++) {
         fireEnemyBullet(e.x, e.z, e.spiralAngle + (i * Math.PI) / 2, 6.5, true, 'ice', { bouncesLeft: 1, life: 3.2 });
       }
+    }
+  }
+  // Thorn Queen 2 fazės uždelsti burst šūviai (be setTimeout)
+  if (e.pendingThornBursts > 0) {
+    e.pendingThornCd -= dt;
+    if (e.pendingThornCd <= 0) {
+      e.pendingThornBursts--;
+      e.pendingThornCd = 0.14;
+      const aNow = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
+      fireEnemyBullet(e.x, e.z, aNow, 6.8, true, 'venom', { life: 2.6, dmg: 15 });
+    }
+  }
+  // Sand Pharaoh 2 fazės antroji smėlio banga (be setTimeout)
+  if (e.pendingSandWallT > 0) {
+    e.pendingSandWallT -= dt;
+    if (e.pendingSandWallT <= 0) {
+      const a2 = Math.atan2(G.playerPos.z - e.z, G.playerPos.x - e.x);
+      fireSandWall(e, a2);
     }
   }
 

@@ -220,20 +220,25 @@ function cloneAnimatedCharacter(entityKey) {
     });
   }
 
-  if (cfg.tint || cfg.emissive) {
-    clone.traverse((o) => {
-      if (o.isMesh && o.material) {
-        o.material = o.material.clone();
-        if (cfg.tint && o.material.color) {
-          o.material.color.lerp(new THREE.Color(cfg.tint), 0.45);
+  const clonedMats = [];
+  clone.traverse((o) => {
+    if (o.isMesh && o.material) {
+      const cloneMat = (mat) => {
+        const m = mat.clone();
+        if (cfg.tint && m.color) {
+          m.color.lerp(new THREE.Color(cfg.tint), 0.45);
         }
-        if (cfg.emissive && o.material.emissive) {
-          o.material.emissive.setHex(cfg.emissive);
-          o.material.emissiveIntensity = 0.28;
+        if (cfg.emissive && m.emissive) {
+          m.emissive.setHex(cfg.emissive);
+          m.emissiveIntensity = 0.28;
         }
-      }
-    });
-  }
+        clonedMats.push(m);
+        return m;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
+    }
+  });
+  clone.userData._clonedMats = clonedMats;
 
   const clips = ASSETS.clips[key] || [];
   let mixer = null;

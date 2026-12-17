@@ -103,6 +103,9 @@ function drawHUD() {
     drawFX2D();
     drawPlayHUD();
     if (typeof drawBossHUD === 'function') drawBossHUD();
+  } else if (G.mode === 'PAUSE') {
+    drawFX2D();
+    drawPauseOverlay();
   } else if (G.mode === 'MENU') {
     drawMenuOverlay();
   } else if (G.mode === 'CARDS') {
@@ -129,13 +132,14 @@ function drawHUD() {
 function drawPlayHUD() {
   const biome = getCurrentBiome();
   const top = G.safeTop || 0;
-  // Eilutė 1: [🏠]  [===== HP JUOSTA =====]  [🔊]
+  // Eilutė 1: [⏸]  [===== HP JUOSTA =====]  [🔊]
   const hsBtn = 30;
-  drawRoundBtn(12, 10 + top, 32, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '🏠', 14);
+  drawRoundBtn(12, 10 + top, 32, hsBtn, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.2)', '⏸', 14);
   addUIButton(12, 10 + top, 32, hsBtn, () => {
     G.stick.active = false;
-    G.mode = 'MENU';
-    if (typeof clearFX === 'function') clearFX();
+    G.mode = 'PAUSE';
+    G.uiLockUntil = performance.now() + 200;
+    G.uiTouchArmed = false;
   });
 
   const bx = 54, bw = Math.max(120, G.W - 108), bh = 15, by = 18 + top;
@@ -486,6 +490,36 @@ function drawMenuOverlay() {
   hx.fillStyle = 'rgba(176, 190, 197, 0.72)';
   hx.font = 'bold 11px sans-serif';
   hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.29'}`, cx, verY);
+}
+
+function drawPauseOverlay() {
+  hx.fillStyle = 'rgba(8, 11, 24, 0.78)';
+  hx.fillRect(0, 0, G.W, G.H);
+
+  const cx = G.W / 2, cy = G.H / 2 - 40;
+  const biome = getCurrentBiome();
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffd54a';
+  hx.font = `700 32px ${UI_FONT}`;
+  hx.fillText('⏸ PAUSED', cx, cy - 60);
+
+  hx.fillStyle = '#b0bec5';
+  hx.font = `600 14px ${UI_FONT}`;
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 26);
+
+  const bw = 220, bh = 48;
+  drawRoundBtn(cx - bw / 2, cy + 6, bw, bh, '#43a047', '#a5d6a7', '▶  RESUME', 17);
+  addUIButton(cx - bw / 2, cy + 6, bw, bh, () => { G.mode = 'PLAY'; });
+
+  const sndLabel = G.muted ? '🔇  SOUND: OFF' : '🔊  SOUND: ON';
+  drawRoundBtn(cx - bw / 2, cy + 66, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', sndLabel, 15);
+  addUIButton(cx - bw / 2, cy + 66, bw, 44, () => { G.muted = !G.muted; });
+
+  drawRoundBtn(cx - bw / 2, cy + 122, bw, 44, 'rgba(211, 47, 47, 0.25)', '#ef5350', '🏠  QUIT TO MENU', 15);
+  addUIButton(cx - bw / 2, cy + 122, bw, 44, () => {
+    if (typeof quitRunToMenu === 'function') quitRunToMenu();
+    else G.mode = 'MENU';
+  });
 }
 
 function drawEndOverlay(victory) {

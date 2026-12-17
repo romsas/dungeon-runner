@@ -32,13 +32,6 @@ function computeCameraBase() {
 function onResize3D() {
   if (!G.renderer) return;
   G.renderer.setSize(G.W, G.H);
-  if (G.composer) {
-    G.composer.setPixelRatio(Math.min(G.DPR, 1.5));
-    G.composer.setSize(G.W, G.H);
-  }
-  if (G.bloomPass && G.bloomPass.resolution) {
-    G.bloomPass.resolution.set(Math.round(G.W * 0.5), Math.round(G.H * 0.5));
-  }
   G.camera.aspect = G.W / G.H;
   G.camera.updateProjectionMatrix();
   G.camBase = computeCameraBase();
@@ -64,6 +57,21 @@ function triggerGameOver() {
   G.uiTouchArmed = false;
   G.stick.active = false;
   if (typeof SFX !== 'undefined') SFX.gameOver();
+}
+
+function quitRunToMenu() {
+  G.stick.active = false;
+  for (const e of G.enemies3D) {
+    if (typeof disposeEnemyMesh === 'function') disposeEnemyMesh(e);
+  }
+  G.enemies3D = [];
+  G.boss = null;
+  if (typeof clearBullets === 'function') clearBullets();
+  if (typeof clearCoins === 'function') clearCoins();
+  if (typeof clearFX === 'function') clearFX();
+  if (typeof clearCampfireProp === 'function') clearCampfireProp();
+  if (typeof setPortalOpen === 'function') setPortalOpen(false);
+  G.mode = 'MENU';
 }
 
 function enterRoom(roomNum) {
@@ -185,37 +193,6 @@ function initStudioIBL() {
   } catch (e) {}
 }
 
-function initPostProcessing() {
-  if (!G.renderer || !G.scene || !G.camera) return;
-  if (typeof THREE.EffectComposer !== 'function' || typeof THREE.RenderPass !== 'function' || typeof THREE.UnrealBloomPass !== 'function') return;
-  try {
-    const composer = new THREE.EffectComposer(G.renderer);
-    composer.setPixelRatio(Math.min(G.DPR, 1.5));
-    composer.setSize(G.W, G.H);
-
-    const renderPass = new THREE.RenderPass(G.scene, G.camera);
-    composer.addPass(renderPass);
-
-    const bloomPass = new THREE.UnrealBloomPass(
-      new THREE.Vector2(Math.round(G.W * 0.5), Math.round(G.H * 0.5)),
-      0.38,  // strength: švelnus šiuolaikinis HDR švytėjimas be perdegimo
-      0.55,  // radius
-      0.76   // threshold: švyti tik ugnis, magija, žaibai, portalas ir brangakmeniai
-    );
-    composer.addPass(bloomPass);
-
-    if (typeof THREE.ShaderPass === 'function' && THREE.GammaCorrectionShader) {
-      const gammaPass = new THREE.ShaderPass(THREE.GammaCorrectionShader);
-      composer.addPass(gammaPass);
-    }
-
-    G.composer = composer;
-    G.bloomPass = bloomPass;
-  } catch (e) {
-    G.composer = null;
-  }
-}
-
 function init3D() {
   initSharedResources();
 
@@ -258,7 +235,7 @@ function init3D() {
   G.rimLight = fill;
 
   // Grindys su 512px akmens plytelėmis ir 3D bump reljefu
-  const floorTex = makeFloorTexture();
+  const floorTex = (typeof getBiomeFloorTextures === 'function') ? null : makeFloorTexture();
   const floorBump = makeStoneBumpTexture();
   SHARED.wallTex = makeWallTexture();
   SHARED.wallMat.map = SHARED.wallTex;
@@ -342,6 +319,10 @@ function init3D() {
 
 function update(dt) {
   const t = performance.now() * 0.001;
+  if (G.mode === 'PAUSE') {
+    if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(dt, t);
+    return;
+  }
   if (G.mode === 'PLAY') {
     updatePlayer(dt, t);
     updateEnemies(dt, t);

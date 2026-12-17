@@ -7,6 +7,7 @@
 const SFX = (function () {
   let ctx = null;
   let master = null;
+  let noiseBuf = null;
 
   function ensureCtx() {
     if (ctx) {
@@ -22,9 +23,14 @@ const SFX = (function () {
       master = ctx.createGain();
       master.gain.value = 0.45;
       master.connect(ctx.destination);
+      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      noiseBuf = buf;
     } catch (e) {
       ctx = null;
       master = null;
+      noiseBuf = null;
     }
     return ctx;
   }
@@ -67,21 +73,16 @@ const SFX = (function () {
     } catch (e) { /* never let audio break gameplay */ }
   }
 
-  // Short filtered noise burst (whoosh / impact texture).
+  // Short filtered noise burst (reuses shared 1s white-noise buffer).
   function noise(o) {
     const c = ready();
-    if (!c) return;
+    if (!c || !noiseBuf) return;
     try {
       const t0 = c.currentTime + (o.delay || 0);
       const dur = o.dur || 0.1;
-      const len = Math.max(1, Math.floor(c.sampleRate * dur));
-      const buf = c.createBuffer(1, len, c.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      }
       const src = c.createBufferSource();
-      src.buffer = buf;
+      src.buffer = noiseBuf;
+      if (dur > 1.0) src.loop = true;
       const filter = c.createBiquadFilter();
       filter.type = o.filterType || 'bandpass';
       filter.frequency.value = o.freq || 1200;
