@@ -199,11 +199,11 @@ function getBiomeFloorTextures(biome) {
       ge.beginPath(); ge.moveTo(sx, sy); ge.lineTo(sx + (rand() - 0.5) * 120, sy + (rand() - 0.5) * 120); ge.stroke();
     }
   } else if (id === 'garden') {
-    roughness = 0.80; metalness = 0.08; hasEmissive = true; emissiveIntensity = 0.35;
-    for (let i = 0; i < 16; i++) {
+    roughness = 0.80; metalness = 0.08; hasEmissive = true; emissiveIntensity = 0.14;
+    for (let i = 0; i < 6; i++) {
       const sx = rand() * sz, sy = rand() * sz;
       const grd = ge.createRadialGradient(sx, sy, 1, sx, sy, 10);
-      grd.addColorStop(0, '#b2ff59');
+      grd.addColorStop(0, 'rgba(178,255,89,0.45)');
       grd.addColorStop(1, 'rgba(0,0,0,0)');
       ge.fillStyle = grd;
       ge.beginPath(); ge.arc(sx, sy, 10, 0, Math.PI * 2); ge.fill();

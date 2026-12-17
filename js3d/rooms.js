@@ -292,7 +292,7 @@ function initFloorMosaic() {
     map: makeArenaMosaicTexture(),
     color: 0xc9a86a,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.15,
     depthWrite: false,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W * 0.88, ROOM_H * 0.88), mat);
