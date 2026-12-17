@@ -210,6 +210,8 @@ function damagePlayer(amount, attacker) {
     G.invulnT = 0.5;
     spawnParticles(G.playerPos.x, 0.9, G.playerPos.z, 0x40c4ff, 12, 4);
     spawnFloatingText(G.playerPos.x, 1.5, G.playerPos.z, 'SHIELD!', '#40c4ff', 1.0);
+    G.hpFlashT = 0.32;
+    G.hpFlashColor = '#40c4ff';
     if (typeof SFX !== 'undefined') SFX.hit();
     return;
   }
@@ -279,9 +281,15 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
     spawnCoins(e.x, e.z, coinCount);
     if (G.stats.vampiric > 0) {
       G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.vampiric);
+      G.hpFlashT = 0.28;
+      G.hpFlashColor = '#69f0ae';
     }
-    disposeEnemyMesh(e);
-    if (e.isBoss && G.boss === e) G.boss = null;
+    if (typeof spawnDeathEffect === 'function') spawnDeathEffect(e);
+    else disposeEnemyMesh(e);
+    if (e.isBoss) {
+      G.hitStopT = 0.05;
+      if (G.boss === e) G.boss = null;
+    }
   }
 }
 
@@ -504,6 +512,7 @@ function updateBullets(dt) {
           if (G.stats.explosiveLv > 0) {
             spawnParticles(e.x, 0.6, e.z, 0xff6d00, 10, 4.5);
             if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(e.x, e.z, 2.8, 0xff6d00);
+            if (typeof spawnGroundDecal === 'function') spawnGroundDecal(e.x, e.z, 1.35, 0x1a0d08, 4.5);
             for (const other of G.enemies3D) {
               if (other === e || other.dead || other.spawnT < 0.25) continue;
               if (Math.hypot(other.x - e.x, other.z - e.z) < 1.6 + other.def.r) {

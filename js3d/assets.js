@@ -127,6 +127,9 @@ function loadAllAssets() {
     if (ASSETS.done >= ASSETS.total) {
       ASSETS.ready = true;
       if (typeof rebuildArenaDecorations === 'function') rebuildArenaDecorations();
+      if (typeof G !== 'undefined' && G.mode === 'MENU' && typeof syncMenuBossPreview === 'function') {
+        syncMenuBossPreview(getCurrentBiome());
+      }
     }
   };
   // Saugiklis: jei tinklas lėtas, po 8 sek. vis tiek leidžiam žaisti

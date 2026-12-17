@@ -103,6 +103,7 @@ function drawHUD() {
     drawFX2D();
     drawPlayHUD();
     if (typeof drawBossHUD === 'function') drawBossHUD();
+    drawBossIntroBanner();
   } else if (G.mode === 'PAUSE') {
     drawFX2D();
     drawPauseOverlay();
@@ -170,6 +171,13 @@ function drawPlayHUD() {
   if (frac > 0.03) {
     hx.fillStyle = 'rgba(255,255,255,0.22)';
     hx.beginPath(); hx.roundRect(bx + 2, by + 1.5, Math.max(4, bw * frac - 4), bh * 0.36, 4); hx.fill();
+  }
+  if (G.hpFlashT > 0) {
+    hx.save();
+    hx.globalAlpha = clamp(G.hpFlashT / 0.32, 0, 1) * 0.65;
+    hx.fillStyle = G.hpFlashColor || '#69f0ae';
+    hx.beginPath(); hx.roundRect(bx - 1, by - 1, bw + 2, bh + 2, 7); hx.fill();
+    hx.restore();
   }
   if (G.stats.shield > 0) {
     hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
@@ -490,6 +498,42 @@ function drawMenuOverlay() {
   hx.fillStyle = 'rgba(176, 190, 197, 0.72)';
   hx.font = 'bold 11px sans-serif';
   hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.29'}`, cx, verY);
+}
+
+function drawBossIntroBanner() {
+  if (!G.bossBannerT || G.bossBannerT <= 0) return;
+  const t = G.bossBannerT;
+  const inU = clamp((2.4 - t) / 0.3, 0, 1);
+  const outU = clamp(t / 0.45, 0, 1);
+  const alpha = Math.min(inU, outU);
+  const slide = (1 - inU) * -36;
+  const bh = 72, by = G.H * 0.24 + slide;
+
+  hx.save();
+  hx.globalAlpha = alpha;
+  const bg = hx.createLinearGradient(0, by, G.W, by);
+  bg.addColorStop(0, 'rgba(10, 12, 24, 0)');
+  bg.addColorStop(0.2, 'rgba(10, 12, 24, 0.88)');
+  bg.addColorStop(0.8, 'rgba(10, 12, 24, 0.88)');
+  bg.addColorStop(1, 'rgba(10, 12, 24, 0)');
+  hx.fillStyle = bg;
+  hx.fillRect(0, by, G.W, bh);
+
+  hx.strokeStyle = 'rgba(255, 213, 74, 0.75)';
+  hx.lineWidth = 2;
+  hx.beginPath();
+  hx.moveTo(G.W * 0.12, by); hx.lineTo(G.W * 0.88, by);
+  hx.moveTo(G.W * 0.12, by + bh); hx.lineTo(G.W * 0.88, by + bh);
+  hx.stroke();
+
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffd54a';
+  hx.font = `700 22px ${UI_FONT}`;
+  hx.fillText(G.bossBannerTitle || 'BOSS', G.W / 2, by + 34);
+  hx.fillStyle = '#cfd8dc';
+  hx.font = `700 11.5px ${UI_FONT}`;
+  hx.fillText(G.bossBannerSub || 'DUNGEON GUARDIAN', G.W / 2, by + 55);
+  hx.restore();
 }
 
 function drawPauseOverlay() {

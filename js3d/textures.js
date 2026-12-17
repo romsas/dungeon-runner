@@ -28,6 +28,10 @@ function getBiomeFloorTextures(biome) {
   cb.width = sz; cb.height = sz;
   const gb = cb.getContext('2d');
 
+  const cr = document.createElement('canvas');
+  cr.width = sz; cr.height = sz;
+  const gr = cr.getContext('2d');
+
   const ce = document.createElement('canvas');
   ce.width = sz; ce.height = sz;
   const ge = ce.getContext('2d');
@@ -37,11 +41,16 @@ function getBiomeFloorTextures(biome) {
   const rand = _seededRand(id.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 17));
   const palette = (biome && biome.floorShades) || ['#252836', '#2b2e3d', '#1f2230', '#2e3140'];
 
-  // Numatytieji PBR parametrai (kiekvienas biomas juos pritaiko!)
-  let roughness = 0.78;
+  // Numatytieji PBR parametrai (roughnessMap valo blizgumą tarp plytelių ir skiedinio)
+  let roughness = 0.96;
   let metalness = 0.14;
   let hasEmissive = false;
   let emissiveIntensity = 0.0;
+  const tileRoughHex = id === 'ice' ? '#464646'
+    : (id === 'storm' || id === 'astral' || id === 'crypt') ? '#666666'
+    : (id === 'swamp' || id === 'void') ? '#848484'
+    : id === 'fire' ? '#b8b8b8'
+    : '#d4d4d4';
 
   // Tamsus pagrindas (plytelių tarpai)
   g.fillStyle = id === 'fire' ? '#240804'
@@ -54,6 +63,9 @@ function getBiomeFloorTextures(biome) {
 
   gb.fillStyle = '#181818';
   gb.fillRect(0, 0, sz, sz);
+
+  gr.fillStyle = '#f0f0f0';
+  gr.fillRect(0, 0, sz, sz);
 
   // 1) Plytelių tinklelis (skirtingi raštai skirtingiems biomams)
   const s = 128;
@@ -71,6 +83,9 @@ function getBiomeFloorTextures(biome) {
       gb.fillStyle = '#dcdcdc';
       gb.fillRect(x + pad, y + pad, s - pad * 2, s - pad * 2);
 
+      gr.fillStyle = tileRoughHex;
+      gr.fillRect(x + pad, y + pad, s - pad * 2, s - pad * 2);
+
       // Viršutinė/kairė šviesos briauna (bevel)
       g.fillStyle = id === 'ice' ? 'rgba(210,248,255,0.22)' : 'rgba(255,255,255,0.10)';
       g.fillRect(x + pad, y + pad, s - pad * 2, 5);
@@ -87,6 +102,8 @@ function getBiomeFloorTextures(biome) {
         const py = y + 10 + rand() * (s - 24);
         g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.10)';
         g.fillRect(px, py, 4 + rand() * 5, 3 + rand() * 4);
+        gr.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)';
+        gr.fillRect(px, py, 5 + rand() * 6, 4 + rand() * 5);
       }
 
       // Specifiniai biomo motyvai ant kiekvienos plytelės
@@ -254,6 +271,36 @@ function getBiomeFloorTextures(biome) {
     gb.stroke();
   }
 
+  // Sobel Normal Map iš aukščio žemėlapio (tikras 3D paviršiaus reljefas!)
+  const cn = document.createElement('canvas');
+  cn.width = sz; cn.height = sz;
+  const gn = cn.getContext('2d');
+  const srcImg = gb.getImageData(0, 0, sz, sz).data;
+  const outImg = gn.createImageData(sz, sz);
+  const out = outImg.data;
+  const nStrength = 2.2;
+  const hAt = (px, py) => srcImg[(((py + sz) % sz) * sz + ((px + sz) % sz)) * 4] / 255;
+  for (let py = 0; py < sz; py++) {
+    for (let px = 0; px < sz; px++) {
+      const tl = hAt(px - 1, py - 1), tc = hAt(px, py - 1), tr = hAt(px + 1, py - 1);
+      const ml = hAt(px - 1, py),                           mr = hAt(px + 1, py);
+      const bl = hAt(px - 1, py + 1), bc = hAt(px, py + 1), br = hAt(px + 1, py + 1);
+      const dX = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+      const dY = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+      let nx = -dX * nStrength;
+      let ny = -dY * nStrength;
+      let nz = 1.0;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      const idx = (py * sz + px) * 4;
+      out[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      out[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      out[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      out[idx + 3] = 255;
+    }
+  }
+  gn.putImageData(outImg, 0, 0);
+
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
@@ -263,6 +310,14 @@ function getBiomeFloorTextures(biome) {
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
 
+  const normalMap = new THREE.CanvasTexture(cn);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
+
+  const roughnessMap = new THREE.CanvasTexture(cr);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(ROOM_W / 2.6, ROOM_H / 2.6);
+
   let emissiveMap = null;
   if (hasEmissive) {
     emissiveMap = new THREE.CanvasTexture(ce);
@@ -271,7 +326,7 @@ function getBiomeFloorTextures(biome) {
     emissiveMap.encoding = THREE.sRGBEncoding;
   }
 
-  const pack = { map, bumpMap, emissiveMap, roughness, metalness, emissiveIntensity };
+  const pack = { map, bumpMap, normalMap, roughnessMap, emissiveMap, roughness, metalness, emissiveIntensity };
   _biomeFloorCache[id] = pack;
   return pack;
 }
@@ -412,4 +467,121 @@ function createLiquidShaderMaterial() {
       '}'
     ].join('\n'),
   });
+}
+
+/* ---------- Centrinė arenos runų mozaika ir kelias link portalo ---------- */
+function makeArenaMosaicTexture() {
+  const sz = 512;
+  const c = document.createElement('canvas');
+  c.width = sz; c.height = sz;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, sz, sz);
+  const cx = sz / 2, cy = sz / 2;
+
+  // Šventinis kilimas / takas link viršutinio portalo
+  const pathGrad = g.createLinearGradient(cx, 0, cx, cy);
+  pathGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+  pathGrad.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+  pathGrad.addColorStop(1, 'rgba(255,255,255,0.0)');
+  g.fillStyle = pathGrad;
+  g.fillRect(cx - 40, 12, 80, cy - 12);
+
+  g.strokeStyle = 'rgba(255,255,255,0.48)';
+  g.lineWidth = 3;
+  g.strokeRect(cx - 38, 12, 76, cy - 68);
+
+  // Centrinis senovinis runų ratas
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 4;
+  g.beginPath(); g.arc(cx, cy, 126, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, 108, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(cx, cy, 62, 0, Math.PI * 2); g.stroke();
+
+  // 8 kryptiniai spinduliai ir rombai
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x1 = cx + Math.cos(a) * 62, y1 = cy + Math.sin(a) * 62;
+    const x2 = cx + Math.cos(a) * 108, y2 = cy + Math.sin(a) * 108;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+
+    const rx = cx + Math.cos(a + Math.PI / 8) * 117;
+    const ry = cy + Math.sin(a + Math.PI / 8) * 117;
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.beginPath(); g.arc(rx, ry, 4.5, 0, Math.PI * 2); g.fill();
+  }
+
+  // Vidinė 4-kampė žvaigždė
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? 54 : 22;
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.closePath();
+  g.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+/* ---------- Švelniai gęstantis šviesos šleifas strėlėms ---------- */
+function makeTrailGradientTexture() {
+  const w = 64, h = 128;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  // y=0 (v=1, strėlės galiukas) ryškiausia, y=h (v=0, uodega) ištirpsta iki 0
+  const vGrad = g.createLinearGradient(0, 0, 0, h);
+  vGrad.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+  vGrad.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+  vGrad.addColorStop(0.65, 'rgba(255,255,255,0.18)');
+  vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  g.fillStyle = vGrad;
+  g.fillRect(0, 0, w, h);
+
+  // Horizontalus minkštas šonų išblukimas (siauras šviesos spindulys)
+  g.globalCompositeOperation = 'destination-in';
+  const hGrad = g.createLinearGradient(0, 0, w, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  hGrad.addColorStop(0.32, 'rgba(255,255,255,0.85)');
+  hGrad.addColorStop(0.5, 'rgba(255,255,255,1.0)');
+  hGrad.addColorStop(0.68, 'rgba(255,255,255,0.85)');
+  hGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  g.fillStyle = hGrad;
+  g.fillRect(0, 0, w, h);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+/* ---------- Sprogimo / meteorito nudegimo žymė ant grindų (Decal) ---------- */
+function makeScorchDecalTexture() {
+  const sz = 128;
+  const c = document.createElement('canvas');
+  c.width = sz; c.height = sz;
+  const g = c.getContext('2d');
+  const cx = sz / 2, cy = sz / 2;
+  const grad = g.createRadialGradient(cx, cy, 4, cx, cy, sz / 2);
+  grad.addColorStop(0.0, 'rgba(255,255,255,0.88)');
+  grad.addColorStop(0.42, 'rgba(255,255,255,0.52)');
+  grad.addColorStop(0.74, 'rgba(255,255,255,0.18)');
+  grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, sz, sz);
+
+  // Spinduliniai įtrūkimai
+  g.strokeStyle = 'rgba(255,255,255,0.45)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.25;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10);
+    g.lineTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46);
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
 }

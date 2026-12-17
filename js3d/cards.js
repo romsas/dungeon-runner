@@ -34,6 +34,8 @@ const CARDS = [
       G.stats.maxHp += 30;
       G.run.maxHp = G.stats.maxHp;
       G.run.hp = Math.min(G.run.maxHp, G.run.hp + 45);
+      G.hpFlashT = 0.35;
+      G.hpFlashColor = '#69f0ae';
     }
   },
   {
@@ -192,6 +194,8 @@ const BONUS_HEAL_CARD = {
   name: 'Healing Light', desc: 'Bonus: Restore +20% HP',
   apply: function () {
     G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.20));
+    G.hpFlashT = 0.35;
+    G.hpFlashColor = '#69f0ae';
   }
 };
 
@@ -246,6 +250,7 @@ function rollOfferCards(minRarity) {
     }
   }
 
+  G.cardsAnimT = 0;
   G.offerCards = pickedIds.map(_cardById).filter(Boolean);
   // 15% tikimybė, kad kaip 4-a papildoma korta atsiras pasigydymas (+20% HP)!
   if (Math.random() < 0.15) {
@@ -327,6 +332,16 @@ function drawCardsOverlay() {
       y = h * 0.24;
     }
 
+    const animT = (G.cardsAnimT != null) ? G.cardsAnimT : 1;
+    const rawU = Math.max(0, Math.min(1, (animT - i * 0.06) / 0.26));
+    const inv = 1 - rawU;
+    const ease = 1 - inv * inv * inv;
+    const baseY = y;
+    y += (1 - ease) * 32;
+
+    ctx.save();
+    ctx.globalAlpha = ease;
+
     // card body with subtle gradient + animated shimmer for Epic/Rare
     _roundRect(ctx, x, y, cw, ch, 14);
     const cg = ctx.createLinearGradient(x, y, x, y + ch);
@@ -377,10 +392,11 @@ function drawCardsOverlay() {
     ctx.font = '600 ' + Math.round(Math.min(cw * 0.075, 15)) + 'px ' + cFont;
     ctx.fillStyle = '#c5d0e6';
     ctx.fillText(card.desc, x + cw / 2, y + ch * (narrow ? 0.8 : 0.72));
+    ctx.restore();
 
     // register tap target
     G.uiButtons.push({
-      x: x, y: y, w: cw, h: ch,
+      x: x, y: baseY, w: cw, h: ch,
       onClick: (function (idx) { return function () { pickCard(idx); }; })(i)
     });
   }
@@ -428,6 +444,8 @@ function drawCampfireOverlay() {
       fill: 'rgba(60, 20, 22, 0.95)',
       onClick: function () {
         G.run.hp = Math.min(G.run.maxHp, G.run.hp + Math.round(G.run.maxHp * 0.4));
+        G.hpFlashT = 0.35;
+        G.hpFlashColor = '#69f0ae';
         if (typeof SFX !== 'undefined' && SFX.card) SFX.card();
         advanceAfterCard();
       }

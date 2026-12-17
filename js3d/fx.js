@@ -11,6 +11,8 @@ const FX = {
   bolts: [],
   shockwaves: [],
   flashes: [],
+  decals: [],
+  deathAnims: [],
   ambient: [],
   ambientBiomeId: null,
 };
@@ -127,6 +129,32 @@ function updateEntityHitFlash(entity, dt) {
   }
 }
 
+function _buildLightningRibbonGeo(pts, halfWidth) {
+  const n = pts.length;
+  const positions = new Float32Array(n * 2 * 3);
+  const indices = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(n - 1, i + 1)];
+    let tx = next.x - prev.x, tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const px = (-tz / len) * halfWidth;
+    const pz = (tx / len) * halfWidth;
+    const c = pts[i];
+    const base = i * 6;
+    positions[base] = c.x - px; positions[base + 1] = c.y; positions[base + 2] = c.z - pz;
+    positions[base + 3] = c.x + px; positions[base + 4] = c.y; positions[base + 5] = c.z + pz;
+    if (i < n - 1) {
+      const a = i * 2, b = a + 1, c2 = a + 2, d = a + 3;
+      indices.push(a, b, c2, b, d, c2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
 function spawnLightningArc(x0, z0, x1, z1) {
   const pts = [];
   const segs = 5;
@@ -134,13 +162,69 @@ function spawnLightningArc(x0, z0, x1, z1) {
     const f = i / segs;
     const jx = (i === 0 || i === segs) ? 0 : rnd(-0.35, 0.35);
     const jz = (i === 0 || i === segs) ? 0 : rnd(-0.35, 0.35);
-    pts.push(new THREE.Vector3(x0 + (x1 - x0) * f + jx, 0.85 + rnd(-0.12, 0.12), z0 + (z1 - z0) * f + jz));
+    pts.push(new THREE.Vector3(x0 + (x1 - x0) * f + jx, 0.85 + rnd(-0.10, 0.10), z0 + (z1 - z0) * f + jz));
   }
-  const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const mat = new THREE.LineBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 1.0 });
-  const line = new THREE.Line(geo, mat);
-  G.scene.add(line);
-  FX.bolts.push({ line, life: 0.18, maxLife: 0.18 });
+  const outerGeo = _buildLightningRibbonGeo(pts, 0.13);
+  const outerMat = new THREE.MeshBasicMaterial({
+    color: 0x00e5ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+  G.scene.add(outerMesh);
+
+  const coreGeo = _buildLightningRibbonGeo(pts, 0.045);
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.96, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+  G.scene.add(coreMesh);
+
+  FX.bolts.push({ outerMesh, coreMesh, life: 0.20, maxLife: 0.20 });
+}
+
+function spawnGroundDecal(x, z, radius, colorHex, duration) {
+  if (!SHARED.scorchTex || !SHARED.decalGeo || !G.scene) return;
+  while (FX.decals.length >= 16) {
+    const old = FX.decals.shift();
+    G.scene.remove(old.mesh);
+    if (old.mesh.material) old.mesh.material.dispose();
+  }
+  const mat = new THREE.MeshBasicMaterial({
+    map: SHARED.scorchTex, color: colorHex || 0x1a0c06, transparent: true, opacity: 0.72, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(SHARED.decalGeo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = rnd(0, Math.PI * 2);
+  mesh.position.set(x, 0.026, z);
+  mesh.scale.setScalar((radius || 1.4) / 1.1);
+  G.scene.add(mesh);
+  const dur = duration || 5.0;
+  FX.decals.push({ mesh, life: dur, maxLife: dur });
+}
+
+function spawnDeathEffect(e) {
+  if (!e) return;
+  if (e.telegraphRing) { G.scene.remove(e.telegraphRing); e.telegraphRing = null; }
+  if (e.teleDestRing) { G.scene.remove(e.teleDestRing); e.teleDestRing = null; }
+  if (e.frostRing) { G.scene.remove(e.frostRing); e.frostRing = null; }
+  if (e.auraRing) {
+    G.scene.remove(e.auraRing);
+    if (e.auraRing.material) e.auraRing.material.dispose();
+    e.auraRing = null;
+  }
+  if (SHARED.glowTex && G.scene) {
+    const fMat = new THREE.SpriteMaterial({
+      map: SHARED.glowTex, color: e.isBoss ? 0xffd54f : 0xff8a65, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const sp = new THREE.Sprite(fMat);
+    sp.position.set(e.x, 0.75, e.z);
+    sp.scale.setScalar(e.isBoss ? 2.4 : 1.35);
+    G.scene.add(sp);
+    FX.flashes.push({ sprite: sp, life: 0.16, maxLife: 0.16 });
+  }
+  FX.deathAnims.push({ entity: e, t: 0, dur: 0.22, startScale: (e.group && e.group.scale.x) || 1 });
 }
 
 function spawnShockwaveRing(x, z, maxScale, colorHex) {
@@ -276,9 +360,12 @@ function clearFX() {
   }
   FX.meteors.length = 0;
   for (const b of FX.bolts) {
-    G.scene.remove(b.line);
-    b.line.geometry.dispose();
-    if (b.line.material) b.line.material.dispose();
+    G.scene.remove(b.outerMesh);
+    b.outerMesh.geometry.dispose();
+    if (b.outerMesh.material) b.outerMesh.material.dispose();
+    G.scene.remove(b.coreMesh);
+    b.coreMesh.geometry.dispose();
+    if (b.coreMesh.material) b.coreMesh.material.dispose();
   }
   FX.bolts.length = 0;
   for (const sw of FX.shockwaves) { G.scene.remove(sw.mesh); sw.mesh.material.dispose(); }
@@ -288,6 +375,15 @@ function clearFX() {
     if (fl.sprite.material) fl.sprite.material.dispose();
   }
   FX.flashes.length = 0;
+  for (const dc of FX.decals) {
+    G.scene.remove(dc.mesh);
+    if (dc.mesh.material) dc.mesh.material.dispose();
+  }
+  FX.decals.length = 0;
+  for (const da of FX.deathAnims) {
+    if (typeof disposeEnemyMesh === 'function') disposeEnemyMesh(da.entity);
+  }
+  FX.deathAnims.length = 0;
   if (typeof clearBossFX === 'function') clearBossFX();
 }
 
@@ -326,16 +422,51 @@ function updateFX(dt, t) {
     }
   }
 
-  // 3D žaibo linijos (Chain Lightning)
+  // 3D švytinčios žaibo juostos (Chain Lightning)
   for (let i = FX.bolts.length - 1; i >= 0; i--) {
     const b = FX.bolts[i];
     b.life -= dt;
-    b.line.material.opacity = clamp(b.life / b.maxLife, 0, 1);
+    const f = clamp(b.life / b.maxLife, 0, 1);
+    b.outerMesh.material.opacity = f * 0.78;
+    b.coreMesh.material.opacity = f * 0.96;
     if (b.life <= 0) {
-      G.scene.remove(b.line);
-      b.line.geometry.dispose();
-      if (b.line.material) b.line.material.dispose();
+      G.scene.remove(b.outerMesh);
+      b.outerMesh.geometry.dispose();
+      if (b.outerMesh.material) b.outerMesh.material.dispose();
+      G.scene.remove(b.coreMesh);
+      b.coreMesh.geometry.dispose();
+      if (b.coreMesh.material) b.coreMesh.material.dispose();
       FX.bolts.splice(i, 1);
+    }
+  }
+
+  // Grindų nudegimo žymės (Decals)
+  for (let i = FX.decals.length - 1; i >= 0; i--) {
+    const dc = FX.decals[i];
+    dc.life -= dt;
+    dc.mesh.material.opacity = clamp(dc.life / 1.4, 0, 1) * 0.72;
+    if (dc.life <= 0) {
+      G.scene.remove(dc.mesh);
+      if (dc.mesh.material) dc.mesh.material.dispose();
+      FX.decals.splice(i, 1);
+    }
+  }
+
+  // Monstrų mirties susitraukimo animacija
+  for (let i = FX.deathAnims.length - 1; i >= 0; i--) {
+    const da = FX.deathAnims[i];
+    da.t += dt;
+    const u = clamp(da.t / da.dur, 0, 1);
+    const e = da.entity;
+    if (e && e.group) {
+      const sc = Math.max(0.01, da.startScale * (1 - u * u));
+      e.group.scale.setScalar(sc);
+      e.group.rotation.y += dt * 12;
+      e.group.position.y = u * 0.25;
+    }
+    if (u >= 1) {
+      if (typeof disposeEnemyMesh === 'function') disposeEnemyMesh(e);
+      FX.deathAnims.splice(i, 1);
     }
   }
 
@@ -401,6 +532,7 @@ function updateFX(dt, t) {
       G.scene.remove(mt.rock);
       FX.meteors.splice(i, 1);
       spawnParticles(mt.x, 0.5, mt.z, mt.isVoid ? 0x7c4dff : 0xff3d00, 22, 6.2);
+      spawnGroundDecal(mt.x, mt.z, 1.8, mt.isVoid ? 0x1a0833 : 0x1a0c06, 5.0);
       G.shake = Math.max(G.shake, 0.25);
       if (typeof SFX !== 'undefined') SFX.hit();
       if (G.mode === 'PLAY' && Math.hypot(G.playerPos.x - mt.x, G.playerPos.z - mt.z) < 1.48) {

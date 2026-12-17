@@ -40,7 +40,48 @@ function onResize3D() {
 window.addEventListener('resize', () => { resize(); onResize3D(); });
 resize();
 
+function clearMenuBossPreview() {
+  if (!G.menuPreviewBoss) return;
+  const p = G.menuPreviewBoss;
+  if (p.root) {
+    G.scene.remove(p.root);
+    const mats = p.root.userData && p.root.userData._clonedMats;
+    if (mats) for (const m of mats) if (m && typeof m.dispose === 'function') m.dispose();
+  }
+  if (p.aura) {
+    G.scene.remove(p.aura);
+    if (p.aura.material) p.aura.material.dispose();
+  }
+  G.menuPreviewBoss = null;
+  G.menuPreviewBossId = null;
+}
+
+function syncMenuBossPreview(biome) {
+  if (!G.scene || typeof cloneAnimatedCharacter !== 'function') return;
+  const b = biome || getCurrentBiome();
+  if (!b || !b.boss) return;
+  if (G.menuPreviewBoss && G.menuPreviewBossId === b.boss) return;
+  clearMenuBossPreview();
+  const ch = cloneAnimatedCharacter(b.boss);
+  if (!ch) return;
+  ch.root.position.set(0, 0, -2.5);
+  G.scene.add(ch.root);
+  let aura = null;
+  if (SHARED.bossAuraGeo) {
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: b.accent || '#ffd54a', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+    });
+    aura = new THREE.Mesh(SHARED.bossAuraGeo, auraMat);
+    aura.rotation.x = -Math.PI / 2;
+    aura.position.set(0, 0.045, -2.5);
+    G.scene.add(aura);
+  }
+  G.menuPreviewBoss = { root: ch.root, mixer: ch.mixer, aura };
+  G.menuPreviewBossId = b.boss;
+}
+
 function startNewRun(biomeIndex) {
+  clearMenuBossPreview();
   resetRun(biomeIndex);
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
@@ -71,7 +112,9 @@ function quitRunToMenu() {
   if (typeof clearFX === 'function') clearFX();
   if (typeof clearCampfireProp === 'function') clearCampfireProp();
   if (typeof setPortalOpen === 'function') setPortalOpen(false);
+  G.bossBannerT = 0;
   G.mode = 'MENU';
+  syncMenuBossPreview(getCurrentBiome());
 }
 
 function enterRoom(roomNum) {
@@ -268,6 +311,7 @@ function init3D() {
     G.scene.add(aoMesh);
     G.floorAOMesh = aoMesh;
   }
+  if (typeof initFloorMosaic === 'function') initFloorMosaic();
 
   // Gylio bedugnės pamatas po arena (Abyss Citadel Skirt — kad arena stovėtų virš gilios prarajos!)
   const abyssH = 8.5;
@@ -319,18 +363,26 @@ function init3D() {
 
 function update(dt) {
   const t = performance.now() * 0.001;
+  if (G.bossBannerT > 0) G.bossBannerT = Math.max(0, G.bossBannerT - dt);
+  if (G.hpFlashT > 0) G.hpFlashT = Math.max(0, G.hpFlashT - dt);
+  if (G.mode === 'CARDS') G.cardsAnimT = (G.cardsAnimT || 0) + dt;
   if (G.mode === 'PAUSE') {
     if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(dt, t);
     return;
   }
+  let effDt = dt;
+  if (G.hitStopT > 0) {
+    G.hitStopT = Math.max(0, G.hitStopT - dt);
+    effDt = dt * 0.08;
+  }
   if (G.mode === 'PLAY') {
-    updatePlayer(dt, t);
-    updateEnemies(dt, t);
-    updateBullets(dt);
-    updateCoins(dt);
-    updatePortal(dt, t);
+    updatePlayer(effDt, t);
+    updateEnemies(effDt, t);
+    updateBullets(effDt);
+    updateCoins(effDt);
+    updatePortal(effDt, t);
     if (G.isCampfireRoom && G.campfireGroup) {
-      if (Math.random() < dt * 7) {
+      if (Math.random() < effDt * 7) {
         spawnParticles(rnd(-0.25, 0.25), 0.6, -1.5 + rnd(-0.25, 0.25), 0xff9100, 1, 1.5);
       }
       if (!G.campfireUsed && Math.hypot(G.playerPos.x, G.playerPos.z - (-1.5)) < 1.85) {
@@ -342,17 +394,36 @@ function update(dt) {
       }
     }
   } else {
-    updatePlayer(dt, t);
+    updatePlayer(effDt, t);
+    if (G.mode === 'MENU') {
+      if (!G.menuPreviewBoss && typeof ASSETS !== 'undefined' && ASSETS.ready) {
+        syncMenuBossPreview(getCurrentBiome());
+      }
+      if (G.menuPreviewBoss) {
+        if (G.menuPreviewBoss.mixer) G.menuPreviewBoss.mixer.update(dt);
+        if (G.menuPreviewBoss.aura) {
+          G.menuPreviewBoss.aura.rotation.z = t * 1.1;
+          G.menuPreviewBoss.aura.scale.setScalar(1 + Math.sin(t * 3.2) * 0.07);
+        }
+      }
+    } else if (G.menuPreviewBoss) {
+      clearMenuBossPreview();
+    }
   }
-  updateFX(dt, t);
-  if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(dt, t);
+  updateFX(effDt, t);
+  if (typeof updateArenaAtmosphere === 'function') updateArenaAtmosphere(effDt, t);
 
-  // Stabili kamera be „plaukiojančio veidrodžio“ poslinkio vaikštant (juda tik nuo kovos smūgių shake!)
+  // Stabili kamera kovos metu, o meniu ekrane — švelnus kinematografinis svyravimas
   const sx = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const sz = G.shake > 0 ? rnd(-G.shake, G.shake) * 0.45 : 0;
   const cb = G.camBase || computeCameraBase();
-  G.camera.position.set(sx, cb.y, cb.z + sz);
-  G.camera.lookAt(0, 0, cb.lookZ);
+  if (G.mode === 'MENU') {
+    G.camera.position.set(Math.sin(t * 0.45) * 1.15, cb.y - 0.9 + Math.sin(t * 0.32) * 0.3, cb.z);
+    G.camera.lookAt(0, 0.4, -0.6);
+  } else {
+    G.camera.position.set(sx, cb.y, cb.z + sz);
+    G.camera.lookAt(0, 0, cb.lookZ);
+  }
 }
 
 let lastTime = performance.now();

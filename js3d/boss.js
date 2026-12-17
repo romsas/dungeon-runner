@@ -156,6 +156,10 @@ function spawnBoss3D(bossId, biomeScale) {
   G.scene.add(g);
   G.enemies3D.push(boss);
   G.boss = boss;
+  const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  G.bossBannerT = 2.4;
+  G.bossBannerTitle = def.title;
+  G.bossBannerSub = (biome && biome.subtitle) ? biome.subtitle : 'DUNGEON GUARDIAN';
   spawnParticles(boss.x, 1.0, boss.z, def.accent, 22, 5);
   spawnFloatingText(boss.x, 2.4, boss.z, def.title, '#ffd54a', 1.3);
   if (typeof SFX !== 'undefined') SFX.bossWarn();

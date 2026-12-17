@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.33';
+const GAME_VERSION = 'v1.34';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -61,8 +61,20 @@ const G = {
   devGodMode: IS_DEV,
   hpTrailPct: 1.0,
   arenaDecorGroup: null,
+  abyssBackdropGroup: null,
+  abyssAnim: null,
   rimLight: null,
   floorAOMesh: null,
+  floorMosaicMesh: null,
+  menuPreviewBoss: null,
+  menuPreviewBossId: null,
+  bossBannerT: 0,
+  bossBannerTitle: '',
+  bossBannerSub: '',
+  cardsAnimT: 0,
+  hpFlashT: 0,
+  hpFlashColor: '#69f0ae',
+  hitStopT: 0,
 
   run: { hp: 100, maxHp: 100, score: 0, room: 1, kills: 0, goldEarned: 0, upgrades: [] },
   stats: {},
@@ -180,27 +192,35 @@ function initSharedResources() {
   SHARED.arrowTipMat = new THREE.MeshStandardMaterial({
     color: 0xe0f7fa, emissive: 0x00e5ff, emissiveIntensity: 1.4, metalness: 0.5, roughness: 0.15,
   });
+  if (typeof makeTrailGradientTexture === 'function') {
+    SHARED.trailTex = makeTrailGradientTexture();
+  }
+  if (typeof makeScorchDecalTexture === 'function') {
+    SHARED.scorchTex = makeScorchDecalTexture();
+    SHARED.decalGeo = new THREE.PlaneGeometry(2.2, 2.2);
+  }
   SHARED.fletchGeo = new THREE.PlaneGeometry(0.16, 0.42);
   SHARED.fletchMat = new THREE.MeshBasicMaterial({
-    color: 0x40c4ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide,
+    map: SHARED.trailTex || null, color: 0x40c4ff, transparent: true, opacity: 0.85,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   // Elementinių strėlių medžiagos (Fire, Frost, Poison, Lightning)
   SHARED.elemArrowMats = {
     fire: {
       tip: new THREE.MeshStandardMaterial({ color: 0xffeb3b, emissive: 0xff5722, emissiveIntensity: 1.6, roughness: 0.15 }),
-      trail: new THREE.MeshBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      trail: new THREE.MeshBasicMaterial({ map: SHARED.trailTex || null, color: 0xff7043, transparent: true, opacity: 0.90, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     },
     frost: {
       tip: new THREE.MeshStandardMaterial({ color: 0xe0f7fa, emissive: 0x00e5ff, emissiveIntensity: 1.7, roughness: 0.1 }),
-      trail: new THREE.MeshBasicMaterial({ color: 0x80deea, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      trail: new THREE.MeshBasicMaterial({ map: SHARED.trailTex || null, color: 0x80deea, transparent: true, opacity: 0.90, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     },
     poison: {
       tip: new THREE.MeshStandardMaterial({ color: 0xccff90, emissive: 0x76ff03, emissiveIntensity: 1.6, roughness: 0.15 }),
-      trail: new THREE.MeshBasicMaterial({ color: 0x76ff03, transparent: true, opacity: 0.82, side: THREE.DoubleSide }),
+      trail: new THREE.MeshBasicMaterial({ map: SHARED.trailTex || null, color: 0x76ff03, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     },
     lightning: {
       tip: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffea00, emissiveIntensity: 1.8, roughness: 0.1 }),
-      trail: new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      trail: new THREE.MeshBasicMaterial({ map: SHARED.trailTex || null, color: 0xffd54f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     },
   };
   SHARED.shockwaveGeo = new THREE.RingGeometry(0.35, 0.58, 22);

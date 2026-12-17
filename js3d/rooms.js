@@ -286,6 +286,128 @@ function rebuildArenaDecorations() {
   G.arenaDecorGroup = grp;
 }
 
+function initFloorMosaic() {
+  if (!G.scene || G.floorMosaicMesh || typeof makeArenaMosaicTexture !== 'function') return;
+  const mat = new THREE.MeshBasicMaterial({
+    map: makeArenaMosaicTexture(),
+    color: 0xc9a86a,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W * 0.88, ROOM_H * 0.88), mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.018;
+  G.scene.add(m);
+  G.floorMosaicMesh = m;
+}
+
+function rebuildAbyssBackdrop(biome) {
+  if (!G.scene) return;
+  if (G.abyssBackdropGroup) {
+    G.scene.remove(G.abyssBackdropGroup);
+    const geos = G.abyssBackdropGroup.userData && G.abyssBackdropGroup.userData._ownGeos;
+    if (geos) for (const geo of geos) geo.dispose();
+    const mats = G.abyssBackdropGroup.userData && G.abyssBackdropGroup.userData._ownMats;
+    if (mats) for (const mat of mats) mat.dispose();
+    G.abyssBackdropGroup = null;
+    G.abyssAnim = null;
+  }
+
+  const grp = new THREE.Group();
+  const ownGeos = [];
+  const ownMats = [];
+  const b = biome || (typeof getCurrentBiome === 'function' ? getCurrentBiome() : null);
+  const glowHex = (b && b.abyssGlow) ? b.abyssGlow : 0x162238;
+  const wallHex = (b && b.wallColor) ? b.wallColor : 0x39435c;
+  const accentHex = (b && b.accent) ? b.accent : '#c9a86a';
+
+  // Giluminė bedugnės spalva apačioje
+  const abyssPlaneGeo = new THREE.PlaneGeometry(54, 60);
+  const abyssPlaneMat = new THREE.MeshBasicMaterial({ color: glowHex });
+  ownGeos.push(abyssPlaneGeo);
+  ownMats.push(abyssPlaneMat);
+  const abyssPlane = new THREE.Mesh(abyssPlaneGeo, abyssPlaneMat);
+  abyssPlane.rotation.x = -Math.PI / 2;
+  abyssPlane.position.y = -8.2;
+  grp.add(abyssPlane);
+
+  // Plūduriuojančios uolos ir uolų smailės už arenos sienų
+  const rockGeo = new THREE.DodecahedronGeometry(1.0, 0);
+  const spireGeo = new THREE.ConeGeometry(0.75, 2.4, 6);
+  const crystalGeo = new THREE.OctahedronGeometry(0.34, 0);
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(wallHex).multiplyScalar(0.72),
+    roughness: 0.90,
+    metalness: 0.08,
+  });
+  const crystalMat = new THREE.MeshBasicMaterial({ color: accentHex });
+  ownGeos.push(rockGeo, spireGeo, crystalGeo);
+  ownMats.push(rockMat, crystalMat);
+
+  const slots = [
+    [-10.4, -3.4, -11.5, 1.35, true],
+    [ 10.6, -2.8, -10.2, 1.25, false],
+    [-12.0, -4.4,  -4.8, 1.60, false],
+    [ 12.2, -3.8,  -3.6, 1.50, true],
+    [-10.8, -2.2,   2.2, 1.15, true],
+    [ 10.9, -4.2,   3.4, 1.45, false],
+    [-12.6, -3.0,   7.8, 1.35, false],
+    [ 12.4, -2.4,   8.2, 1.20, true],
+    [ -6.8, -4.6, -13.6, 1.55, false],
+    [  7.2, -4.2, -13.2, 1.40, false],
+  ];
+  const floaters = [];
+  for (let i = 0; i < slots.length; i++) {
+    const [sx, sy, sz, sc, hasCrystal] = slots[i];
+    const rock = new THREE.Mesh(i % 2 === 0 ? rockGeo : spireGeo, rockMat);
+    rock.position.set(sx, sy, sz);
+    rock.scale.set(sc, sc * (i % 2 === 0 ? 0.85 : 1.15), sc);
+    rock.rotation.set(i * 0.4, i * 1.1, i * 0.3);
+    grp.add(rock);
+    if (hasCrystal) {
+      const cry = new THREE.Mesh(crystalGeo, crystalMat);
+      cry.position.set(0, i % 2 === 0 ? 0.95 : 1.3, 0);
+      rock.add(cry);
+    }
+    floaters.push({ mesh: rock, baseY: sy, speed: 0.7 + (i % 4) * 0.2, phase: i * 1.3, rotSpeed: 0.14 + (i % 3) * 0.06 });
+  }
+
+  // Lėtai plaukiantys rūko / miglos sluoksniai aplink bedugnę
+  const mists = [];
+  if (SHARED.glowTex) {
+    const mistGeo = new THREE.PlaneGeometry(9.5, 9.5);
+    const mistMat = new THREE.MeshBasicMaterial({
+      map: SHARED.glowTex,
+      color: glowHex,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+    });
+    ownGeos.push(mistGeo);
+    ownMats.push(mistMat);
+    const mistPos = [
+      [-9.8, -1.6, -8.5], [9.8, -1.4, -7.2],
+      [-10.2, -1.9, 1.5], [10.2, -1.7, 2.8],
+      [-4.2, -2.1, -12.6], [4.5, -2.0, -12.2],
+    ];
+    for (let i = 0; i < mistPos.length; i++) {
+      const [mx, my, mz] = mistPos[i];
+      const mm = new THREE.Mesh(mistGeo, mistMat);
+      mm.rotation.x = -Math.PI / 2;
+      mm.position.set(mx, my, mz);
+      grp.add(mm);
+      mists.push({ mesh: mm, baseX: mx, baseZ: mz, speed: 0.35 + i * 0.08, phase: i * 1.7 });
+    }
+  }
+
+  grp.userData._ownGeos = ownGeos;
+  grp.userData._ownMats = ownMats;
+  G.scene.add(grp);
+  G.abyssBackdropGroup = grp;
+  G.abyssAnim = { floaters, mists };
+}
+
 function buildArenaTorches() {
   G.torches = [];
   const positions = [
@@ -352,6 +474,16 @@ function updateArenaAtmosphere(dt, t) {
         tr.glow.scale.set(gs, gs, 1);
         tr.glow.material.opacity = (G.gfxUltra !== false ? 0.62 : 0.42) + f * 0.14;
       }
+    }
+  }
+  if (G.abyssAnim) {
+    for (const fl of G.abyssAnim.floaters) {
+      fl.mesh.position.y = fl.baseY + Math.sin(t * fl.speed + fl.phase) * 0.28;
+      fl.mesh.rotation.y += fl.rotSpeed * dt;
+    }
+    for (const ms of G.abyssAnim.mists) {
+      ms.mesh.position.x = ms.baseX + Math.sin(t * ms.speed + ms.phase) * 0.85;
+      ms.mesh.position.z = ms.baseZ + Math.cos(t * ms.speed * 0.8 + ms.phase) * 0.65;
     }
   }
 }

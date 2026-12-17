@@ -16,6 +16,8 @@ const BIOMES = [
     waterColor: 0x0288d1,
     floorShades: ['#252836', '#2b2e3d', '#1f2230', '#2e3140'],
     accent: '#c9a86a',
+    keyColor: 0xffe6c0, keyInt: 1.14, hemiSky: 0x8eaaff, hemiGround: 0x1a1410, hemiInt: 0.52,
+    fogDensity: 0.015, abyssGlow: 0x162238, subtitle: 'LORD OF RUINS',
     enemies: ['skeleton', 'spider', 'imp'],
     boss: 'bone_king'
   },
@@ -30,6 +32,8 @@ const BIOMES = [
     waterColor: 0xff5722,
     floorShades: ['#3a2320', '#331e1b', '#2a1815', '#422723'],
     accent: '#ff7043',
+    keyColor: 0xffb380, keyInt: 1.24, hemiSky: 0xff8a65, hemiGround: 0x2a0804, hemiInt: 0.56,
+    fogDensity: 0.017, abyssGlow: 0x6b1404, subtitle: 'HEART OF MAGMA',
     enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'shadow_dasher', 'spider'],
     signatureEnemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber'],
     guestEnemies: ['shadow_dasher', 'spider'],
@@ -46,6 +50,8 @@ const BIOMES = [
     waterColor: 0x00e5ff,
     floorShades: ['#26343f', '#202d37', '#1a252e', '#2c3c48'],
     accent: '#81d4fa',
+    keyColor: 0xdcf5ff, keyInt: 1.20, hemiSky: 0xaee6ff, hemiGround: 0x0b2236, hemiInt: 0.62,
+    fogDensity: 0.014, abyssGlow: 0x0a3b5c, subtitle: 'FROZEN COLOSSUS',
     enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'void_assassin', 'spider'],
     signatureEnemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb'],
     guestEnemies: ['void_assassin', 'spider'],
@@ -62,6 +68,8 @@ const BIOMES = [
     waterColor: 0x43a047,
     floorShades: ['#243326', '#1e2c20', '#18241a', '#2a3b2c'],
     accent: '#9ccc65',
+    keyColor: 0xe6f7c8, keyInt: 1.15, hemiSky: 0x9ccc65, hemiGround: 0x142416, hemiInt: 0.58,
+    fogDensity: 0.016, abyssGlow: 0x14381a, subtitle: 'BRIAR SOVEREIGN',
     enemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer', 'shadow_dasher', 'ember_mage', 'spider'],
     signatureEnemies: ['spore_spitter', 'thorn_stalker', 'vine_lancer'],
     guestEnemies: ['shadow_dasher', 'ember_mage', 'spider'],
@@ -78,6 +86,8 @@ const BIOMES = [
     waterColor: 0x7c4dff,
     floorShades: ['#2a2338', '#241e31', '#1d1829', '#322944'],
     accent: '#b39ddb',
+    keyColor: 0xd9c2ff, keyInt: 1.10, hemiSky: 0x9575cd, hemiGround: 0x140824, hemiInt: 0.56,
+    fogDensity: 0.018, abyssGlow: 0x2b1254, subtitle: 'HERALD OF ABYSS',
     enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
     signatureEnemies: ['void_eye', 'void_weaver', 'void_assassin'],
     guestEnemies: ['shadow_dasher', 'magma_bomber', 'blizzard_orb', 'lava_brute'],
@@ -94,6 +104,8 @@ const BIOMES = [
     waterColor: 0xd4a259,
     floorShades: ['#4a3b26', '#423421', '#382b1b', '#52422b'],
     accent: '#ffd54f',
+    keyColor: 0xfff0c2, keyInt: 1.28, hemiSky: 0xffd580, hemiGround: 0x332210, hemiInt: 0.58,
+    fogDensity: 0.015, abyssGlow: 0x452d12, subtitle: 'EMPEROR OF DUNES',
     enemies: ['ember_mage', 'cryo_archer', 'shadow_dasher', 'magma_bomber', 'skeleton', 'spider'],
     signatureEnemies: ['ember_mage', 'shadow_dasher', 'magma_bomber'],
     guestEnemies: ['cryo_archer', 'skeleton', 'spider'],
@@ -110,6 +122,8 @@ const BIOMES = [
     waterColor: 0x76ff03,
     floorShades: ['#1f2e1e', '#1a2719', '#142014', '#253624'],
     accent: '#b2ff59',
+    keyColor: 0xd0ff9e, keyInt: 1.12, hemiSky: 0x76ff03, hemiGround: 0x0b1c0c, hemiInt: 0.55,
+    fogDensity: 0.018, abyssGlow: 0x1c450d, subtitle: 'VENOM MATRIARCH',
     enemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'magma_bomber', 'shadow_dasher', 'spider'],
     signatureEnemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker'],
     guestEnemies: ['magma_bomber', 'shadow_dasher', 'spider'],
@@ -126,6 +140,8 @@ const BIOMES = [
     waterColor: 0x00e5ff,
     floorShades: ['#1d2836', '#18222e', '#131c26', '#233040'],
     accent: '#40c4ff',
+    keyColor: 0xc2f0ff, keyInt: 1.22, hemiSky: 0x64b5f6, hemiGround: 0x0a1526, hemiInt: 0.60,
+    fogDensity: 0.016, abyssGlow: 0x0e335c, subtitle: 'TEMPEST KEEPER',
     enemies: ['blizzard_orb', 'cryo_archer', 'void_assassin', 'frost_wisp', 'ice_golem'],
     signatureEnemies: ['blizzard_orb', 'cryo_archer', 'frost_wisp', 'ice_golem'],
     guestEnemies: ['void_assassin', 'void_weaver'],
@@ -142,6 +158,8 @@ const BIOMES = [
     waterColor: 0xb71c1c,
     floorShades: ['#2b1418', '#241014', '#1d0c10', '#33181d'],
     accent: '#ff5252',
+    keyColor: 0xffc2c2, keyInt: 1.16, hemiSky: 0xef5350, hemiGround: 0x24060a, hemiInt: 0.54,
+    fogDensity: 0.018, abyssGlow: 0x4d0a14, subtitle: 'CRIMSON IMMORTAL',
     enemies: ['shadow_dasher', 'void_assassin', 'lava_brute', 'ember_mage', 'magma_bomber', 'skeleton'],
     signatureEnemies: ['shadow_dasher', 'void_assassin', 'lava_brute'],
     guestEnemies: ['ember_mage', 'magma_bomber', 'skeleton'],
@@ -158,6 +176,8 @@ const BIOMES = [
     waterColor: 0xe040fb,
     floorShades: ['#1c1836', '#17142e', '#120f24', '#231e42'],
     accent: '#ffe082',
+    keyColor: 0xfff3c4, keyInt: 1.24, hemiSky: 0xb388ff, hemiGround: 0x160f30, hemiInt: 0.62,
+    fogDensity: 0.015, abyssGlow: 0x2c1b5e, subtitle: 'STARBORN RULER',
     enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'blizzard_orb', 'magma_bomber'],
     signatureEnemies: ['void_eye', 'void_weaver', 'void_assassin', 'blizzard_orb'],
     guestEnemies: ['shadow_dasher', 'magma_bomber'],
@@ -179,7 +199,17 @@ function applyBiomeTheme(biome) {
     G.scene.background = new THREE.Color(biome.bg);
     if (G.scene.fog) {
       G.scene.fog.color.setHex(biome.fog);
+      if (biome.fogDensity) G.scene.fog.density = biome.fogDensity;
     }
+  }
+  if (G.dirLight) {
+    G.dirLight.color.setHex(biome.keyColor || 0xffe6c0);
+    G.dirLight.intensity = biome.keyInt || 1.14;
+  }
+  if (G.hemiLight) {
+    G.hemiLight.color.setHex(biome.hemiSky || 0x8eaaff);
+    G.hemiLight.groundColor.setHex(biome.hemiGround || 0x181210);
+    G.hemiLight.intensity = biome.hemiInt || 0.52;
   }
 
   if (SHARED && SHARED.wallMat && SHARED.wallMat.color) {
@@ -234,6 +264,15 @@ function applyBiomeTheme(biome) {
   if (typeof rebuildArenaDecorations === 'function' && typeof ASSETS !== 'undefined' && ASSETS.ready) {
     rebuildArenaDecorations();
   }
+  if (typeof rebuildAbyssBackdrop === 'function') {
+    rebuildAbyssBackdrop(biome);
+  }
+  if (G.floorMosaicMesh && G.floorMosaicMesh.material && biome.accent) {
+    G.floorMosaicMesh.material.color.set(biome.accent);
+  }
+  if (G.mode === 'MENU' && typeof syncMenuBossPreview === 'function') {
+    syncMenuBossPreview(biome);
+  }
 
   if (G.floorMesh && G.floorMesh.material) {
     var mat = G.floorMesh.material;
@@ -244,14 +283,17 @@ function applyBiomeTheme(biome) {
       mat.map = pack.map;
       mat.bumpMap = pack.bumpMap;
       mat.bumpScale = 0.028;
+      mat.normalMap = pack.normalMap || null;
+      if (mat.normalScale) mat.normalScale.set(0.65, 0.65);
+      mat.roughnessMap = pack.roughnessMap || null;
       mat.emissiveMap = pack.emissiveMap || null;
       mat.emissive = new THREE.Color(pack.emissiveMap ? 0xffffff : 0x000000);
       mat.emissiveIntensity = pack.emissiveIntensity || 0;
       mat.userData.baseEmissive = pack.emissiveIntensity || 0;
-      // Matinis akmuo be veidrodinio atspindžio slankiojimo!
-      mat.roughness = Math.max(0.84, pack.roughness);
-      mat.metalness = Math.min(0.05, pack.metalness);
-      mat.envMapIntensity = 0.0;
+      mat.roughness = pack.roughness;
+      mat.metalness = Math.min(0.18, pack.metalness);
+      var glossy = (biome.id === 'ice' || biome.id === 'astral' || biome.id === 'storm' || biome.id === 'crypt');
+      mat.envMapIntensity = glossy ? 0.26 : 0.08;
     } else {
       if (mat.map && typeof mat.map.dispose === 'function') {
         mat.map.dispose();
