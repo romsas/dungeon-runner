@@ -753,6 +753,8 @@ function buildCampfireProp() {
   g.add(light);
   g.userData._ownGeos = ownGeos;
   g.userData._ownMats = ownMats;
+  g.userData.flame = flame;
+  g.userData.innerFlame = innerFlame;
   g.position.set(0, 0, -1.5);
   G.scene.add(g);
   G.campfireGroup = g;
@@ -813,13 +815,35 @@ function buildTreasureProp() {
 }
 
 function clearTreasureProp() {
-  if (!G.treasureGroup) return;
-  G.scene.remove(G.treasureGroup);
-  const geos = G.treasureGroup.userData && G.treasureGroup.userData._ownGeos;
-  if (geos) for (const geo of geos) geo.dispose();
-  const mats = G.treasureGroup.userData && G.treasureGroup.userData._ownMats;
-  if (mats) for (const mat of mats) mat.dispose();
-  G.treasureGroup = null;
+  if (G.treasureGroup) {
+    G.scene.remove(G.treasureGroup);
+    const geos = G.treasureGroup.userData && G.treasureGroup.userData._ownGeos;
+    if (geos) for (const geo of geos) geo.dispose();
+    const mats = G.treasureGroup.userData && G.treasureGroup.userData._ownMats;
+    if (mats) for (const mat of mats) mat.dispose();
+    G.treasureGroup = null;
+  }
+  clearTreasureBeam();
+}
+
+function spawnTreasureBeam(x, z) {
+  clearTreasureBeam();
+  if (!SHARED.beamGeo || !G.scene) return;
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffd54a, transparent: true, opacity: 0.42,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(SHARED.beamGeo, mat);
+  mesh.position.set(x, 3.25, z);
+  G.scene.add(mesh);
+  G.treasureBeam = { mesh, life: 1.2, maxLife: 1.2 };
+}
+
+function clearTreasureBeam() {
+  if (!G.treasureBeam) return;
+  G.scene.remove(G.treasureBeam.mesh);
+  if (G.treasureBeam.mesh.material) G.treasureBeam.mesh.material.dispose();
+  G.treasureBeam = null;
 }
 
 /* ---------- Grindų spyglių spąstai (naudoja SHARED GPU resursus!) ---------- */

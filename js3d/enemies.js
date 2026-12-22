@@ -25,6 +25,13 @@ const ENEMY_DEFS = {
   // 2 sunkūs melee monstrai su DASH ir TELEPORT
   shadow_dasher:  { type: 'shadow_dasher',  r: 0.44, hp: 58, speed: 2.40, dmg: 16, score: 34, ai: 'dash_chase' },
   void_assassin:  { type: 'void_assassin',  r: 0.42, hp: 54, speed: 2.55, dmg: 17, score: 38, ai: 'tele_chase' },
+  // 6 nauji monstrai su unikaliomis atakomis (v1.46)
+  sand_crab:      { type: 'sand_crab',      r: 0.44, hp: 46, speed: 2.10, dmg: 12, score: 30, ai: 'burrow_ambush' },
+  laser_sentinel: { type: 'laser_sentinel', r: 0.42, hp: 40, speed: 1.50, dmg: 14, score: 34, ai: 'sniper_beam' },
+  mortar_golem:   { type: 'mortar_golem',   r: 0.52, hp: 62, speed: 1.30, dmg: 14, score: 34, ai: 'lob_mortar' },
+  bone_shielder:  { type: 'bone_shielder',  r: 0.46, hp: 56, speed: 1.45, dmg: 14, score: 28, ai: 'shield_advance' },
+  plague_bat:     { type: 'plague_bat',     r: 0.34, hp: 28, speed: 2.85, dmg: 9,  score: 24, ai: 'fly_strafe' },
+  frost_witch:    { type: 'frost_witch',    r: 0.42, hp: 40, speed: 1.75, dmg: 11, score: 32, ai: 'ring_caster' },
 };
 
 function makeEnemy3D(def) {
@@ -193,6 +200,7 @@ function disposeEnemyMesh(e) {
   if (e.telegraphRing) G.scene.remove(e.telegraphRing);
   if (e.teleDestRing) G.scene.remove(e.teleDestRing);
   if (e.frostRing) G.scene.remove(e.frostRing);
+  if (e.eliteRing) G.scene.remove(e.eliteRing);
   if (e.auraRing) { G.scene.remove(e.auraRing); if (e.auraRing.material) e.auraRing.material.dispose(); }
 }
 
@@ -206,7 +214,8 @@ function findSafeSpawnPoint() {
   return { x: rnd(-4, 4), z: rnd(-5, 5) };
 }
 
-function spawnMinionAt(type, x, z) {
+function spawnMinionAt(type, x, z, opts) {
+  const o = opts || {};
   const def = ENEMY_DEFS[type] || ENEMY_DEFS.imp;
   const e = makeEnemy3D(def);
   if (typeof attachContactShadow === 'function') {
@@ -218,11 +227,36 @@ function spawnMinionAt(type, x, z) {
     ? (1 + (G.run.room - 1) * 0.12)
     : (1 + G.biomeIdx * 0.22 + (G.run.room - 1) * 0.10)) * endlessMul;
   e.x = x; e.z = z;
-  e.hp = Math.round(def.hp * hpScale);
+  e.hp = Math.round(def.hp * hpScale * (o.isMiniSplit ? 0.45 : (o.isElite ? 1.75 : 1.0)));
   e.maxHp = e.hp;
   e.fireRateMul = G.biomeIdx === 0 ? 1.0 : Math.pow(0.88, G.biomeIdx); // ~12% greičiau už kiekvieną biomą
   e.bulletSpdMul = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.06);
-  e.baseScale = G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.04);
+  e.baseScale = (G.biomeIdx === 0 ? 1.0 : (1 + G.biomeIdx * 0.04)) * (o.isMiniSplit ? 0.74 : (o.isElite ? 1.22 : 1.0));
+  if (o.isElite) {
+    const affixes = ['swift', 'shielded', 'splitter'];
+    e.isElite = true;
+    e.eliteAffix = affixes[rndi(0, affixes.length - 1)];
+    if (e.eliteAffix === 'swift') {
+      e.fireRateMul *= 0.70;
+      e.speedMul = 1.35;
+    } else if (e.eliteAffix === 'shielded') {
+      e.eliteShields = 2;
+    }
+    if (SHARED.eliteRingGeo && SHARED.eliteRingMat) {
+      const er = new THREE.Mesh(SHARED.eliteRingGeo, SHARED.eliteRingMat);
+      er.rotation.x = -Math.PI / 2;
+      er.position.set(x, 0.055, z);
+      G.scene.add(er);
+      e.eliteRing = er;
+    }
+  }
+  e.speedMul = e.speedMul || 1.0;
+  e.faceAng = Math.PI;
+  e.burrowCd = rnd(2.6, 3.8);
+  e.burrowT = 0;
+  e.aimBeamT = 0;
+  e.aimAng = 0;
+  e.invuln = false;
   e.spiralPhase = rnd(0, Math.PI * 2);
   e.dashCd = rnd(1.8, 3.0);
   e.windupT = 0;
@@ -273,11 +307,17 @@ function startRoomWaves(room, biome) {
   triggerCurrentWave(room, biome);
 }
 
+const ISLAND_ALLOWED_AIS = [
+  'shooter', 'fly_chase', 'fan_shooter', 'fast_shooter', 'cross_shooter',
+  'blink_shooter', 'homing_slow', 'split_bomb', 'bounce_shot', 'spiral_shooter',
+  'burst_shooter', 'homing_blink', 'sniper_beam', 'lob_mortar', 'fly_strafe', 'ring_caster',
+];
+
 function isIslandAllowedEnemy(type) {
   const def = ENEMY_DEFS[type];
   if (!def) return false;
-  // Atskirtos salos už vandens: tik skraidantys arba šaudantys (NIEKADA gryni melee!)
-  return def.ai !== 'chase' && def.ai !== 'dash_chase';
+  // Griežta taisyklė: vandens atskirtose salose tik šaudantys arba skraidantys monstrai!
+  return ISLAND_ALLOWED_AIS.indexOf(def.ai) !== -1;
 }
 
 function triggerCurrentWave(room, biome) {
@@ -290,6 +330,8 @@ function triggerCurrentWave(room, biome) {
   const spawnList = [];
   const maxGuests = Math.max(1, Math.round(count * 0.25));
   let guestsPicked = 0;
+  let eliteAssigned = false;
+  const allowElite = (G.biomeIdx >= 1 || G.isEndless) && Math.random() < 0.22;
   for (let i = 0; i < count; i++) {
     const pt = findSafeSpawnPoint();
     const onIsland = typeof isPointOnIsolatedIsland === 'function' && isPointOnIsolatedIsland(pt.x, pt.z);
@@ -298,7 +340,7 @@ function triggerCurrentWave(room, biome) {
     if (onIsland) {
       if (islandSig.length && (!allowGuest || Math.random() < 0.80)) pool = islandSig;
       else if (islandAll.length) { pool = islandAll; guestsPicked++; }
-      else pool = ['spider', 'imp'];
+      else pool = ['spider', 'imp', 'plague_bat'];
     } else {
       // 80% tikimybė to Chapterio firminiams monstrams, max 25% (1 svečias bangai)
       if (!allowGuest || Math.random() < 0.80) {
@@ -309,12 +351,14 @@ function triggerCurrentWave(room, biome) {
       }
     }
     const type = pool[rndi(0, pool.length - 1)];
-    spawnList.push({ x: pt.x, z: pt.z, type });
+    const isElite = allowElite && !eliteAssigned && i === 0;
+    if (isElite) eliteAssigned = true;
+    spawnList.push({ x: pt.x, z: pt.z, type, isElite });
   }
   scheduleWaveMarkers(spawnList, 1.5, (pts) => {
     if (G.mode !== 'PLAY') return;
     for (const p of pts) {
-      spawnMinionAt(p.type, p.x, p.z);
+      spawnMinionAt(p.type, p.x, p.z, { isElite: !!p.isElite });
     }
   });
 }
@@ -466,22 +510,63 @@ function updateSingleEnemy(e, ei, dt, t) {
     const dx = G.playerPos.x - e.x, dz = G.playerPos.z - e.z;
     const d = Math.hypot(dx, dz);
     const ang = Math.atan2(dz, dx);
-    const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter' || e.def.ai === 'spiral_shooter' || e.def.ai === 'homing_blink';
+    const isFlyer = e.def.ai === 'fly_chase' || e.def.ai === 'fly_strafe' || e.def.ai === 'blink_shooter' || e.def.ai === 'spiral_shooter' || e.def.ai === 'homing_blink';
+    const spdEff = e.def.speed * (e.speedMul || 1.0);
     const clearPath = isFlyer
       ? !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.46)
       : !segmentHitsObstacle(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.54);
     const hasLOS = !segmentHitsWall(e.x, e.z, G.playerPos.x, G.playerPos.z, 0.12);
     let moveX = 0, moveZ = 0;
 
-    if (e.def.ai === 'chase' || e.def.ai === 'fly_chase') {
+    if (e.eliteRing) {
+      e.eliteRing.position.set(e.x, 0.055, e.z);
+      e.eliteRing.rotation.z = t * 2.2;
+      e.eliteRing.scale.setScalar((e.def.r / 0.42) * (1 + Math.sin(t * 5) * 0.06));
+    }
+
+    if (e.def.ai === 'chase' || e.def.ai === 'fly_chase' || e.def.ai === 'shield_advance') {
       const stopDist = Math.max(0.42, e.def.r + 0.22);
       if (d > stopDist) {
         if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
         else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
-        e.x += moveX * e.def.speed * dt;
-        e.z += moveZ * e.def.speed * dt;
+        e.x += moveX * spdEff * dt;
+        e.z += moveZ * spdEff * dt;
       }
       if (d < e.def.r + 0.62) damagePlayer(e.def.dmg);
+    } else if (e.def.ai === 'burrow_ambush') {
+      // Sand Crab: trumpam įsikasa į smėlį (nepažeidžiamas), išnyra arčiau ir šauna 3 kaulų vėduoklę!
+      if (e.burrowT > 0) {
+        e.burrowT -= dt;
+        e.invuln = true;
+        moveX = Math.cos(ang); moveZ = Math.sin(ang);
+        e.x += moveX * spdEff * 1.9 * dt;
+        e.z += moveZ * spdEff * 1.9 * dt;
+        e.group.position.y = -0.32;
+        if (Math.random() < dt * 8) spawnParticles(e.x, 0.15, e.z, 0xd4a259, 1, 1.4);
+        if (e.burrowT <= 0) {
+          e.invuln = false;
+          e.group.position.y = 0;
+          spawnParticles(e.x, 0.45, e.z, 0xd4a259, 10, 3.8);
+          for (const off of [-0.28, 0, 0.28]) {
+            fireEnemyBullet(e.x, e.z, ang + off, 5.8 * (e.bulletSpdMul || 1), false, 'bone');
+          }
+          e.burrowCd = rnd(3.2, 4.4) * (e.fireRateMul || 1);
+        }
+      } else {
+        e.invuln = false;
+        if (d > 2.6) {
+          if (clearPath) { moveX = Math.cos(ang); moveZ = Math.sin(ang); }
+          else { const dir = getNavDirection(e.x, e.z); moveX = dir.x; moveZ = dir.z; }
+          e.x += moveX * spdEff * dt;
+          e.z += moveZ * spdEff * dt;
+        }
+        e.burrowCd = (e.burrowCd || 2.8) - dt;
+        if (e.burrowCd <= 0 && d < 8.5 && d > 2.0) {
+          e.burrowT = 0.85;
+          spawnParticles(e.x, 0.25, e.z, 0xd4a259, 6, 2.5);
+        }
+      }
+      if (!e.invuln && d < e.def.r + 0.62) damagePlayer(e.def.dmg);
     } else if (e.def.ai === 'dash_chase') {
       // Sunkus melee monstras su DASH puolimu (Shadow Dasher / Thorn Stalker)
       if (e.windupT > 0) {
@@ -557,8 +642,8 @@ function updateSingleEnemy(e, ei, dt, t) {
       if (d < e.def.r + 0.65) damagePlayer(e.def.dmg);
     } else {
       const want = 5.2;
-      if (e.def.ai === 'spiral_shooter') {
-        // Blizzard Orb: nuolat skraido ratu aplink žaidėją (~4.2 vnt. atstumu)!
+      if (e.def.ai === 'spiral_shooter' || e.def.ai === 'fly_strafe') {
+        // Blizzard Orb / Plague Bat: nuolat skraido ratu aplink žaidėją!
         e.orbitDir = e.orbitDir || (Math.random() < 0.5 ? 1 : -1);
         e.orbitFlipT = (e.orbitFlipT || rnd(2.5, 4.5)) - dt;
         if (e.orbitFlipT <= 0) {
@@ -612,12 +697,40 @@ function updateSingleEnemy(e, ei, dt, t) {
         e.z += moveZ * e.def.speed * dt;
       }
 
-      e.shootT -= dt;
-      if (e.shootT <= 0 && d < 10.5 && hasLOS) {
-        e.shootAnimT = 0.28;
-        const fr = e.fireRateMul || 1.0;
-        const bSpd = e.bulletSpdMul || 1.0;
-        if (e.def.ai === 'fan_shooter') {
+      if (e.aimBeamT > 0) {
+        e.aimBeamT -= dt;
+        if (e.aimBeamT <= 0) {
+          fireEnemyBullet(e.x, e.z, e.aimAng, 12.2 * (e.bulletSpdMul || 1), false, 'ice', { life: 2.2, dmg: e.def.dmg });
+          e.shootT = rnd(2.2, 3.0) * (e.fireRateMul || 1);
+          spawnParticles(e.x, 0.8, e.z, 0x00e5ff, 6, 3.2);
+        }
+      } else {
+        e.shootT -= dt;
+        const needLOS = e.def.ai !== 'lob_mortar';
+        if (e.shootT <= 0 && d < 11.0 && (!needLOS || hasLOS)) {
+          e.shootAnimT = 0.28;
+          const fr = e.fireRateMul || 1.0;
+          const bSpd = e.bulletSpdMul || 1.0;
+          if (e.def.ai === 'sniper_beam') {
+            e.aimBeamT = 0.85;
+            e.aimAng = ang;
+          } else if (e.def.ai === 'lob_mortar') {
+            e.shootT = rnd(2.7, 3.6) * fr;
+            if (typeof spawnMeteor === 'function') {
+              const tx = clamp(G.playerPos.x + rnd(-0.6, 0.6), -ROOM_W / 2 + 1.2, ROOM_W / 2 - 1.2);
+              const tz = clamp(G.playerPos.z + rnd(-0.6, 0.6), -ROOM_H / 2 + 1.4, ROOM_H / 2 - 1.4);
+              spawnMeteor(tx, tz, 1.05, false, e.def.dmg);
+            }
+          } else if (e.def.ai === 'fly_strafe') {
+            e.shootT = rnd(1.8, 2.5) * fr;
+            fireEnemyBullet(e.x, e.z, ang - 0.14, 6.2 * bSpd, false, 'venom');
+            fireEnemyBullet(e.x, e.z, ang + 0.14, 6.2 * bSpd, false, 'venom');
+          } else if (e.def.ai === 'ring_caster') {
+            e.shootT = rnd(2.3, 3.1) * fr;
+            for (let k = 0; k < 6; k++) {
+              fireEnemyBullet(e.x, e.z, ang + (k * Math.PI * 2) / 6, 5.4 * bSpd, false, 'ice', { life: 2.8 });
+            }
+          } else if (e.def.ai === 'fan_shooter') {
           e.shootT = rnd(2.1, 3.0) * fr;
           for (const off of [-0.26, 0, 0.26]) fireEnemyBullet(e.x, e.z, ang + off, 5.6 * bSpd, false, 'fire');
         } else if (e.def.ai === 'fast_shooter') {
@@ -666,6 +779,7 @@ function updateSingleEnemy(e, ei, dt, t) {
           e.shootT = rnd(1.8, 2.8) * fr;
           fireEnemyBullet(e.x, e.z, ang, 6.0 * bSpd, false, 'venom');
         }
+        }
       }
     }
 
@@ -697,6 +811,7 @@ function updateSingleEnemy(e, ei, dt, t) {
     }
 
     const faceAng = (Math.hypot(moveX, moveZ) > 0.1 && !hasLOS) ? Math.atan2(moveZ, moveX) : ang;
+    e.faceAng = faceAng;
     e.group.rotation.y = -faceAng + Math.PI / 2;
 
     // Lengvas atstūmimas tarp monstrų

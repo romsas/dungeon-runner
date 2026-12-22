@@ -18,7 +18,8 @@ const BIOMES = [
     accent: '#c9a86a',
     keyColor: 0xffe6c0, keyInt: 1.14, hemiSky: 0x8eaaff, hemiGround: 0x1a1410, hemiInt: 0.52,
     fogDensity: 0.015, abyssGlow: 0x162238, subtitle: 'LORD OF RUINS',
-    enemies: ['skeleton', 'spider', 'imp'],
+    enemies: ['skeleton', 'spider', 'imp', 'bone_shielder'],
+    signatureEnemies: ['skeleton', 'spider', 'imp', 'bone_shielder'],
     boss: 'bone_king'
   },
   {
@@ -34,8 +35,8 @@ const BIOMES = [
     accent: '#ff7043',
     keyColor: 0xffb380, keyInt: 1.24, hemiSky: 0xff8a65, hemiGround: 0x2a0804, hemiInt: 0.56,
     fogDensity: 0.017, abyssGlow: 0x6b1404, subtitle: 'HEART OF MAGMA',
-    enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'shadow_dasher', 'spider'],
-    signatureEnemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber'],
+    enemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'mortar_golem', 'shadow_dasher', 'spider'],
+    signatureEnemies: ['fire_elemental', 'lava_brute', 'ember_mage', 'magma_bomber', 'mortar_golem'],
     guestEnemies: ['shadow_dasher', 'spider'],
     boss: 'magma_golem'
   },
@@ -52,8 +53,8 @@ const BIOMES = [
     accent: '#81d4fa',
     keyColor: 0xdcf5ff, keyInt: 1.20, hemiSky: 0xaee6ff, hemiGround: 0x0b2236, hemiInt: 0.62,
     fogDensity: 0.014, abyssGlow: 0x0a3b5c, subtitle: 'FROZEN COLOSSUS',
-    enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'void_assassin', 'spider'],
-    signatureEnemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb'],
+    enemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'frost_witch', 'void_assassin', 'spider'],
+    signatureEnemies: ['ice_golem', 'frost_wisp', 'cryo_archer', 'blizzard_orb', 'frost_witch'],
     guestEnemies: ['void_assassin', 'spider'],
     boss: 'ice_titan'
   },
@@ -106,8 +107,8 @@ const BIOMES = [
     accent: '#ffd54f',
     keyColor: 0xfff0c2, keyInt: 1.28, hemiSky: 0xffd580, hemiGround: 0x332210, hemiInt: 0.58,
     fogDensity: 0.015, abyssGlow: 0x452d12, subtitle: 'EMPEROR OF DUNES',
-    enemies: ['ember_mage', 'cryo_archer', 'shadow_dasher', 'magma_bomber', 'skeleton', 'spider'],
-    signatureEnemies: ['ember_mage', 'shadow_dasher', 'magma_bomber'],
+    enemies: ['ember_mage', 'cryo_archer', 'shadow_dasher', 'magma_bomber', 'sand_crab', 'mortar_golem', 'skeleton', 'spider'],
+    signatureEnemies: ['sand_crab', 'mortar_golem', 'ember_mage', 'magma_bomber'],
     guestEnemies: ['cryo_archer', 'skeleton', 'spider'],
     boss: 'sand_pharaoh'
   },
@@ -124,8 +125,8 @@ const BIOMES = [
     accent: '#b2ff59',
     keyColor: 0xd0ff9e, keyInt: 1.12, hemiSky: 0x76ff03, hemiGround: 0x0b1c0c, hemiInt: 0.55,
     fogDensity: 0.018, abyssGlow: 0x1c450d, subtitle: 'VENOM MATRIARCH',
-    enemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'magma_bomber', 'shadow_dasher', 'spider'],
-    signatureEnemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker'],
+    enemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'plague_bat', 'magma_bomber', 'shadow_dasher', 'spider'],
+    signatureEnemies: ['spore_spitter', 'vine_lancer', 'thorn_stalker', 'plague_bat'],
     guestEnemies: ['magma_bomber', 'shadow_dasher', 'spider'],
     boss: 'plague_hydra'
   },
@@ -142,8 +143,8 @@ const BIOMES = [
     accent: '#40c4ff',
     keyColor: 0xc2f0ff, keyInt: 1.22, hemiSky: 0x64b5f6, hemiGround: 0x0a1526, hemiInt: 0.60,
     fogDensity: 0.016, abyssGlow: 0x0e335c, subtitle: 'TEMPEST KEEPER',
-    enemies: ['blizzard_orb', 'cryo_archer', 'void_assassin', 'frost_wisp', 'ice_golem'],
-    signatureEnemies: ['blizzard_orb', 'cryo_archer', 'frost_wisp', 'ice_golem'],
+    enemies: ['blizzard_orb', 'cryo_archer', 'laser_sentinel', 'void_assassin', 'frost_wisp', 'ice_golem'],
+    signatureEnemies: ['blizzard_orb', 'cryo_archer', 'laser_sentinel', 'frost_wisp', 'ice_golem'],
     guestEnemies: ['void_assassin', 'void_weaver'],
     boss: 'storm_warden'
   },
@@ -160,8 +161,8 @@ const BIOMES = [
     accent: '#ff5252',
     keyColor: 0xffc2c2, keyInt: 1.16, hemiSky: 0xef5350, hemiGround: 0x24060a, hemiInt: 0.54,
     fogDensity: 0.018, abyssGlow: 0x4d0a14, subtitle: 'CRIMSON IMMORTAL',
-    enemies: ['shadow_dasher', 'void_assassin', 'lava_brute', 'ember_mage', 'magma_bomber', 'skeleton'],
-    signatureEnemies: ['shadow_dasher', 'void_assassin', 'lava_brute'],
+    enemies: ['shadow_dasher', 'void_assassin', 'bone_shielder', 'plague_bat', 'lava_brute', 'ember_mage', 'magma_bomber', 'skeleton'],
+    signatureEnemies: ['shadow_dasher', 'void_assassin', 'bone_shielder', 'plague_bat'],
     guestEnemies: ['ember_mage', 'magma_bomber', 'skeleton'],
     boss: 'blood_lord'
   },
@@ -178,8 +179,8 @@ const BIOMES = [
     accent: '#ffe082',
     keyColor: 0xfff3c4, keyInt: 1.24, hemiSky: 0xb388ff, hemiGround: 0x160f30, hemiInt: 0.62,
     fogDensity: 0.015, abyssGlow: 0x2c1b5e, subtitle: 'STARBORN RULER',
-    enemies: ['void_eye', 'void_weaver', 'void_assassin', 'shadow_dasher', 'blizzard_orb', 'magma_bomber'],
-    signatureEnemies: ['void_eye', 'void_weaver', 'void_assassin', 'blizzard_orb'],
+    enemies: ['void_eye', 'void_weaver', 'void_assassin', 'laser_sentinel', 'frost_witch', 'shadow_dasher', 'blizzard_orb', 'magma_bomber'],
+    signatureEnemies: ['void_eye', 'void_weaver', 'laser_sentinel', 'frost_witch', 'blizzard_orb'],
     guestEnemies: ['shadow_dasher', 'magma_bomber'],
     boss: 'astral_emperor'
   }

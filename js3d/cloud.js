@@ -88,7 +88,7 @@ async function cloudLogin(nick, pin, silent) {
             ds.meta || {}
           ),
           stats: Object.assign(
-            { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+            { kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 },
             cur.stats || {},
             ds.stats || {}
           ),

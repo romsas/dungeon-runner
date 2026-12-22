@@ -89,6 +89,13 @@ const KAYKIT_CHAR_MAP = {
   void_weaver:    { key: 'kk_skel_mage',    scale: 0.60, tint: 0x5c4382, emissive: 0x651fff, emissiveInt: 0.11 },
   shadow_dasher:  { key: 'kk_skel_rogue',   scale: 0.62, tint: 0x362b47, emissive: 0x5e35b1, emissiveInt: 0.07 },
   void_assassin:  { key: 'kk_skel_rogue',   scale: 0.60, tint: 0x4a3a6b, emissive: 0x512da8, emissiveInt: 0.08 },
+  // 6 nauji monstrai (v1.46)
+  sand_crab:      { key: 'qt_crab',         scale: 0.42, tint: 0x9c7c4e, emissive: null,     emissiveInt: 0 },
+  laser_sentinel: { key: 'kk_skel_mage',    scale: 0.60, tint: 0x456b7d, emissive: 0x00e5ff, emissiveInt: 0.14 },
+  mortar_golem:   { key: 'kk_barbarian',    scale: 0.66, tint: 0x5c3c2e, emissive: 0xd84315, emissiveInt: 0.08, keepWeapons: ['2H_Axe'] },
+  bone_shielder:  { key: 'kk_knight',       scale: 0.62, tint: 0x8a8275, emissive: null,     emissiveInt: 0, keepWeapons: ['1H_Sword', 'Rectangle_Shield'] },
+  plague_bat:     { key: 'qt_wasp',         scale: 0.38, tint: 0x4e2d34, emissive: 0x689f38, emissiveInt: 0.06, rotY: -Math.PI / 2 },
+  frost_witch:    { key: 'kk_mage',         scale: 0.58, tint: 0x4e7994, emissive: 0x4fc3f7, emissiveInt: 0.11, keepWeapons: ['2H_Staff'] },
   // 10 bosų (prislopintas švytėjimas, kad atrodytų masyviai ir natūraliai!)
   bone_king:      { key: 'kk_skel_warrior', scale: 1.05, tint: 0xd9cfb8, emissive: 0xffd54f, emissiveInt: 0.10 },
   magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0x8f341b, emissive: 0xff5722, emissiveInt: 0.14, keepWeapons: ['2H_Axe'] },

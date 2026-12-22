@@ -100,6 +100,22 @@ const CARDS = [
       G.stats.dmg *= 1.10;
     }
   },
+  {
+    id: 'crossbow_double', rarity: 'common', icon: '🏹', maxCount: 3, weaponOnly: 'crossbow',
+    name: 'Double Bolt', desc: 'Extra Volley every 4/3/2 shots & +10% DMG',
+    apply: function () {
+      G.stats.crossbowDoubleLv = (G.stats.crossbowDoubleLv || 0) + 1;
+      G.stats.dmg *= 1.10;
+    }
+  },
+  {
+    id: 'heavy_crit', rarity: 'common', icon: '🎯', maxCount: 3, weaponOnly: 'heavy_bow',
+    name: 'Piercing Crit', desc: '+35% Crit DMG & +8% Crit Chance',
+    apply: function () {
+      G.stats.heavyCritLv = (G.stats.heavyCritLv || 0) + 1;
+      G.stats.critChance += 0.08;
+    }
+  },
 
   // ---------- RARE (7) ----------
   {

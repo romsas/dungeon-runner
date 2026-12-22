@@ -121,6 +121,7 @@ function quitRunToMenu() {
   G.boss = null;
   if (typeof clearBullets === 'function') clearBullets();
   if (typeof clearCoins === 'function') clearCoins();
+  if (typeof clearHealthHearts === 'function') clearHealthHearts();
   if (typeof clearFX === 'function') clearFX();
   if (typeof clearCampfireProp === 'function') clearCampfireProp();
   if (typeof clearTreasureProp === 'function') clearTreasureProp();
@@ -164,6 +165,7 @@ function enterRoom(roomNum) {
   clearRoomMeshes();
   clearBullets();
   clearCoins();
+  if (typeof clearHealthHearts === 'function') clearHealthHearts();
   clearFX();
   clearCampfireProp();
   if (typeof clearTreasureProp === 'function') clearTreasureProp();
@@ -463,12 +465,24 @@ function update(dt) {
     clearMenuBossPreview();
   }
   if (G.mode === 'PLAY') {
+    if (G.run.comboT > 0) {
+      G.run.comboT -= effDt;
+      if (G.run.comboT <= 0) { G.run.comboT = 0; G.run.combo = 0; }
+    }
     updatePlayer(effDt, t);
     updateEnemies(effDt, t);
     updateBullets(effDt);
     updateCoins(effDt);
+    if (typeof updateHealthHearts === 'function') updateHealthHearts(effDt);
     updatePortal(effDt, t);
     if (typeof updateRoomTraps === 'function') updateRoomTraps(effDt);
+    if (G.treasureBeam) {
+      G.treasureBeam.life -= effDt;
+      const u = clamp(G.treasureBeam.life / G.treasureBeam.maxLife, 0, 1);
+      G.treasureBeam.mesh.material.opacity = u * 0.45;
+      G.treasureBeam.mesh.scale.set(1 + (1 - u) * 0.6, 1, 1 + (1 - u) * 0.6);
+      if (G.treasureBeam.life <= 0 && typeof clearTreasureBeam === 'function') clearTreasureBeam();
+    }
     if (G.isTreasureRoom && G.treasureGroup) {
       if (G.treasureGroup.userData.ring) {
         G.treasureGroup.userData.ring.scale.setScalar(1 + Math.sin(t * 4.2) * 0.08);
@@ -480,6 +494,7 @@ function update(dt) {
         G.treasureOpened = true;
         G.stick.active = false;
         spawnCoins(0, -1.5, 14);
+        if (typeof spawnTreasureBeam === 'function') spawnTreasureBeam(0, -1.5);
         if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(0, -1.5, 4.0, 0xffd54a);
         if (typeof SFX !== 'undefined') SFX.victory();
         if (typeof rollOfferCards === 'function') {
@@ -492,6 +507,14 @@ function update(dt) {
       }
     }
     if (G.isCampfireRoom && G.campfireGroup) {
+      if (G.campfireGroup.userData.flame) {
+        const cf = 0.90 + Math.sin(t * 12) * 0.14 + Math.sin(t * 21) * 0.06;
+        G.campfireGroup.userData.flame.scale.set(0.95 + cf * 0.08, cf, 0.95 + cf * 0.08);
+      }
+      if (G.campfireGroup.userData.innerFlame) {
+        const ci = 0.92 + Math.sin(t * 15 + 1.1) * 0.16;
+        G.campfireGroup.userData.innerFlame.scale.set(1, ci, 1);
+      }
       if (Math.random() < effDt * 7) {
         spawnParticles(rnd(-0.25, 0.25), 0.6, -1.5 + rnd(-0.25, 0.25), 0xff9100, 1, 1.5);
       }

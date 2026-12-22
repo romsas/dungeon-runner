@@ -208,6 +208,7 @@ function spawnDeathEffect(e) {
   if (e.telegraphRing) { G.scene.remove(e.telegraphRing); e.telegraphRing = null; }
   if (e.teleDestRing) { G.scene.remove(e.teleDestRing); e.teleDestRing = null; }
   if (e.frostRing) { G.scene.remove(e.frostRing); e.frostRing = null; }
+  if (e.eliteRing) { G.scene.remove(e.eliteRing); e.eliteRing = null; }
   if (e.auraRing) {
     G.scene.remove(e.auraRing);
     if (e.auraRing.material) e.auraRing.material.dispose();
@@ -602,22 +603,41 @@ function drawFX2D() {
     hx.restore();
   }
 
+  // Sniper Sentinel įspėjimo lazerio linija
+  for (const e of G.enemies3D) {
+    if (e.dead || !e.aimBeamT || e.aimBeamT <= 0) continue;
+    const p1 = project3DToScreen(e.x, 0.72, e.z);
+    const p2 = project3DToScreen(e.x + Math.cos(e.aimAng) * 14, 0.72, e.z + Math.sin(e.aimAng) * 14);
+    hx.save();
+    hx.strokeStyle = e.aimBeamT < 0.25 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 82, 82, 0.75)';
+    hx.lineWidth = e.aimBeamT < 0.25 ? 3 : 2;
+    hx.beginPath(); hx.moveTo(p1.x, p1.y); hx.lineTo(p2.x, p2.y); hx.stroke();
+    hx.restore();
+  }
+
   // Sužeistų monstrų mini HP juostelės virš galvų su baltu/geltonu žalos pėdsaku (Damage Trail)
   for (const e of G.enemies3D) {
-    if (e.dead || e.isBoss || e.hp >= e.maxHp || e.spawnT < 0.6) continue;
+    if (e.dead || e.isBoss || e.spawnT < 0.6) continue;
+    if (!e.isElite && e.hp >= e.maxHp) continue;
     const frac = clamp(e.hp / e.maxHp, 0, 1);
     if (e.hpTrailPct === undefined || e.hpTrailPct < frac) e.hpTrailPct = frac;
     else e.hpTrailPct = Math.max(frac, e.hpTrailPct - 0.018);
-    const p = project3DToScreen(e.x, 1.35, e.z);
-    const bw = 34, bh = 5;
+    const p = project3DToScreen(e.x, e.isElite ? 1.55 : 1.35, e.z);
+    const bw = e.isElite ? 42 : 34, bh = 5;
     hx.fillStyle = 'rgba(0,0,0,0.65)';
     hx.fillRect(p.x - bw / 2 - 1, p.y - 1, bw + 2, bh + 2);
     if (e.hpTrailPct > frac + 0.01) {
       hx.fillStyle = 'rgba(255, 235, 160, 0.85)';
       hx.fillRect(p.x - bw / 2, p.y, bw * e.hpTrailPct, bh);
     }
-    hx.fillStyle = '#ef5350';
+    hx.fillStyle = e.isElite ? '#ffd54a' : '#ef5350';
     hx.fillRect(p.x - bw / 2, p.y, bw * frac, bh);
+    if (e.isElite) {
+      hx.textAlign = 'center';
+      hx.font = 'bold 9px sans-serif';
+      hx.fillStyle = '#ffe082';
+      hx.fillText(e.eliteShields > 0 ? `SHIELD x${e.eliteShields}` : (e.eliteAffix || 'ELITE').toUpperCase(), p.x, p.y - 4);
+    }
   }
 
   // Kylantys tekstai (su lengvu pop-in ir auksiniu kontūru kritiniams/svarbiems pranešimams)

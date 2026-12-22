@@ -782,11 +782,23 @@ function drawBossHUD() {
   if (!b || b.dead) return;
   const bw = Math.min(G.W - 48, 340), bh = 16;
   const bx = (G.W - bw) / 2, by = 68 + (G.safeTop || 0);
+  const frac = clamp(b.hp / b.maxHp, 0, 1);
+  if (b.hpTrailPct === undefined || b.hpTrailPct < frac) b.hpTrailPct = frac;
+  else b.hpTrailPct = Math.max(frac, b.hpTrailPct - 0.010);
+
   hx.fillStyle = 'rgba(0,0,0,0.65)';
   hx.beginPath(); hx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 8); hx.fill();
-  const frac = clamp(b.hp / b.maxHp, 0, 1);
+  if (b.hpTrailPct > frac + 0.006) {
+    hx.fillStyle = 'rgba(255, 235, 160, 0.85)';
+    hx.beginPath(); hx.roundRect(bx, by, bw * b.hpTrailPct, bh, 6); hx.fill();
+  }
   hx.fillStyle = b.phase === 2 ? '#ff1744' : '#ff9100';
   hx.beginPath(); hx.roundRect(bx, by, bw * frac, bh, 6); hx.fill();
+
+  // 50% Phase 2 žymeklis
+  hx.fillStyle = 'rgba(255,255,255,0.85)';
+  hx.fillRect(bx + bw * 0.5 - 1, by - 1, 2, bh + 2);
+
   hx.fillStyle = '#fff'; hx.font = 'bold 11px sans-serif'; hx.textAlign = 'center';
   const pTxt = b.phase === 2 ? '  [PHASE 2]' : '';
   hx.fillText(`${b.def.title}${pTxt}`, G.W / 2, by + bh - 3);

@@ -136,6 +136,15 @@ function firePlayerArrow(x, z, ang) {
   for (let b = 1; b <= burstExtra; b++) {
     G.pendingVolleys.push({ delay: b * 0.085, ang });
   }
+  // Crossbow Double Bolt (Common weapon card)
+  const dbLv = (G.stats && G.stats.crossbowDoubleLv) || 0;
+  if (dbLv > 0) {
+    G.stats.shotCounter = (G.stats.shotCounter || 0) + 1;
+    const every = Math.max(2, 5 - dbLv);
+    if (G.stats.shotCounter % every === 0) {
+      G.pendingVolleys.push({ delay: (burstExtra + 1) * 0.09, ang });
+    }
+  }
 }
 
 const PROJ_TRAIL_COLORS = {
@@ -326,7 +335,16 @@ function damagePlayer(amount, attacker) {
 }
 
 function applyEnemyDamage(e, dmg, isCrit, fxColor) {
-  if (!e || e.dead) return;
+  if (!e || e.dead || e.invuln) return;
+  if (e.eliteShields > 0) {
+    e.eliteShields--;
+    spawnParticles(e.x, 0.85, e.z, 0x40c4ff, 8, 3.6);
+    if (typeof SFX !== 'undefined') SFX.hit();
+    return;
+  }
+  if (isCrit && G.save && G.save.stats) {
+    G.save.stats.maxCrit = Math.max(G.save.stats.maxCrit || 0, Math.round(dmg));
+  }
   e.hp -= dmg;
   e.hitT = 0.14;
   if (typeof triggerEntityHitFlash === 'function') triggerEntityHitFlash(e);
@@ -334,8 +352,16 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
   if (fxColor) spawnParticles(e.x, 0.7, e.z, fxColor, isCrit ? 11 : 4, isCrit ? 4.2 : 3.2);
   if (e.hp <= 0) {
     e.dead = true;
-    G.run.score += e.def.score;
+    // Combo sistema (+10% taškų už stacką ir +1 aukso kas 3-ą combo nužudymą!)
+    G.run.combo = (G.run.combo || 0) + 1;
+    G.run.comboT = 3.2;
+    const comboMul = G.run.combo >= 2 ? (1 + Math.min(1.0, (G.run.combo - 1) * 0.10)) : 1.0;
+    G.run.score += Math.round(e.def.score * comboMul);
     G.run.kills++;
+    if (G.run.combo >= 3 && G.run.combo % 3 === 0) {
+      G.run.goldEarned += 1;
+      G.save.gold += 1;
+    }
     if (G.save && G.save.stats) {
       G.save.stats.kills = (G.save.stats.kills || 0) + 1;
       if (e.isBoss) G.save.stats.bossKills = (G.save.stats.bossKills || 0) + 1;
@@ -345,9 +371,17 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
       spawnShockwaveRing(e.x, e.z, 5.2, 0xffd54f);
       G.shake = Math.max(G.shake, 0.42);
     }
-    const baseCoins = e.isBoss ? 12 : rndi(1, 3);
+    const baseCoins = e.isBoss ? 12 : (e.isElite ? rndi(5, 8) : rndi(1, 3));
     const coinCount = Math.max(1, Math.round(baseCoins * ((G.stats && G.stats.goldMul) || 1.0)));
     spawnCoins(e.x, e.z, coinCount);
+    if (e.isElite) {
+      if (typeof spawnHealthHeart === 'function') spawnHealthHeart(e.x, e.z);
+      if (e.eliteAffix === 'splitter' && typeof spawnMinionAt === 'function') {
+        for (const ox of [-0.65, 0.65]) {
+          spawnMinionAt(e.def.type, clamp(e.x + ox, -ROOM_W / 2 + 1.0, ROOM_W / 2 - 1.0), e.z, { isMiniSplit: true });
+        }
+      }
+    }
     if (G.stats.vampiric > 0) {
       G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.vampiric);
       G.hpFlashT = 0.28;
@@ -557,7 +591,17 @@ function updateBullets(dt) {
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
           const bonusCrit = (typeof hasSynergy === 'function' && hasSynergy('soul_leech') && e.poisonDps > 0) ? 0.15 : 0;
           const isCrit = Math.random() < ((G.stats.critChance || 0) + bonusCrit);
-          let dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
+          const critMul = 1.5 + 0.35 * ((G.stats && G.stats.heavyCritLv) || 0);
+          let dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? critMul : 1);
+          // Bone Shielder priekinio skydo blokas (-50% žalos iš priekio!)
+          if (e.def && e.def.ai === 'shield_advance' && e.faceAng !== undefined) {
+            const blen = Math.hypot(b.vx, b.vz) || 1;
+            const dot = (b.vx / blen) * Math.cos(e.faceAng) + (b.vz / blen) * Math.sin(e.faceAng);
+            if (dot < -0.25) {
+              dmg *= 0.5;
+              spawnParticles(nextX, 0.8, nextZ, 0xcfd8dc, 5, 3.0);
+            }
+          }
           // Chaos Ricochet synergy (+20% DMG per bounce/pierce)
           if (typeof hasSynergy === 'function' && hasSynergy('chaos_ricochet') && b.chaosStacks > 0) {
             dmg *= 1 + 0.20 * b.chaosStacks;

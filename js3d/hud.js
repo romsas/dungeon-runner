@@ -295,6 +295,20 @@ function drawPlayHUD() {
   hx.font = `700 10px ${UI_FONT}`;
   hx.fillText(`${fpsVal} FPS`, fpsX + 29, fpsY + 12.5);
 
+  // Combo skaitiklis (be lėtų Canvas2D emoji!)
+  if (G.run && G.run.combo >= 2) {
+    const cyB = fpsY + 24;
+    hx.fillStyle = 'rgba(255, 111, 0, 0.25)';
+    hx.beginPath(); hx.roundRect(fpsX - 24, cyB, 82, 20, 6); hx.fill();
+    hx.strokeStyle = '#ffd54a';
+    hx.lineWidth = 1.2;
+    hx.beginPath(); hx.roundRect(fpsX - 24, cyB, 82, 20, 6); hx.stroke();
+    hx.textAlign = 'center';
+    hx.fillStyle = '#ffe082';
+    hx.font = `700 10.5px ${UI_FONT}`;
+    hx.fillText(`x${G.run.combo} COMBO`, fpsX + 17, cyB + 13.5);
+  }
+
   // Šiuolaikinis švytintis virtualus jungštikas (Joystick)
   const c = G.stick.active ? { x: G.stick.baseX, y: G.stick.baseY } : stickCenter();
   const baseGrad = hx.createRadialGradient(c.x, c.y, STICK_R * 0.25, c.x, c.y, STICK_R);
@@ -860,18 +874,54 @@ function drawAchievementsOverlay() {
 
   hx.textAlign = 'center';
   hx.fillStyle = '#ffd54a';
-  hx.font = `700 24px ${UI_FONT}`;
-  hx.fillText('🎖️ ACHIEVEMENTS', cx, 44 + top);
-  hx.fillStyle = '#b0bec5';
-  hx.font = `600 12px ${UI_FONT}`;
-  hx.fillText(`🪙 Gold: ${G.save.gold}`, cx, 66 + top);
+  hx.font = `700 22px ${UI_FONT}`;
+  const isStatsTab = G.achTab === 'stats';
+  hx.fillText(isStatsTab ? '📊 LIFETIME STATS' : '🎖️ ACHIEVEMENTS', cx, 40 + top);
+
+  // Skirtukai: ACHIEVEMENTS | STATS
+  const tGap = 8, tw = (listW - tGap) / 2, ty = 54 + top;
+  drawRoundBtn(lx, ty, tw, 26, !isStatsTab ? 'rgba(255, 213, 74, 0.24)' : 'rgba(255,255,255,0.06)', !isStatsTab ? '#ffd54a' : 'rgba(255,255,255,0.16)', '🎖️ ACHIEVEMENTS', 11, !isStatsTab ? '#ffd54a' : '#b0bec5');
+  addUIButton(lx, ty, tw, 26, () => { G.achTab = 'achievements'; });
+  drawRoundBtn(lx + tw + tGap, ty, tw, 26, isStatsTab ? 'rgba(0, 229, 255, 0.22)' : 'rgba(255,255,255,0.06)', isStatsTab ? '#40c4ff' : 'rgba(255,255,255,0.16)', '📊 STATS', 11, isStatsTab ? '#80deea' : '#b0bec5');
+  addUIButton(lx + tw + tGap, ty, tw, 26, () => { G.achTab = 'stats'; });
+
+  if (isStatsTab) {
+    const st = (G.save && G.save.stats) || {};
+    const be = (G.save && G.save.bestEndless) || { room: 0, score: 0 };
+    const rows = [
+      ['💀 Total Kills', String(st.kills || 0)],
+      ['👑 Bosses Defeated', String(st.bossKills || 0)],
+      ['✨ Flawless Rooms', String(st.flawless || 0)],
+      ['🧪 Synergies Unlocked', String(st.synergies || 0)],
+      ['💥 Highest Crit Hit', String(st.maxCrit || 0)],
+      ['♾️ Best Endless Room', be.room ? `Room ${be.room}` : '-'],
+      ['🏹 Weapons Owned', `${(G.save.weapons && G.save.weapons.length) || 1} / ${typeof WEAPONS !== 'undefined' ? WEAPONS.length : 4}`],
+      ['🪙 Current Gold', String(G.save.gold || 0)],
+    ];
+    let sy = 96 + top;
+    for (const [label, val] of rows) {
+      hx.fillStyle = 'rgba(255,255,255,0.06)';
+      hx.beginPath(); hx.roundRect(lx, sy, listW, 44, 10); hx.fill();
+      hx.strokeStyle = 'rgba(255,255,255,0.12)'; hx.lineWidth = 1;
+      hx.beginPath(); hx.roundRect(lx, sy, listW, 44, 10); hx.stroke();
+      hx.textAlign = 'left'; hx.fillStyle = '#cfd8dc'; hx.font = `600 13.5px ${UI_FONT}`;
+      hx.fillText(label, lx + 14, sy + 27);
+      hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = `700 15px ${UI_FONT}`;
+      hx.fillText(val, lx + listW - 14, sy + 27);
+      sy += 52;
+    }
+    const bw = 200, bh = 42;
+    drawRoundBtn(cx - bw / 2, Math.min(G.H - 54, sy + 12), bw, bh, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.28)', '←  BACK', 15);
+    addUIButton(cx - bw / 2, Math.min(G.H - 54, sy + 12), bw, bh, () => { G.mode = 'MENU'; });
+    return;
+  }
 
   const list = (typeof ACHIEVEMENTS !== 'undefined') ? ACHIEVEMENTS : [];
   const claimed = Array.isArray(G.save.claimedAch) ? G.save.claimedAch : [];
-  const availH = G.H - (142 + top);
+  const availH = G.H - (154 + top);
   const gap = 7;
   const rowH = Math.min(54, Math.max(42, Math.floor((availH - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length))));
-  let y = 80 + top;
+  let y = 92 + top;
 
   for (const a of list) {
     const val = Math.min(a.target, a.val());

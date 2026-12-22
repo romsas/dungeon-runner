@@ -203,3 +203,40 @@ function updateCoins(dt) {
     }
   }
 }
+
+/* ---------- 3D Gyvybės širdelės (iškrenta iš Elitinių monstrų!) ---------- */
+function spawnHealthHeart(x, z) {
+  if (!SHARED.heartGeo || !SHARED.heartMat || !G.scene) return;
+  if (!G.hearts3D) G.hearts3D = [];
+  const mesh = new THREE.Mesh(SHARED.heartGeo, SHARED.heartMat);
+  mesh.position.set(x, 0.52, z);
+  G.scene.add(mesh);
+  G.hearts3D.push({ mesh, x, z, age: 0 });
+}
+
+function clearHealthHearts() {
+  if (!G.hearts3D) { G.hearts3D = []; return; }
+  for (const h of G.hearts3D) G.scene.remove(h.mesh);
+  G.hearts3D.length = 0;
+}
+
+function updateHealthHearts(dt) {
+  if (!G.hearts3D || !G.hearts3D.length) return;
+  for (let i = G.hearts3D.length - 1; i >= 0; i--) {
+    const h = G.hearts3D[i];
+    h.age += dt;
+    h.mesh.rotation.y += 3.2 * dt;
+    h.mesh.position.y = 0.52 + Math.sin(h.age * 4.5) * 0.12;
+    const d = Math.hypot(G.playerPos.x - h.x, G.playerPos.z - h.z);
+    if (d < 0.95) {
+      G.scene.remove(h.mesh);
+      G.hearts3D.splice(i, 1);
+      const heal = Math.max(10, Math.round(G.run.maxHp * 0.20));
+      G.run.hp = Math.min(G.run.maxHp, G.run.hp + heal);
+      G.hpFlashT = 0.42;
+      G.hpFlashColor = '#69f0ae';
+      if (typeof spawnFloatingText === 'function') spawnFloatingText(G.playerPos.x, 1.7, G.playerPos.z, `HEAL +${heal} HP`, '#69f0ae', 1.1);
+      if (typeof SFX !== 'undefined' && SFX.card) SFX.card();
+    }
+  }
+}

@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.45';
+const GAME_VERSION = 'v1.46';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -32,7 +32,7 @@ function loadSave() {
     weapon: 'crossbow',
     weapons: ['crossbow'],
     bestEndless: { room: 0, score: 0 },
-    stats: { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+    stats: { kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 },
     claimedAch: [],
   };
   try {
@@ -47,7 +47,7 @@ function loadSave() {
         weapon: parsed.weapon || 'crossbow',
         weapons: (Array.isArray(parsed.weapons) && parsed.weapons.length) ? parsed.weapons : ['crossbow'],
         bestEndless: Object.assign({ room: 0, score: 0 }, parsed.bestEndless || {}),
-        stats: Object.assign({ kills: 0, bossKills: 0, flawless: 0, synergies: 0 }, parsed.stats || {}),
+        stats: Object.assign({ kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 }, parsed.stats || {}),
         claimedAch: Array.isArray(parsed.claimedAch) ? parsed.claimedAch : [],
       };
     }
@@ -74,13 +74,16 @@ const G = {
   muted: false,
   musicMuted: (function () { try { return localStorage.getItem('dr3d_music_muted') === '1'; } catch (e) { return false; } })(),
   shopTab: 'stats',
+  achTab: 'achievements',
   isEndless: false,
   isTreasureRoom: false,
   treasureGroup: null,
+  treasureBeam: null,
   treasureOpened: false,
   isTreasureCardPick: false,
   treasureUsedInRun: false,
   roomTraps: [],
+  hearts3D: [],
   pillarAnimItems: [],
   stormFlashT: 0,
   portalFlashAlpha: 0,
@@ -185,6 +188,9 @@ function resetRun(biomeIndex, isEndless) {
     weaponBoomerang: !!(w && w.boomerang),
     boomRangeLv: 0,
     staffCurveLv: 0,
+    crossbowDoubleLv: 0,
+    heavyCritLv: 0,
+    shotCounter: 0,
     shieldMax: 0,
     shield: 0,
     vampiric: 0,
@@ -216,6 +222,8 @@ function resetRun(biomeIndex, isEndless) {
     reviveUsed: false,
     flawlessCount: 0,
     synergies: [],
+    combo: 0,
+    comboT: 0,
   };
   G.roomTookDamage = false;
   G.pendingDevilDeal = false;
@@ -447,6 +455,11 @@ function initSharedResources() {
   // Reusable floor torch glow & chapter-unique pillar ornament resources
   SHARED.torchPoolGeo = new THREE.PlaneGeometry(3.8, 3.8);
   SHARED.heroSynergyGeo = new THREE.RingGeometry(0.62, 0.78, 28);
+  SHARED.eliteRingGeo = new THREE.RingGeometry(0.56, 0.74, 24);
+  SHARED.eliteRingMat = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+  SHARED.heartGeo = new THREE.OctahedronGeometry(0.26, 1);
+  SHARED.heartMat = new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.2 });
+  SHARED.beamGeo = new THREE.CylinderGeometry(0.55, 0.95, 6.5, 16, 1, true);
   SHARED.pillarOrn = {
     crystalGeo: new THREE.ConeGeometry(0.22, 0.68, 5),
     ringGeo: new THREE.TorusGeometry(0.56, 0.055, 6, 20),
