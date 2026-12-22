@@ -532,8 +532,17 @@ function update(dt) {
 
 let lastTime = performance.now();
 function loop(now) {
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  const rawDt = Math.max(0.0001, (now - lastTime) / 1000);
+  const dt = Math.min(rawDt, 0.05);
   lastTime = now;
+  G.fpsFrames = (G.fpsFrames || 0) + 1;
+  G.fpsAccum = (G.fpsAccum || 0) + rawDt;
+  if (G.fpsAccum >= 0.25) {
+    G.fps = Math.round(G.fpsFrames / G.fpsAccum);
+    G.frameMs = (G.fpsAccum / G.fpsFrames) * 1000;
+    G.fpsFrames = 0;
+    G.fpsAccum = 0;
+  }
   try {
     update(dt);
     if (G.roomFadeAlpha > 0) G.roomFadeAlpha = Math.max(0, G.roomFadeAlpha - dt * 2.8);

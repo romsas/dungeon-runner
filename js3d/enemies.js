@@ -320,7 +320,7 @@ function triggerCurrentWave(room, biome) {
 }
 
 function updateEnemies(dt, t) {
-  updateNavField(G.playerPos.x, G.playerPos.z);
+  if (G.enemies3D.length > 0) updateNavField(G.playerPos.x, G.playerPos.z);
 
   for (let ei = 0; ei < G.enemies3D.length; ei++) {
     const e = G.enemies3D[ei];

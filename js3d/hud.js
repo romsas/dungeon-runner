@@ -262,6 +262,21 @@ function drawPlayHUD() {
     });
   }
 
+  // Kompaktiškas realaus laiko FPS indikatorius dešinėje
+  const fpsVal = G.fps || 60;
+  const fpsCol = fpsVal >= 50 ? '#69f0ae' : (fpsVal >= 30 ? '#ffd54a' : '#ff5252');
+  const fpsY = (IS_DEV ? 90 : 62) + top;
+  const fpsX = G.W - 70;
+  hx.fillStyle = 'rgba(0,0,0,0.48)';
+  hx.beginPath(); hx.roundRect(fpsX, fpsY, 58, 18, 6); hx.fill();
+  hx.strokeStyle = fpsCol;
+  hx.lineWidth = 1;
+  hx.beginPath(); hx.roundRect(fpsX, fpsY, 58, 18, 6); hx.stroke();
+  hx.textAlign = 'center';
+  hx.fillStyle = fpsCol;
+  hx.font = `700 10px ${UI_FONT}`;
+  hx.fillText(`${fpsVal} FPS`, fpsX + 29, fpsY + 12.5);
+
   // Šiuolaikinis švytintis virtualus jungštikas (Joystick)
   const c = G.stick.active ? { x: G.stick.baseX, y: G.stick.baseY } : stickCenter();
   const baseGrad = hx.createRadialGradient(c.x, c.y, STICK_R * 0.25, c.x, c.y, STICK_R);

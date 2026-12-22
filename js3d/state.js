@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.39';
+const GAME_VERSION = 'v1.40';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -88,6 +88,10 @@ const G = {
   synergyBannerT: 0,
   synergyBannerTitle: '',
   synergyBannerSub: '',
+  fps: 60,
+  fpsFrames: 0,
+  fpsAccum: 0,
+  frameMs: 16.7,
   gfxUltra: (function () { try { return localStorage.getItem('dr3d_gfx') !== 'smooth'; } catch (e) { return true; } })(),
   devGodMode: IS_DEV,
   hpTrailPct: 1.0,
