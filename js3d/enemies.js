@@ -213,9 +213,10 @@ function spawnMinionAt(type, x, z) {
     attachContactShadow(e.group, Math.max(0.75, def.r * 2.1));
   }
   // 1 biomas (biomeIdx=0) lieka lengvas; nuo 2 biomo pasikartojantys ir nauji monstrai švelniai stiprėja
-  const hpScale = G.biomeIdx === 0
+  const endlessMul = G.isEndless ? (1 + (G.run.room - 1) * 0.08) : 1.0;
+  const hpScale = (G.biomeIdx === 0
     ? (1 + (G.run.room - 1) * 0.12)
-    : (1 + G.biomeIdx * 0.22 + (G.run.room - 1) * 0.10);
+    : (1 + G.biomeIdx * 0.22 + (G.run.room - 1) * 0.10)) * endlessMul;
   e.x = x; e.z = z;
   e.hp = Math.round(def.hp * hpScale);
   e.maxHp = e.hp;
@@ -253,14 +254,15 @@ function startRoomWaves(room, biome) {
   G.enemies3D = [];
   G.boss = null;
 
-  const isBossRoom = room >= biome.rooms;
+  const isBossRoom = G.isEndless ? (room % 5 === 0) : (room >= biome.rooms);
   if (isBossRoom && typeof spawnBoss3D === 'function') {
     G.wave = 1;
     G.waveTotal = 1;
     const pts = [{ x: 0, z: -ROOM_H / 2 + 4.2, isBoss: true }];
     scheduleWaveMarkers(pts, 1.5, () => {
       if (G.mode !== 'PLAY') return;
-      spawnBoss3D(biome.boss, 1 + G.biomeIdx * 0.35);
+      const bScale = (1 + G.biomeIdx * 0.35) * (G.isEndless ? (1 + (room - 1) * 0.08) : 1.0);
+      spawnBoss3D(biome.boss, bScale);
     });
     return;
   }
@@ -395,34 +397,51 @@ function updateEnemies(dt, t) {
       G.roomCleared = true;
       G.run.score += 50;
       const biome = getCurrentBiome();
-      if (!G.roomTookDamage && !G.isCampfireRoom) {
+      if (!G.roomTookDamage && !G.isCampfireRoom && !G.isTreasureRoom) {
         G.run.flawlessCount = (G.run.flawlessCount || 0) + 1;
+        if (G.save && G.save.stats) {
+          G.save.stats.flawless = (G.save.stats.flawless || 0) + 1;
+        }
         const bonus = 5 + G.biomeIdx * 2;
         G.run.goldEarned += bonus;
         G.save.gold += bonus;
         if (typeof spawnFloatingText === 'function') {
           spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, `✨ FLAWLESS! +${bonus} 🪙`, '#ffd54a', 1.25);
         }
-        if (G.run.room >= 2 && G.run.room < biome.rooms && Math.random() < 0.45) {
+        const canDevil = G.isEndless ? (G.run.room >= 2 && G.run.room % 5 !== 0) : (G.run.room >= 2 && G.run.room < biome.rooms);
+        if (canDevil && Math.random() < 0.45) {
           G.pendingDevilDeal = true;
         }
       }
-      persistSave();
-      if (G.run.room >= biome.rooms) {
-        // Biomas nugalėtas!
-        if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {
-          G.save.unlocked = G.biomeIdx + 2;
-        }
-        const bestKey = biome.id;
-        G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
+      if (G.isEndless) {
+        const be = G.save.bestEndless || { room: 0, score: 0 };
+        G.save.bestEndless = { room: Math.max(be.room || 0, G.run.room), score: Math.max(be.score || 0, G.run.score) };
         persistSave();
-        G.mode = 'VICTORY';
-        G.uiLockUntil = performance.now() + 450;
-        G.uiTouchArmed = false;
-        G.stick.active = false;
-        if (typeof SFX !== 'undefined') SFX.victory();
-      } else {
+        if (G.run.room % 5 === 0) {
+          G.biomeIdx = (G.biomeIdx + 1) % BIOMES.length;
+          if (typeof spawnFloatingText === 'function') {
+            spawnFloatingText(0, 2.3, 0, '🌀 NEXT REALM UNLOCKED!', '#80d8ff', 1.3);
+          }
+        }
         setPortalOpen(true);
+      } else {
+        persistSave();
+        if (G.run.room >= biome.rooms) {
+          // Biomas nugalėtas!
+          if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {
+            G.save.unlocked = G.biomeIdx + 2;
+          }
+          const bestKey = biome.id;
+          G.save.best[bestKey] = Math.max(G.save.best[bestKey] || 0, G.run.score);
+          persistSave();
+          G.mode = 'VICTORY';
+          G.uiLockUntil = performance.now() + 450;
+          G.uiTouchArmed = false;
+          G.stick.active = false;
+          if (typeof SFX !== 'undefined') SFX.victory();
+        } else {
+          setPortalOpen(true);
+        }
       }
     }
   }

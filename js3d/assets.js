@@ -65,8 +65,11 @@ const KAYKIT_ALL_WEAPONS = [
 // Visi 18 monstrų + 10 bosų + Herojus priskirti profesionaliems animuotiems CC0 modeliams
 // su tiksliais ginklais (be persidengiančių skydų ar kardų rankose)!
 const KAYKIT_CHAR_MAP = {
-  // Herojus — laiko tik tvarkingą 2H arbaletą priekyje!
-  player_archer:  { key: 'kk_hero_rogue',   scale: 0.62, tint: null,     emissive: null,     keepWeapons: ['2H_Crossbow'] },
+  // Herojus — laiko pasirinktą ginklą (Crossbow / Heavy Bow / Magic Staff / Boomerang)!
+  player_archer:      { key: 'kk_hero_rogue',   scale: 0.62, tint: null,     emissive: null,     keepWeapons: ['2H_Crossbow'] },
+  player_heavy_bow:   { key: 'kk_hero_rogue',   scale: 0.64, tint: 0xffd54a, emissive: 0xffb300, keepWeapons: ['2H_Crossbow'] },
+  player_magic_staff: { key: 'kk_mage',         scale: 0.62, tint: 0x7c4dff, emissive: 0x00e5ff, keepWeapons: ['2H_Staff'] },
+  player_boomerang:   { key: 'kk_hero_rogue',   scale: 0.62, tint: 0x4dd0e1, emissive: 0x00bcd4, keepWeapons: ['Throwable', 'Knife'] },
   // 18 monstrų
   skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: null,     emissive: null },
   spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x263238, emissive: 0x76ff03 },

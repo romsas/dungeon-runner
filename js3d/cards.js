@@ -249,6 +249,10 @@ function checkNewSynergies() {
     const s = SYNERGIES[i];
     if (!hasSynergy(s.id) && s.check()) {
       G.run.synergies.push(s.id);
+      if (G.save && G.save.stats) {
+        G.save.stats.synergies = (G.save.stats.synergies || 0) + 1;
+        persistSave();
+      }
       G.synergyBannerT = 2.8;
       G.synergyBannerTitle = s.icon + ' ' + s.name.toUpperCase();
       G.synergyBannerSub = 'SYNERGY: ' + s.desc;

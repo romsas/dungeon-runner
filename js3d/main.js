@@ -80,10 +80,10 @@ function syncMenuBossPreview(biome) {
   G.menuPreviewBossId = b.boss;
 }
 
-function startNewRun(biomeIndex) {
+function startNewRun(biomeIndex, isEndless) {
   G.mode = 'PLAY';
   clearMenuBossPreview();
-  resetRun(biomeIndex);
+  resetRun(biomeIndex, isEndless);
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
   enterRoom(1);
@@ -98,7 +98,12 @@ function startNewRun(biomeIndex) {
 
 function triggerGameOver() {
   const biome = getCurrentBiome();
-  G.save.best[biome.id] = Math.max(G.save.best[biome.id] || 0, G.run.score);
+  if (G.isEndless) {
+    const be = G.save.bestEndless || { room: 0, score: 0 };
+    G.save.bestEndless = { room: Math.max(be.room || 0, G.run.room), score: Math.max(be.score || 0, G.run.score) };
+  } else {
+    G.save.best[biome.id] = Math.max(G.save.best[biome.id] || 0, G.run.score);
+  }
   persistSave();
   G.mode = 'GAMEOVER';
   G.uiLockUntil = performance.now() + 450;
@@ -118,6 +123,8 @@ function quitRunToMenu() {
   if (typeof clearCoins === 'function') clearCoins();
   if (typeof clearFX === 'function') clearFX();
   if (typeof clearCampfireProp === 'function') clearCampfireProp();
+  if (typeof clearTreasureProp === 'function') clearTreasureProp();
+  if (typeof clearRoomTraps === 'function') clearRoomTraps();
   if (typeof setPortalOpen === 'function') setPortalOpen(false);
   G.bossBannerT = 0;
   G.mode = 'MENU';
@@ -128,9 +135,17 @@ function enterRoom(roomNum) {
   clearMenuBossPreview();
   G.roomFadeAlpha = 0.85;
   G.run.room = roomNum;
+  if (G.isEndless && roomNum > 1 && roomNum % 5 === 1) {
+    applyBiomeTheme(getCurrentBiome());
+  }
   const biome = getCurrentBiome();
-  const isBossRoom = roomNum >= biome.rooms;
-  const isCampfireRoom = roomNum === Math.floor(biome.rooms / 2);
+  const isBossRoom = G.isEndless ? (roomNum % 5 === 0) : (roomNum >= biome.rooms);
+  const isCampfireRoom = G.isEndless
+    ? ((roomNum % 5 === 3) && (Math.floor(roomNum / 5) % 2 === 0))
+    : (roomNum === Math.floor(biome.rooms / 2));
+  const isTreasureRoom = G.isEndless
+    ? ((roomNum % 5 === 3) && (Math.floor(roomNum / 5) % 2 === 1))
+    : (!isBossRoom && !isCampfireRoom && !G.treasureUsedInRun && roomNum >= 2 && roomNum < biome.rooms - 1 && Math.random() < 0.22);
 
   // Grąžinam žaidėją į apatinę starto zoną + atstatom skydą ir regen
   G.playerPos.x = 0;
@@ -146,16 +161,33 @@ function enterRoom(roomNum) {
   clearCoins();
   clearFX();
   clearCampfireProp();
+  if (typeof clearTreasureProp === 'function') clearTreasureProp();
   setPortalOpen(false);
   G.roomCleared = false;
   G.roomTookDamage = false;
   G.pendingDevilDeal = false;
   G.isCampfireRoom = isCampfireRoom;
   G.campfireUsed = false;
+  G.isTreasureRoom = isTreasureRoom;
+  G.treasureOpened = false;
 
-  G.roomContent = generateRoomContent(roomNum, isBossRoom, isCampfireRoom);
+  G.roomContent = generateRoomContent(roomNum, isBossRoom, isCampfireRoom || isTreasureRoom);
   buildRoomMeshes(G.roomContent);
   rebuildNavGrid();
+
+  if (isTreasureRoom) {
+    for (const e of G.enemies3D) disposeEnemyMesh(e);
+    G.enemies3D = [];
+    G.treasureUsedInRun = true;
+    if (typeof buildTreasureProp === 'function') buildTreasureProp();
+    G.roomCleared = true;
+    setPortalOpen(true);
+    G.mode = 'PLAY';
+    if (typeof spawnFloatingText === 'function') {
+      spawnFloatingText(0, 1.8, -1.5, '💎 TREASURE CHAMBER!', '#ffd54a', 1.2);
+    }
+    return;
+  }
 
   if (isCampfireRoom) {
     for (const e of G.enemies3D) disposeEnemyMesh(e);
@@ -170,15 +202,18 @@ function enterRoom(roomNum) {
     return;
   }
 
+  if (!isBossRoom && typeof buildRoomTraps === 'function') buildRoomTraps();
+
   G.mode = 'PLAY';
   startRoomWaves(roomNum, biome);
 }
 
 function proceedPortalToCardsOrNext() {
-  // Po kiekvieno kambario (išskyrus prieš pat Campfire) duodam pasirinkti kortelę
+  // Po kiekvieno kambario (išskyrus prieš pat Campfire/Treasure) duodam pasirinkti kortelę
   const biome = getCurrentBiome();
   const nextR = G.run.room + 1;
-  if (nextR !== Math.floor(biome.rooms / 2) && typeof rollOfferCards === 'function') {
+  const skipCard = G.isEndless ? (nextR % 5 === 3) : (nextR === Math.floor(biome.rooms / 2));
+  if (!skipCard && typeof rollOfferCards === 'function') {
     rollOfferCards();
     G.mode = 'CARDS';
     G.uiLockUntil = performance.now() + 450;
@@ -202,6 +237,11 @@ function onEnterPortal() {
     enterRoom(G.run.room + 1);
     return;
   }
+  if (G.isTreasureRoom) {
+    G.isTreasureRoom = false;
+    enterRoom(G.run.room + 1);
+    return;
+  }
   if (G.pendingDevilDeal && typeof rollDevilOffer === 'function') {
     G.pendingDevilDeal = false;
     rollDevilOffer();
@@ -216,6 +256,11 @@ function onEnterPortal() {
 function advanceAfterCard() {
   if (G.isStartCardPick) {
     G.isStartCardPick = false;
+    G.mode = 'PLAY';
+    return;
+  }
+  if (G.isTreasureCardPick) {
+    G.isTreasureCardPick = false;
     G.mode = 'PLAY';
     return;
   }
@@ -417,6 +462,29 @@ function update(dt) {
     updateBullets(effDt);
     updateCoins(effDt);
     updatePortal(effDt, t);
+    if (typeof updateRoomTraps === 'function') updateRoomTraps(effDt);
+    if (G.isTreasureRoom && G.treasureGroup) {
+      if (G.treasureGroup.userData.ring) {
+        G.treasureGroup.userData.ring.scale.setScalar(1 + Math.sin(t * 4.2) * 0.08);
+      }
+      if (Math.random() < effDt * 5) {
+        spawnParticles(rnd(-0.4, 0.4), 0.7, -1.5 + rnd(-0.4, 0.4), 0xffd54a, 1, 1.4);
+      }
+      if (!G.treasureOpened && Math.hypot(G.playerPos.x, G.playerPos.z - (-1.5)) < 1.85) {
+        G.treasureOpened = true;
+        G.stick.active = false;
+        spawnCoins(0, -1.5, 14);
+        if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(0, -1.5, 4.0, 0xffd54a);
+        if (typeof SFX !== 'undefined') SFX.victory();
+        if (typeof rollOfferCards === 'function') {
+          G.isTreasureCardPick = true;
+          rollOfferCards('rare');
+          G.mode = 'CARDS';
+          G.uiLockUntil = performance.now() + 400;
+          G.uiTouchArmed = false;
+        }
+      }
+    }
     if (G.isCampfireRoom && G.campfireGroup) {
       if (Math.random() < effDt * 7) {
         spawnParticles(rnd(-0.25, 0.25), 0.6, -1.5 + rnd(-0.25, 0.25), 0xff9100, 1, 1.5);

@@ -405,16 +405,24 @@ function updatePlayer(dt, t) {
     if (hasShield) sr.rotation.z = t * 2.2;
   }
 
-  // Jei užsikrovė KayKit CC0 Rogue Hooded .glb su tikromis animacijomis ir 2H_Crossbow — perjungiam į jį prieš proceduralinį rig'ą!
-  if (!G.player3D.userData.kkHero && typeof cloneAnimatedCharacter === 'function') {
-    const kk = cloneAnimatedCharacter('player_archer');
+  // Jei užsikrovė KayKit CC0 .glb modelis su tikromis animacijomis — perjungiam pagal pasirinktą ginklą!
+  const wantKey = (typeof getEquippedWeapon === 'function') ? getEquippedWeapon().charKey : 'player_archer';
+  if (G.player3D.userData.kkHeroKey !== wantKey && typeof cloneAnimatedCharacter === 'function') {
+    const kk = cloneAnimatedCharacter(wantKey) || cloneAnimatedCharacter('player_archer');
     if (kk) {
+      if (G.player3D.userData.kkHero && G.player3D.userData.kkHero.root) {
+        const oldRoot = G.player3D.userData.kkHero.root;
+        G.player3D.remove(oldRoot);
+        const oldMats = oldRoot.userData && oldRoot.userData._clonedMats;
+        if (oldMats) for (const om of oldMats) if (om && typeof om.dispose === 'function') om.dispose();
+      }
       for (const ch of G.player3D.children) {
         if (!ch.isLight && !ch.userData.keepOnHeroSwap) ch.visible = false;
       }
       kk.root.position.y = -anim.baseY;
       G.player3D.add(kk.root);
       G.player3D.userData.kkHero = kk;
+      G.player3D.userData.kkHeroKey = wantKey;
       G.player3D.userData.kkLastShoot = -10;
     }
   }

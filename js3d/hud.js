@@ -121,6 +121,8 @@ function drawHUD() {
     if (typeof drawCampfireOverlay === 'function') drawCampfireOverlay();
   } else if (G.mode === 'LEADERBOARD') {
     if (typeof drawLeaderboardOverlay === 'function') drawLeaderboardOverlay();
+  } else if (G.mode === 'ACHIEVEMENTS') {
+    drawAchievementsOverlay();
   } else if (G.mode === 'GAMEOVER') {
     drawEndOverlay(false);
   } else if (G.mode === 'VICTORY') {
@@ -196,7 +198,9 @@ function drawPlayHUD() {
   hx.textAlign = 'left'; hx.font = `700 12.5px ${UI_FONT}`;
   hx.fillStyle = 'rgba(0,0,0,0.6)';
   const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  const chTxt = `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`;
+  const chTxt = G.isEndless
+    ? `♾️ ENDLESS • ${biome.icon} R${G.run.room}${waveTxt}`
+    : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`;
   hx.fillText(chTxt, 15, 55.5 + top);
   hx.fillStyle = '#e0e8f0';
   hx.fillText(chTxt, 14, 54 + top);
@@ -343,9 +347,24 @@ function drawMenuOverlay() {
     cLabel, 11);
   addUIButton(12, 10 + top, 118, 28, () => { if (typeof promptCloudAccount === 'function') promptCloudAccount(); });
 
-  const lbX = IS_DEV ? G.W - 170 : G.W - 84;
-  drawRoundBtn(lbX, 10 + top, 72, 28, 'rgba(255, 213, 74, 0.16)', '#ffd54a', '🏆 Top', 12, '#ffd54a');
-  addUIButton(lbX, 10 + top, 72, 28, () => { if (typeof openLeaderboard === 'function') openLeaderboard(); });
+  const lbX = IS_DEV ? G.W - 170 : G.W - 82;
+  drawRoundBtn(lbX, 10 + top, 70, 28, 'rgba(255, 213, 74, 0.16)', '#ffd54a', '🏆 Top', 11.5, '#ffd54a');
+  addUIButton(lbX, 10 + top, 70, 28, () => { if (typeof openLeaderboard === 'function') openLeaderboard(); });
+
+  const achX = lbX - 48;
+  const achReady = (typeof countClaimableAchievements === 'function') ? countClaimableAchievements() : 0;
+  drawRoundBtn(achX, 10 + top, 42, 28, achReady > 0 ? 'rgba(255, 193, 7, 0.28)' : 'rgba(255,255,255,0.1)', achReady > 0 ? '#ffd54a' : 'rgba(255,255,255,0.22)', '🎖️', 13);
+  if (achReady > 0) {
+    hx.fillStyle = '#ff5252';
+    hx.beginPath(); hx.arc(achX + 38, 13 + top, 6.5, 0, Math.PI * 2); hx.fill();
+    hx.fillStyle = '#fff'; hx.font = 'bold 8.5px sans-serif'; hx.textAlign = 'center';
+    hx.fillText(String(achReady), achX + 38, 16 + top);
+  }
+  addUIButton(achX, 10 + top, 42, 28, () => {
+    G.mode = 'ACHIEVEMENTS';
+    G.uiLockUntil = performance.now() + 200;
+    G.uiTouchArmed = false;
+  });
 
   // DEV GOD jungiklis meniu viršuje dešinėje — rodomas tik su ?dev=1
   if (IS_DEV) {
@@ -428,73 +447,114 @@ function drawMenuOverlay() {
   }
   y += 18;
 
-  // PLAY mygtukas (palaukia kol užsikraus 3D modeliai, kad nebūtų „persivertimo“ kovos viduryje!)
+  // PLAY + ENDLESS mygtukai
   const assetsReady = (typeof ASSETS === 'undefined') || ASSETS.ready;
-  const playW = Math.min(cardW, 250), playH = 48;
-  const playLabel = !assetsReady
-    ? `⏳ LOADING 3D (${ASSETS.done}/${ASSETS.total})`
-    : (unlocked ? `▶  PLAY CHAPTER ${G.biomeIdx + 1}` : '🔒  LOCKED');
-  drawRoundBtn(
-    cx - playW / 2, y, playW, playH,
-    (!assetsReady) ? '#283593' : (unlocked ? '#43a047' : '#37474f'),
-    (!assetsReady) ? '#7986cb' : (unlocked ? '#a5d6a7' : '#546e7a'),
-    playLabel,
-    !assetsReady ? 14 : 16
-  );
-  if (unlocked && assetsReady) {
-    addUIButton(cx - playW / 2, y, playW, playH, () => startNewRun(G.biomeIdx));
+  const playH = 48;
+  if (!assetsReady) {
+    const playW = Math.min(cardW, 250);
+    drawRoundBtn(cx - playW / 2, y, playW, playH, '#283593', '#7986cb', `⏳ LOADING 3D (${ASSETS.done}/${ASSETS.total})`, 14);
+  } else {
+    const gapP = 10;
+    const wMain = Math.min(cardW - 122, 210);
+    const wEnd = Math.min(118, cardW - wMain - gapP);
+    const sxP = cx - (wMain + gapP + wEnd) / 2;
+    drawRoundBtn(
+      sxP, y, wMain, playH,
+      unlocked ? '#43a047' : '#37474f',
+      unlocked ? '#a5d6a7' : '#546e7a',
+      unlocked ? `▶  PLAY CH.${G.biomeIdx + 1}` : '🔒  LOCKED',
+      15.5
+    );
+    if (unlocked) addUIButton(sxP, y, wMain, playH, () => startNewRun(G.biomeIdx, false));
+
+    const bestEnd = (G.save.bestEndless && G.save.bestEndless.room) || 0;
+    drawRoundBtn(
+      sxP + wMain + gapP, y, wEnd, playH,
+      'rgba(103, 58, 183, 0.85)', '#b388ff',
+      bestEnd > 0 ? `♾️ R${bestEnd}` : '♾️ ENDLESS',
+      13.5
+    );
+    addUIButton(sxP + wMain + gapP, y, wEnd, playH, () => startNewRun(G.biomeIdx, true));
   }
   y += playH + 22;
 
-  // Aukso parduotuvė (Meta-progresas: STATS / TALENTS kortelės)
-  const tabGap = 8;
-  const tabW = (cardW - tabGap) / 2;
+  // Aukso parduotuvė (Meta-progresas: STATS / TALENTS / WEAPONS)
+  const tabGap = 6;
+  const tabW = (cardW - tabGap * 2) / 3;
   const tabH = 26;
-  const isTalents = G.shopTab === 'talents';
-  drawRoundBtn(
-    cx - cardW / 2, y, tabW, tabH,
-    !isTalents ? 'rgba(255, 213, 74, 0.24)' : 'rgba(255,255,255,0.06)',
-    !isTalents ? '#ffd54a' : 'rgba(255,255,255,0.16)',
-    '⚔️ STATS', 11.5, !isTalents ? '#ffd54a' : '#b0bec5'
-  );
-  addUIButton(cx - cardW / 2, y, tabW, tabH, () => { G.shopTab = 'stats'; });
-
-  drawRoundBtn(
-    cx - cardW / 2 + tabW + tabGap, y, tabW, tabH,
-    isTalents ? 'rgba(179, 136, 255, 0.26)' : 'rgba(255,255,255,0.06)',
-    isTalents ? '#b388ff' : 'rgba(255,255,255,0.16)',
-    '✨ TALENTS', 11.5, isTalents ? '#e1bee7' : '#b0bec5'
-  );
-  addUIButton(cx - cardW / 2 + tabW + tabGap, y, tabW, tabH, () => { G.shopTab = 'talents'; });
+  const curTab = G.shopTab || 'stats';
+  const tabs = [
+    { key: 'stats',   label: '⚔️ STATS',   bg: 'rgba(255, 213, 74, 0.24)', col: '#ffd54a' },
+    { key: 'talents', label: '✨ TALENTS', bg: 'rgba(179, 136, 255, 0.26)', col: '#e1bee7' },
+    { key: 'weapons', label: '🏹 WEAPONS', bg: 'rgba(0, 229, 255, 0.22)', col: '#80deea' },
+  ];
+  for (let ti = 0; ti < tabs.length; ti++) {
+    const tb = tabs[ti];
+    const active = curTab === tb.key;
+    const tx = cx - cardW / 2 + ti * (tabW + tabGap);
+    drawRoundBtn(tx, y, tabW, tabH, active ? tb.bg : 'rgba(255,255,255,0.06)', active ? tb.col : 'rgba(255,255,255,0.16)', tb.label, 10.5, active ? tb.col : '#b0bec5');
+    addUIButton(tx, y, tabW, tabH, () => { G.shopTab = tb.key; });
+  }
   y += tabH + 8;
 
-  const shopList = (isTalents && typeof META_TALENTS !== 'undefined') ? META_TALENTS : META_SHOP;
   const colW = (cardW - 10) / 2;
   const shopH = 56;
-  for (let i = 0; i < shopList.length; i++) {
-    const item = shopList[i];
-    const lv = G.save.meta[item.key] || 0;
-    const cost = getMetaCost(item);
-    const canBuy = lv < item.maxLv && G.save.gold >= cost;
-    const sx = cx - cardW / 2 + (i % 2) * (colW + 10);
-    const sy = y + Math.floor(i / 2) * (shopH + 8);
+  if (curTab === 'weapons' && typeof WEAPONS !== 'undefined') {
+    const ownedList = Array.isArray(G.save.weapons) ? G.save.weapons : ['crossbow'];
+    const eqId = G.save.weapon || 'crossbow';
+    for (let i = 0; i < WEAPONS.length; i++) {
+      const w = WEAPONS[i];
+      const owned = ownedList.indexOf(w.id) !== -1;
+      const equipped = eqId === w.id;
+      const canBuy = !owned && G.save.gold >= w.cost;
+      const sx = cx - cardW / 2 + (i % 2) * (colW + 10);
+      const sy = y + Math.floor(i / 2) * (shopH + 8);
 
-    hx.fillStyle = canBuy ? 'rgba(255, 213, 74, 0.14)' : 'rgba(255,255,255,0.05)';
-    hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.fill();
-    hx.strokeStyle = canBuy ? '#ffd54a' : 'rgba(255,255,255,0.12)'; hx.lineWidth = 1.5;
-    hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.stroke();
+      hx.fillStyle = equipped ? 'rgba(0, 229, 255, 0.18)' : (owned ? 'rgba(255,255,255,0.09)' : (canBuy ? 'rgba(255, 213, 74, 0.14)' : 'rgba(255,255,255,0.04)'));
+      hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.fill();
+      hx.strokeStyle = equipped ? '#40c4ff' : (canBuy ? '#ffd54a' : 'rgba(255,255,255,0.14)'); hx.lineWidth = equipped ? 2 : 1.5;
+      hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.stroke();
 
-    hx.textAlign = 'left'; hx.fillStyle = '#fff'; hx.font = 'bold 12px sans-serif';
-    hx.fillText(`${item.icon} ${item.name} Lv.${lv}`, sx + 10, sy + 22);
-    hx.fillStyle = '#90a4ae'; hx.font = '11px sans-serif';
-    hx.fillText(item.desc, sx + 10, sy + 42);
+      hx.textAlign = 'left'; hx.fillStyle = '#fff'; hx.font = 'bold 12px sans-serif';
+      hx.fillText(`${w.icon} ${w.name}`, sx + 10, sy + 21);
+      hx.fillStyle = '#90a4ae'; hx.font = '10px sans-serif';
+      hx.fillText(w.desc, sx + 10, sy + 41);
 
-    hx.textAlign = 'right'; hx.font = 'bold 12px sans-serif';
-    hx.fillStyle = lv >= item.maxLv ? '#66bb6a' : (canBuy ? '#ffd54a' : '#78909c');
-    hx.fillText(lv >= item.maxLv ? 'MAX' : `${cost} 🪙`, sx + colW - 10, sy + 42);
+      hx.textAlign = 'right'; hx.font = 'bold 10.5px sans-serif';
+      hx.fillStyle = equipped ? '#40c4ff' : (owned ? '#a5d6a7' : (canBuy ? '#ffd54a' : '#78909c'));
+      hx.fillText(equipped ? 'ON' : (owned ? 'EQUIP' : `${w.cost}🪙`), sx + colW - 8, sy + 21);
 
-    if (canBuy) {
-      addUIButton(sx, sy, colW, shopH, () => buyMetaUpgrade(item.key));
+      if (owned || canBuy) {
+        addUIButton(sx, sy, colW, shopH, () => buyOrEquipWeapon(w.id));
+      }
+    }
+  } else {
+    const shopList = (curTab === 'talents' && typeof META_TALENTS !== 'undefined') ? META_TALENTS : META_SHOP;
+    for (let i = 0; i < shopList.length; i++) {
+      const item = shopList[i];
+      const lv = G.save.meta[item.key] || 0;
+      const cost = getMetaCost(item);
+      const canBuy = lv < item.maxLv && G.save.gold >= cost;
+      const sx = cx - cardW / 2 + (i % 2) * (colW + 10);
+      const sy = y + Math.floor(i / 2) * (shopH + 8);
+
+      hx.fillStyle = canBuy ? 'rgba(255, 213, 74, 0.14)' : 'rgba(255,255,255,0.05)';
+      hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.fill();
+      hx.strokeStyle = canBuy ? '#ffd54a' : 'rgba(255,255,255,0.12)'; hx.lineWidth = 1.5;
+      hx.beginPath(); hx.roundRect(sx, sy, colW, shopH, 10); hx.stroke();
+
+      hx.textAlign = 'left'; hx.fillStyle = '#fff'; hx.font = 'bold 12px sans-serif';
+      hx.fillText(`${item.icon} ${item.name} Lv.${lv}`, sx + 10, sy + 22);
+      hx.fillStyle = '#90a4ae'; hx.font = '11px sans-serif';
+      hx.fillText(item.desc, sx + 10, sy + 42);
+
+      hx.textAlign = 'right'; hx.font = 'bold 12px sans-serif';
+      hx.fillStyle = lv >= item.maxLv ? '#66bb6a' : (canBuy ? '#ffd54a' : '#78909c');
+      hx.fillText(lv >= item.maxLv ? 'MAX' : `${cost} 🪙`, sx + colW - 10, sy + 42);
+
+      if (canBuy) {
+        addUIButton(sx, sy, colW, shopH, () => buyMetaUpgrade(item.key));
+      }
     }
   }
 
@@ -613,7 +673,10 @@ function drawPauseOverlay() {
 
   hx.fillStyle = '#b0bec5';
   hx.font = `600 13px ${UI_FONT}`;
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, y);
+  hx.fillText(
+    G.isEndless ? `♾️ ENDLESS  •  ${biome.icon} ${biome.name}  •  Room ${G.run.room}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`,
+    cx, y
+  );
   y += 18;
 
   if (G.run.flawlessCount > 0) {
@@ -753,6 +816,76 @@ function drawPauseOverlay() {
   });
 }
 
+function drawAchievementsOverlay() {
+  hx.fillStyle = 'rgba(8, 11, 24, 0.94)';
+  hx.fillRect(0, 0, G.W, G.H);
+
+  const top = G.safeTop || 0;
+  const cx = G.W / 2;
+  const listW = Math.min(G.W - 24, 380);
+  const lx = cx - listW / 2;
+
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffd54a';
+  hx.font = `700 24px ${UI_FONT}`;
+  hx.fillText('🎖️ ACHIEVEMENTS', cx, 44 + top);
+  hx.fillStyle = '#b0bec5';
+  hx.font = `600 12px ${UI_FONT}`;
+  hx.fillText(`🪙 Gold: ${G.save.gold}`, cx, 66 + top);
+
+  const list = (typeof ACHIEVEMENTS !== 'undefined') ? ACHIEVEMENTS : [];
+  const claimed = Array.isArray(G.save.claimedAch) ? G.save.claimedAch : [];
+  const availH = G.H - (142 + top);
+  const gap = 7;
+  const rowH = Math.min(54, Math.max(42, Math.floor((availH - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length))));
+  let y = 80 + top;
+
+  for (const a of list) {
+    const val = Math.min(a.target, a.val());
+    const done = val >= a.target;
+    const isClaimed = claimed.indexOf(a.id) !== -1;
+    const pct = clamp(val / Math.max(1, a.target), 0, 1);
+
+    hx.fillStyle = isClaimed ? 'rgba(67, 160, 71, 0.14)' : (done ? 'rgba(255, 193, 7, 0.16)' : 'rgba(255,255,255,0.05)');
+    hx.beginPath(); hx.roundRect(lx, y, listW, rowH, 10); hx.fill();
+    hx.strokeStyle = isClaimed ? 'rgba(129, 199, 132, 0.4)' : (done ? '#ffd54a' : 'rgba(255,255,255,0.12)');
+    hx.lineWidth = 1.5;
+    hx.beginPath(); hx.roundRect(lx, y, listW, rowH, 10); hx.stroke();
+
+    hx.textAlign = 'left';
+    hx.fillStyle = '#fff';
+    hx.font = `700 12px ${UI_FONT}`;
+    hx.fillText(`${a.icon} ${a.name}`, lx + 10, y + 17);
+    hx.fillStyle = '#90a4ae';
+    hx.font = '10px sans-serif';
+    hx.fillText(`${a.desc} (${val}/${a.target})`, lx + 10, y + 31);
+
+    const barW = listW - 110;
+    const barY = y + rowH - 8;
+    hx.fillStyle = 'rgba(0,0,0,0.4)';
+    hx.beginPath(); hx.roundRect(lx + 10, barY, barW, 4, 2); hx.fill();
+    hx.fillStyle = isClaimed ? '#66bb6a' : (done ? '#ffd54a' : '#40c4ff');
+    hx.beginPath(); hx.roundRect(lx + 10, barY, barW * pct, 4, 2); hx.fill();
+
+    const rx = lx + listW - 88, ry = y + (rowH - 26) / 2;
+    if (isClaimed) {
+      hx.textAlign = 'center'; hx.fillStyle = '#66bb6a'; hx.font = `700 12px ${UI_FONT}`;
+      hx.fillText('✓ DONE', rx + 40, ry + 17);
+    } else if (done) {
+      drawRoundBtn(rx, ry, 80, 26, '#f9a825', '#fff59d', `+${a.reward} 🪙`, 11.5, '#1a1a1a');
+      addUIButton(rx, ry, 80, 26, () => claimAchievement(a.id));
+    } else {
+      hx.textAlign = 'center'; hx.fillStyle = '#78909c'; hx.font = `700 11px ${UI_FONT}`;
+      hx.fillText(`+${a.reward} 🪙`, rx + 40, ry + 17);
+    }
+    y += rowH + gap;
+  }
+
+  const bw = 200, bh = 42;
+  drawRoundBtn(cx - bw / 2, Math.min(G.H - 54, y + 8), bw, bh, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.28)', '←  BACK', 15);
+  addUIButton(cx - bw / 2, Math.min(G.H - 54, y + 8), bw, bh, () => { G.mode = 'MENU'; });
+}
+
 function drawEndOverlay(victory) {
   hx.fillStyle = 'rgba(10, 12, 24, 0.85)';
   hx.fillRect(0, 0, G.W, G.H);
@@ -762,22 +895,28 @@ function drawEndOverlay(victory) {
   hx.textAlign = 'center';
   hx.fillStyle = victory ? '#ffd54a' : '#ef5350';
   hx.font = 'bold 34px sans-serif';
-  hx.fillText(victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER', cx, cy - 50);
+  hx.fillText(G.isEndless ? '♾️ ENDLESS OVER' : (victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER'), cx, cy - 50);
 
   hx.fillStyle = '#eceff1'; hx.font = 'bold 16px sans-serif';
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 10);
+  hx.fillText(
+    G.isEndless ? `Reached Room ${G.run.room}  •  ${biome.icon} ${biome.name}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`,
+    cx, cy - 10
+  );
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 18px sans-serif';
   hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 24);
   hx.fillStyle = '#90a4ae'; hx.font = '14px sans-serif';
-  hx.fillText(`Kills: ${G.run.kills}   •   Best: ★ ${G.save.best[biome.id] || G.run.score}`, cx, cy + 52);
+  const bestStr = G.isEndless
+    ? `Best Room: ${(G.save.bestEndless && G.save.bestEndless.room) || G.run.room}`
+    : `Best: ★ ${G.save.best[biome.id] || G.run.score}`;
+  hx.fillText(`Kills: ${G.run.kills}   •   ${bestStr}`, cx, cy + 52);
 
   const bw = 220, bh = 48;
-  if (victory && G.biomeIdx + 1 < BIOMES.length) {
+  if (!G.isEndless && victory && G.biomeIdx + 1 < BIOMES.length) {
     drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#43a047', '#a5d6a7', '➡  NEXT CHAPTER', 17);
-    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx + 1));
+    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx + 1, false));
   } else {
     drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#3949ab', '#9fa8da', '🔄  PLAY AGAIN', 17);
-    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx));
+    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx, G.isEndless));
   }
 
   drawRoundBtn(cx - bw / 2, cy + 140, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', '🏠  MAIN MENU', 15);

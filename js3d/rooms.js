@@ -728,6 +728,128 @@ function clearCampfireProp() {
   G.campfireGroup = null;
 }
 
+/* ---------- Lobių kambario auksinė skrynia ---------- */
+function buildTreasureProp() {
+  clearTreasureProp();
+  const g = new THREE.Group();
+  const ownGeos = [];
+  const ownMats = [];
+  let addedChest = false;
+  if (typeof cloneDungeonProp === 'function') {
+    const chest = cloneDungeonProp('chest_gold');
+    if (chest) {
+      chest.scale.setScalar(0.95);
+      g.add(chest);
+      addedChest = true;
+    }
+  }
+  if (!addedChest) {
+    const boxGeo = new THREE.BoxGeometry(1.15, 0.75, 0.8);
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0xffb300, metalness: 0.75, roughness: 0.25 });
+    ownGeos.push(boxGeo);
+    ownMats.push(boxMat);
+    const box = new THREE.Mesh(boxGeo, boxMat);
+    box.position.y = 0.38;
+    box.castShadow = true;
+    g.add(box);
+  }
+  const ringGeo = new THREE.RingGeometry(1.0, 1.25, 28);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+  ownGeos.push(ringGeo);
+  ownMats.push(ringMat);
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  g.add(ring);
+  const light = new THREE.PointLight(0xffd54a, 2.4, 9.5);
+  light.position.set(0, 1.4, 0);
+  g.add(light);
+  g.userData._ownGeos = ownGeos;
+  g.userData._ownMats = ownMats;
+  g.userData.ring = ring;
+  g.position.set(0, 0, -1.5);
+  G.scene.add(g);
+  G.treasureGroup = g;
+}
+
+function clearTreasureProp() {
+  if (!G.treasureGroup) return;
+  G.scene.remove(G.treasureGroup);
+  const geos = G.treasureGroup.userData && G.treasureGroup.userData._ownGeos;
+  if (geos) for (const geo of geos) geo.dispose();
+  const mats = G.treasureGroup.userData && G.treasureGroup.userData._ownMats;
+  if (mats) for (const mat of mats) mat.dispose();
+  G.treasureGroup = null;
+}
+
+/* ---------- Grindų spyglių spąstai (naudoja SHARED GPU resursus!) ---------- */
+function clearRoomTraps() {
+  if (!G.roomTraps) { G.roomTraps = []; return; }
+  for (const tr of G.roomTraps) {
+    if (tr.group) G.scene.remove(tr.group);
+  }
+  G.roomTraps = [];
+}
+
+function buildRoomTraps() {
+  clearRoomTraps();
+  if (!SHARED.trapPlateGeo || !SHARED.trapSpikeGeo) return;
+  if (G.biomeIdx < 1 && !G.isEndless) return;
+  const count = clamp(2 + Math.floor(G.biomeIdx / 3), 2, 4);
+  const placed = [];
+  for (let i = 0; i < count; i++) {
+    for (let tries = 0; tries < 28; tries++) {
+      const x = rnd(-ROOM_W / 2 + 1.8, ROOM_W / 2 - 1.8);
+      const z = rnd(-ROOM_H / 2 + 2.8, 2.4);
+      if (pointHitsObstacle(x, z, 1.15)) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 2.8)) continue;
+      placed.push({ x, z });
+      const grp = new THREE.Group();
+      grp.position.set(x, 0.03, z);
+      const plate = new THREE.Mesh(SHARED.trapPlateGeo, SHARED.trapIdleMat);
+      plate.receiveShadow = true;
+      grp.add(plate);
+      const spikes = new THREE.Group();
+      for (const sx of [-0.3, 0.3]) {
+        for (const sz of [-0.3, 0.3]) {
+          const sp = new THREE.Mesh(SHARED.trapSpikeGeo, SHARED.trapSpikeMat);
+          sp.position.set(sx, 0, sz);
+          spikes.add(sp);
+        }
+      }
+      spikes.visible = false;
+      grp.add(spikes);
+      G.scene.add(grp);
+      G.roomTraps.push({ group: grp, plate, spikes, x, z, timer: rnd(0, 2.8), hitCd: 0 });
+      break;
+    }
+  }
+}
+
+function updateRoomTraps(dt) {
+  if (!G.roomTraps || !G.roomTraps.length) return;
+  for (const tr of G.roomTraps) {
+    tr.timer += dt;
+    if (tr.hitCd > 0) tr.hitCd = Math.max(0, tr.hitCd - dt);
+    const cyc = tr.timer % 2.8;
+    if (cyc < 1.5) {
+      tr.plate.material = SHARED.trapIdleMat;
+      tr.spikes.visible = false;
+    } else if (cyc < 2.0) {
+      tr.plate.material = SHARED.trapWarnMat;
+      tr.spikes.visible = false;
+    } else {
+      tr.plate.material = SHARED.trapWarnMat;
+      tr.spikes.visible = true;
+      tr.spikes.position.y = 0.18;
+      if (tr.hitCd <= 0 && Math.hypot(G.playerPos.x - tr.x, G.playerPos.z - tr.z) < 0.78) {
+        tr.hitCd = 0.7;
+        if (typeof damagePlayer === 'function') damagePlayer(10 + G.biomeIdx * 2, null);
+      }
+    }
+  }
+}
+
 /* ---------- Kliūčių kolizijų pagalbinės ---------- */
 function pointHitsWall(x, z, margin) {
   for (const w of G.roomContent.walls) {
@@ -1002,6 +1124,7 @@ function clearRoomMeshes() {
     if (w.geometry) w.geometry.dispose();
   }
   G.waterMeshes = [];
+  clearRoomTraps();
 }
 
 function buildRoomMeshes(content) {

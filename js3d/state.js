@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.37';
+const GAME_VERSION = 'v1.38';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -24,7 +24,17 @@ const hud = document.getElementById('hud');
 const hx = hud.getContext('2d');
 
 function loadSave() {
-  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 } };
+  const def = {
+    unlocked: 1,
+    gold: 0,
+    best: {},
+    meta: { hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 },
+    weapon: 'crossbow',
+    weapons: ['crossbow'],
+    bestEndless: { room: 0, score: 0 },
+    stats: { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+    claimedAch: [],
+  };
   try {
     const raw = localStorage.getItem('dr3d_save');
     if (raw) {
@@ -34,6 +44,11 @@ function loadSave() {
         gold: parsed.gold || 0,
         best: parsed.best || {},
         meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 }, parsed.meta || {}),
+        weapon: parsed.weapon || 'crossbow',
+        weapons: (Array.isArray(parsed.weapons) && parsed.weapons.length) ? parsed.weapons : ['crossbow'],
+        bestEndless: Object.assign({ room: 0, score: 0 }, parsed.bestEndless || {}),
+        stats: Object.assign({ kills: 0, bossKills: 0, flawless: 0, synergies: 0 }, parsed.stats || {}),
+        claimedAch: Array.isArray(parsed.claimedAch) ? parsed.claimedAch : [],
       };
     }
   } catch (e) {}
@@ -59,6 +74,13 @@ const G = {
   muted: false,
   musicMuted: (function () { try { return localStorage.getItem('dr3d_music_muted') === '1'; } catch (e) { return false; } })(),
   shopTab: 'stats',
+  isEndless: false,
+  isTreasureRoom: false,
+  treasureGroup: null,
+  treasureOpened: false,
+  isTreasureCardPick: false,
+  treasureUsedInRun: false,
+  roomTraps: [],
   roomTookDamage: false,
   pendingDevilDeal: false,
   devilOffer: null,
@@ -128,23 +150,28 @@ function persistSave() {
   if (typeof cloudPushSave === 'function') cloudPushSave();
 }
 
-function resetRun(biomeIndex) {
+function resetRun(biomeIndex, isEndless) {
   if (typeof biomeIndex === 'number') G.biomeIdx = biomeIndex;
+  G.isEndless = !!isEndless;
   const m = G.save.meta;
+  const w = (typeof getEquippedWeapon === 'function') ? getEquippedWeapon() : null;
   const baseHp = Math.round(100 * (1 + m.hp * 0.01));
   G.stats = {
     maxHp: baseHp,
-    dmg: 10 * (1 + m.dmg * 0.01),
-    shootCd: 0.48,
+    dmg: 10 * (1 + m.dmg * 0.01) * (w ? w.dmgMul : 1),
+    shootCd: 0.48 * (w ? w.cdMul : 1),
     moveSpeed: 5.5,
-    arrowSpeed: 14,
-    critChance: m.crit * 0.01,
+    arrowSpeed: 14 * (w ? w.speedMul : 1),
+    critChance: m.crit * 0.01 + (w ? (w.critBonus || 0) : 0),
     multishot: 0,
     burst: 0,
     diagonal: 0,
     bounce: 0,
-    pierce: 0,
+    pierce: w ? (w.pierceBonus || 0) : 0,
     homing: 0,
+    weaponId: w ? w.id : 'crossbow',
+    weaponHoming: !!(w && w.homing),
+    weaponBoomerang: !!(w && w.boomerang),
     shieldMax: 0,
     shield: 0,
     vampiric: 0,
@@ -181,6 +208,10 @@ function resetRun(biomeIndex) {
   G.pendingDevilDeal = false;
   G.devilOffer = null;
   G.isStartCardPick = false;
+  G.isTreasureRoom = false;
+  G.treasureOpened = false;
+  G.isTreasureCardPick = false;
+  G.treasureUsedInRun = false;
   G.synergyBannerT = 0;
   G.playerPos.x = 0;
   G.playerPos.z = ROOM_H / 2 - 3;
@@ -367,6 +398,17 @@ function initSharedResources() {
     shadow_dasher: new THREE.MeshStandardMaterial({ color: 0x212121, emissive: 0xd50000, emissiveIntensity: 0.55, roughness: 0.4 }),
     void_assassin: new THREE.MeshStandardMaterial({ color: 0x311b92, emissive: 0xaa00ff, emissiveIntensity: 0.65, roughness: 0.3 }),
   };
+
+  // Floor Spike Traps & Weapon Projectiles (Staff Orb / Boomerang Disc)
+  SHARED.trapPlateGeo = new THREE.BoxGeometry(1.15, 0.06, 1.15);
+  SHARED.trapSpikeGeo = new THREE.ConeGeometry(0.11, 0.42, 5);
+  SHARED.trapIdleMat = new THREE.MeshStandardMaterial({ color: 0x37474f, roughness: 0.7, metalness: 0.4 });
+  SHARED.trapWarnMat = new THREE.MeshStandardMaterial({ color: 0x880e4f, emissive: 0xff1744, emissiveIntensity: 0.85, roughness: 0.4 });
+  SHARED.trapSpikeMat = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.85, roughness: 0.2 });
+  SHARED.staffProjGeo = new THREE.SphereGeometry(0.18, 10, 10);
+  SHARED.staffProjMat = new THREE.MeshStandardMaterial({ color: 0xe1bee7, emissive: 0xaa00ff, emissiveIntensity: 1.5, roughness: 0.15 });
+  SHARED.boomGeo = new THREE.TorusGeometry(0.26, 0.055, 6, 14);
+  SHARED.boomMat = new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.2 });
 }
 
 function getParticleMat(hex) {

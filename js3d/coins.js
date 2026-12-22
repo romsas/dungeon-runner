@@ -17,6 +17,70 @@ const META_TALENTS = [
   { key: 'greed',     icon: '👑', name: 'Golden Touch',  desc: '+10% Run Gold',      baseCost: 50,  step: 40, maxLv: 5 },
 ];
 
+const WEAPONS = [
+  { id: 'crossbow',    icon: '🏹', name: 'Crossbow',    desc: 'Balanced & fast',          cost: 0,   charKey: 'player_archer',      dmgMul: 1.0,  cdMul: 1.0,  speedMul: 1.0,  critBonus: 0,    pierceBonus: 0, homing: false, boomerang: false },
+  { id: 'heavy_bow',   icon: '🎯', name: 'Heavy Bow',   desc: '+45% DMG, +15% Crit, +1P', cost: 120, charKey: 'player_heavy_bow',   dmgMul: 1.45, cdMul: 1.32, speedMul: 1.18, critBonus: 0.15, pierceBonus: 1, homing: false, boomerang: false },
+  { id: 'magic_staff', icon: '🔮', name: 'Magic Staff', desc: 'Auto-Homing arcane orbs',  cost: 200, charKey: 'player_magic_staff', dmgMul: 0.92, cdMul: 1.05, speedMul: 0.78, critBonus: 0.05, pierceBonus: 0, homing: true,  boomerang: false },
+  { id: 'boomerang',   icon: '🪃', name: 'Boomerang',   desc: 'Pierces & returns to you', cost: 260, charKey: 'player_boomerang',   dmgMul: 0.88, cdMul: 1.12, speedMul: 0.92, critBonus: 0.05, pierceBonus: 8, homing: false, boomerang: true  },
+];
+
+function getEquippedWeapon() {
+  const id = (G.save && G.save.weapon) || 'crossbow';
+  return WEAPONS.find((w) => w.id === id) || WEAPONS[0];
+}
+
+function buyOrEquipWeapon(id) {
+  const w = WEAPONS.find((x) => x.id === id);
+  if (!w) return false;
+  if (!Array.isArray(G.save.weapons)) G.save.weapons = ['crossbow'];
+  if (G.save.weapons.indexOf(id) !== -1) {
+    G.save.weapon = id;
+    persistSave();
+    if (typeof SFX !== 'undefined') SFX.card();
+    return true;
+  }
+  if (G.save.gold < w.cost) return false;
+  G.save.gold -= w.cost;
+  G.save.weapons.push(id);
+  G.save.weapon = id;
+  persistSave();
+  if (typeof SFX !== 'undefined') SFX.victory();
+  return true;
+}
+
+const ACHIEVEMENTS = [
+  { id: 'first_blood', icon: '⚔️', name: 'First Blood',       desc: 'Kill 25 enemies',          target: 25,  reward: 40,  val: () => (G.save.stats && G.save.stats.kills) || 0 },
+  { id: 'slayer_200',  icon: '💀', name: 'Monster Hunter',    desc: 'Kill 200 enemies',         target: 200, reward: 120, val: () => (G.save.stats && G.save.stats.kills) || 0 },
+  { id: 'boss_bane',   icon: '👑', name: 'Boss Slayer',       desc: 'Defeat 3 bosses',          target: 3,   reward: 100, val: () => (G.save.stats && G.save.stats.bossKills) || 0 },
+  { id: 'flawless_5',  icon: '✨', name: 'Untouchable',       desc: 'Clear 5 flawless rooms',   target: 5,   reward: 80,  val: () => (G.save.stats && G.save.stats.flawless) || 0 },
+  { id: 'synergy_1',   icon: '🧪', name: 'Alchemist',         desc: 'Unlock any card synergy',  target: 1,   reward: 75,  val: () => (G.save.stats && G.save.stats.synergies) || 0 },
+  { id: 'arsenal_2',   icon: '🏹', name: 'Arsenal',           desc: 'Own 2 different weapons',  target: 2,   reward: 90,  val: () => (G.save.weapons && G.save.weapons.length) || 1 },
+  { id: 'endless_5',   icon: '♾️', name: 'Endless Survivor',  desc: 'Reach Endless Room 5',     target: 5,   reward: 120, val: () => (G.save.bestEndless && G.save.bestEndless.room) || 0 },
+  { id: 'endless_15',  icon: '🌟', name: 'Eternal Legend',    desc: 'Reach Endless Room 15',    target: 15,  reward: 250, val: () => (G.save.bestEndless && G.save.bestEndless.room) || 0 },
+];
+
+function countClaimableAchievements() {
+  const claimed = Array.isArray(G.save.claimedAch) ? G.save.claimedAch : [];
+  let n = 0;
+  for (const a of ACHIEVEMENTS) {
+    if (claimed.indexOf(a.id) === -1 && a.val() >= a.target) n++;
+  }
+  return n;
+}
+
+function claimAchievement(id) {
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  if (!a) return false;
+  if (!Array.isArray(G.save.claimedAch)) G.save.claimedAch = [];
+  if (G.save.claimedAch.indexOf(id) !== -1) return false;
+  if (a.val() < a.target) return false;
+  G.save.claimedAch.push(id);
+  G.save.gold += a.reward;
+  persistSave();
+  if (typeof SFX !== 'undefined') SFX.victory();
+  return true;
+}
+
 function getMetaCost(item) {
   const lv = G.save.meta[item.key] || 0;
   return item.baseCost + lv * item.step;
