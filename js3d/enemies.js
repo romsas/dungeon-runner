@@ -394,8 +394,20 @@ function updateEnemies(dt, t) {
     } else {
       G.roomCleared = true;
       G.run.score += 50;
-      persistSave();
       const biome = getCurrentBiome();
+      if (!G.roomTookDamage && !G.isCampfireRoom) {
+        G.run.flawlessCount = (G.run.flawlessCount || 0) + 1;
+        const bonus = 5 + G.biomeIdx * 2;
+        G.run.goldEarned += bonus;
+        G.save.gold += bonus;
+        if (typeof spawnFloatingText === 'function') {
+          spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, `✨ FLAWLESS! +${bonus} 🪙`, '#ffd54a', 1.25);
+        }
+        if (G.run.room >= 2 && G.run.room < biome.rooms && Math.random() < 0.45) {
+          G.pendingDevilDeal = true;
+        }
+      }
+      persistSave();
       if (G.run.room >= biome.rooms) {
         // Biomas nugalėtas!
         if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {

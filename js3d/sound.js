@@ -98,21 +98,37 @@ const SFX = (function () {
     } catch (e) { /* ignore */ }
   }
 
-  // Subtle atmospheric dungeon ambient pulse (respects G.muted automatically!)
+  // Dynamic procedural dungeon BGM (biome pitch shift + dramatic faster boss theme)
   let bgmTimer = null;
+  let bgmTick = 0;
   let bgmStep = 0;
   const BGM_NOTES = [110.0, 130.81, 146.83, 164.81, 146.83, 130.81, 98.0, 110.0];
+  const BOSS_NOTES = [110.0, 116.54, 130.81, 116.54, 98.0, 110.0, 146.83, 130.81];
   function startAmbientBgm() {
     if (bgmTimer) return;
     bgmTimer = setInterval(function () {
-      if (typeof G === 'undefined' || !G || G.muted || G.mode !== 'PLAY') return;
-      const f = BGM_NOTES[bgmStep % BGM_NOTES.length];
-      bgmStep++;
-      tone({ freq: f, dur: 0.42, type: 'triangle', vol: 0.045, attack: 0.04 });
-      if (bgmStep % 4 === 0) {
-        tone({ freq: f * 2, dur: 0.28, type: 'sine', vol: 0.025, delay: 0.14, attack: 0.03 });
+      if (typeof G === 'undefined' || !G || G.muted || G.musicMuted || G.mode !== 'PLAY') return;
+      bgmTick++;
+      const inBoss = !!(G.boss && !G.boss.dead);
+      if (inBoss) {
+        const f = BOSS_NOTES[bgmStep % BOSS_NOTES.length];
+        bgmStep++;
+        tone({ freq: f, dur: 0.21, type: 'sawtooth', vol: 0.022, attack: 0.015 });
+        tone({ freq: f * 0.5, dur: 0.22, type: 'triangle', vol: 0.042, attack: 0.02 });
+        if (bgmStep % 2 === 0) {
+          tone({ freq: f * 2, dur: 0.14, type: 'triangle', vol: 0.018, delay: 0.11, attack: 0.01 });
+        }
+      } else {
+        if (bgmTick % 2 !== 0) return;
+        const mul = 1 + ((G.biomeIdx || 0) % 4) * 0.06;
+        const f = BGM_NOTES[bgmStep % BGM_NOTES.length] * mul;
+        bgmStep++;
+        tone({ freq: f, dur: 0.42, type: 'triangle', vol: 0.045, attack: 0.04 });
+        if (bgmStep % 4 === 0) {
+          tone({ freq: f * 2, dur: 0.28, type: 'sine', vol: 0.025, delay: 0.14, attack: 0.03 });
+        }
       }
-    }, 460);
+    }, 240);
   }
 
   return {

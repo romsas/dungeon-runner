@@ -10,13 +10,20 @@ const META_SHOP = [
   { key: 'crit',   icon: '💥', name: 'Base Crit',   desc: '+1% Crit Chance', baseCost: 30, step: 25, maxLv: 25 },
 ];
 
+const META_TALENTS = [
+  { key: 'reroll',    icon: '🎲', name: 'Card Reroll',   desc: '+1 Reroll / Run',    baseCost: 60,  step: 60, maxLv: 3 },
+  { key: 'revive',    icon: '🪽', name: 'Second Chance', desc: 'Revive 1x (50% HP)', baseCost: 220, step: 0,  maxLv: 1 },
+  { key: 'startCard', icon: '🃏', name: 'Head Start',    desc: 'Free Card at Start', baseCost: 180, step: 0,  maxLv: 1 },
+  { key: 'greed',     icon: '👑', name: 'Golden Touch',  desc: '+10% Run Gold',      baseCost: 50,  step: 40, maxLv: 5 },
+];
+
 function getMetaCost(item) {
   const lv = G.save.meta[item.key] || 0;
   return item.baseCost + lv * item.step;
 }
 
 function buyMetaUpgrade(key) {
-  const item = META_SHOP.find((i) => i.key === key);
+  const item = META_SHOP.concat(META_TALENTS).find((i) => i.key === key);
   if (!item) return false;
   const lv = G.save.meta[key] || 0;
   if (lv >= item.maxLv) return false;

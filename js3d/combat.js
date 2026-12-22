@@ -61,6 +61,7 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
     dmgMul: dmgMul != null ? dmgMul : 1.0,
     bouncesLeft: (G.stats && G.stats.bounce) || 0,
     pierceLeft: (G.stats && G.stats.pierce) || 0,
+    chaosStacks: 0,
     hitIds: new Set(),
   });
 }
@@ -216,6 +217,7 @@ function damagePlayer(amount, attacker) {
     return;
   }
   const minHp = G.devGodMode ? 1 : 0;
+  G.roomTookDamage = true;
   G.run.hp = Math.max(minHp, G.run.hp - amount);
   G.invulnT = 0.45;
   G.damageFlash = 1.0;
@@ -256,6 +258,34 @@ function damagePlayer(amount, attacker) {
   }
 
   if (!G.devGodMode && G.run.hp <= 0) {
+    if (!G.run.reviveUsed && G.save.meta && G.save.meta.revive > 0) {
+      G.run.reviveUsed = true;
+      G.run.hp = Math.max(1, Math.round(G.run.maxHp * 0.5));
+      G.invulnT = 2.2;
+      G.hpFlashT = 0.6;
+      G.hpFlashColor = '#ffd54a';
+      G.shake = 0.5;
+      for (let i = G.bullets3D.length - 1; i >= 0; i--) {
+        if (G.bullets3D[i].enemy) {
+          G.scene.remove(G.bullets3D[i].mesh);
+          G.bullets3D.splice(i, 1);
+        }
+      }
+      for (const e of G.enemies3D) {
+        if (e.dead || e.isBoss) continue;
+        const dx = e.x - G.playerPos.x, dz = e.z - G.playerPos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        e.x = clamp(e.x + (dx / d) * 3.2, -ROOM_W / 2 + 0.8, ROOM_W / 2 - 0.8);
+        e.z = clamp(e.z + (dz / d) * 3.2, -ROOM_H / 2 + 1.0, ROOM_H / 2 - 1.0);
+        const isFlyer = e.def && (e.def.ai === 'fly_chase' || e.def.ai === 'blink_shooter' || e.def.ai === 'spiral_shooter' || e.def.ai === 'homing_blink');
+        if (typeof resolveCircleObstacles === 'function') resolveCircleObstacles(e, e.def.r, isFlyer);
+      }
+      if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(G.playerPos.x, G.playerPos.z, 5.5, 0xffd54a);
+      spawnParticles(G.playerPos.x, 0.9, G.playerPos.z, 0xffd54a, 24, 5.5);
+      if (typeof spawnFloatingText === 'function') spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, '🪽 SECOND CHANCE!', '#ffd54a', 1.3);
+      if (typeof SFX !== 'undefined' && SFX.victory) SFX.victory();
+      return;
+    }
     triggerGameOver();
   }
 }
@@ -283,6 +313,11 @@ function applyEnemyDamage(e, dmg, isCrit, fxColor) {
       G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.vampiric);
       G.hpFlashT = 0.28;
       G.hpFlashColor = '#69f0ae';
+    }
+    if (typeof hasSynergy === 'function' && hasSynergy('soul_leech') && e.poisonDps > 0) {
+      G.run.hp = Math.min(G.run.maxHp, G.run.hp + 6);
+      G.hpFlashT = 0.32;
+      G.hpFlashColor = '#76ff03';
     }
     if (typeof spawnDeathEffect === 'function') spawnDeathEffect(e);
     else disposeEnemyMesh(e);
@@ -401,6 +436,7 @@ function updateBullets(dt) {
 
     if (b.bouncesLeft > 0 && (hitWall || hitOuterX || hitOuterZ)) {
       b.bouncesLeft--;
+      if (!b.enemy) b.chaosStacks = Math.min(4, (b.chaosStacks || 0) + 1);
       if (hitOuterX) b.vx = -b.vx;
       else if (hitOuterZ) b.vz = -b.vz;
       else {
@@ -449,8 +485,17 @@ function updateBullets(dt) {
         if (b.hitIds && b.hitIds.has(e)) continue;
         const dx = nextX - e.x, dz = nextZ - e.z;
         if (Math.hypot(dx, dz) < e.def.r + 0.18) {
-          const isCrit = Math.random() < (G.stats.critChance || 0);
+          const bonusCrit = (typeof hasSynergy === 'function' && hasSynergy('soul_leech') && e.poisonDps > 0) ? 0.15 : 0;
+          const isCrit = Math.random() < ((G.stats.critChance || 0) + bonusCrit);
           let dmg = (G.stats.dmg || 10) * (b.dmgMul != null ? b.dmgMul : 1.0) * (isCrit ? 1.5 : 1);
+          // Chaos Ricochet synergy (+20% DMG per bounce/pierce)
+          if (typeof hasSynergy === 'function' && hasSynergy('chaos_ricochet') && b.chaosStacks > 0) {
+            dmg *= 1 + 0.20 * b.chaosStacks;
+          }
+          // Superconduct synergy bonus on chilled target
+          if (typeof hasSynergy === 'function' && hasSynergy('superconduct') && e.frostT > 0) {
+            dmg *= 1.15;
+          }
           // Sniper Focus (+15% per stack if > 6 units from player)
           if (G.stats.sniperLv > 0 && Math.hypot(e.x - G.playerPos.x, e.z - G.playerPos.z) > 6.0) {
             dmg *= 1 + 0.15 * G.stats.sniperLv;
@@ -496,33 +541,38 @@ function updateBullets(dt) {
 
           // Chain Lightning (Epic: kerta PER VISĄ ŽEMĖLAPĮ artimiausiems 1-2 priešams + PERDUODA elementus!)
           if (G.stats.lightningLv > 0) {
+            const hasSuper = typeof hasSynergy === 'function' && hasSynergy('superconduct');
             const candidates = G.enemies3D
               .filter((other) => other !== e && !other.dead && other.spawnT >= 0.25)
               .sort((a, c) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(c.x - e.x, c.z - e.z));
-            const maxChains = Math.min(G.stats.lightningLv, candidates.length);
+            const maxChains = Math.min(G.stats.lightningLv + (hasSuper ? 1 : 0), candidates.length);
             for (let ci = 0; ci < maxChains; ci++) {
               const other = candidates[ci];
               if (typeof spawnLightningArc === 'function') spawnLightningArc(e.x, e.z, other.x, other.z);
               applyElementsTo(other);
-              applyEnemyDamage(other, dmg * 0.28, false, 0x00e5ff);
+              const chainMul = (hasSuper && (other.frostT > 0 || e.frostT > 0)) ? 0.40 : 0.28;
+              applyEnemyDamage(other, dmg * chainMul, false, 0x00e5ff);
             }
           }
 
           // Explosive Arrows (Epic, small AoE splash 30% DMG + 3D shockwave ring!)
           if (G.stats.explosiveLv > 0) {
+            const hasInferno = typeof hasSynergy === 'function' && hasSynergy('inferno_blast');
             spawnParticles(e.x, 0.6, e.z, 0xff6d00, 10, 4.5);
             if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(e.x, e.z, 2.8, 0xff6d00);
             if (typeof spawnGroundDecal === 'function') spawnGroundDecal(e.x, e.z, 1.35, 0x1a0d08, 4.5);
             for (const other of G.enemies3D) {
               if (other === e || other.dead || other.spawnT < 0.25) continue;
               if (Math.hypot(other.x - e.x, other.z - e.z) < 1.6 + other.def.r) {
-                applyEnemyDamage(other, dmg * 0.30, false, 0xff9100);
+                if (hasInferno) applyElementsTo(other);
+                applyEnemyDamage(other, dmg * (hasInferno ? 0.45 : 0.30), false, 0xff9100);
               }
             }
           }
 
           if (b.pierceLeft > 0) {
             b.pierceLeft--;
+            b.chaosStacks = Math.min(4, (b.chaosStacks || 0) + 1);
           } else {
             b.dead = true;
             G.scene.remove(b.mesh);

@@ -104,6 +104,7 @@ function drawHUD() {
     drawPlayHUD();
     if (typeof drawBossHUD === 'function') drawBossHUD();
     drawBossIntroBanner();
+    drawSynergyBanner();
   } else if (G.mode === 'PAUSE') {
     drawFX2D();
     drawPauseOverlay();
@@ -112,6 +113,9 @@ function drawHUD() {
   } else if (G.mode === 'CARDS') {
     drawFX2D();
     if (typeof drawCardsOverlay === 'function') drawCardsOverlay();
+  } else if (G.mode === 'DEVIL') {
+    drawFX2D();
+    if (typeof drawDevilOverlay === 'function') drawDevilOverlay();
   } else if (G.mode === 'CAMPFIRE') {
     drawFX2D();
     if (typeof drawCampfireOverlay === 'function') drawCampfireOverlay();
@@ -442,15 +446,33 @@ function drawMenuOverlay() {
   }
   y += playH + 22;
 
-  // Aukso parduotuvė (Meta-progresas)
-  hx.textAlign = 'center'; hx.fillStyle = '#ffd54a'; hx.font = 'bold 13px sans-serif';
-  hx.fillText('🪙 PERMANENT UPGRADES', cx, y);
-  y += 12;
+  // Aukso parduotuvė (Meta-progresas: STATS / TALENTS kortelės)
+  const tabGap = 8;
+  const tabW = (cardW - tabGap) / 2;
+  const tabH = 26;
+  const isTalents = G.shopTab === 'talents';
+  drawRoundBtn(
+    cx - cardW / 2, y, tabW, tabH,
+    !isTalents ? 'rgba(255, 213, 74, 0.24)' : 'rgba(255,255,255,0.06)',
+    !isTalents ? '#ffd54a' : 'rgba(255,255,255,0.16)',
+    '⚔️ STATS', 11.5, !isTalents ? '#ffd54a' : '#b0bec5'
+  );
+  addUIButton(cx - cardW / 2, y, tabW, tabH, () => { G.shopTab = 'stats'; });
 
+  drawRoundBtn(
+    cx - cardW / 2 + tabW + tabGap, y, tabW, tabH,
+    isTalents ? 'rgba(179, 136, 255, 0.26)' : 'rgba(255,255,255,0.06)',
+    isTalents ? '#b388ff' : 'rgba(255,255,255,0.16)',
+    '✨ TALENTS', 11.5, isTalents ? '#e1bee7' : '#b0bec5'
+  );
+  addUIButton(cx - cardW / 2 + tabW + tabGap, y, tabW, tabH, () => { G.shopTab = 'talents'; });
+  y += tabH + 8;
+
+  const shopList = (isTalents && typeof META_TALENTS !== 'undefined') ? META_TALENTS : META_SHOP;
   const colW = (cardW - 10) / 2;
-  const shopH = 58;
-  for (let i = 0; i < META_SHOP.length; i++) {
-    const item = META_SHOP[i];
+  const shopH = 56;
+  for (let i = 0; i < shopList.length; i++) {
+    const item = shopList[i];
     const lv = G.save.meta[item.key] || 0;
     const cost = getMetaCost(item);
     const canBuy = lv < item.maxLv && G.save.gold >= cost;
@@ -477,7 +499,7 @@ function drawMenuOverlay() {
   }
 
   // Grafikos kokybės mygtukas (✨ Ultra / ⚡ Smooth) + žaidimo versija po Permanent Upgrades
-  const footY = Math.min(G.H - 44, y + 2 * (shopH + 8) + 8);
+  const footY = Math.min(G.H - 42, y + 2 * (shopH + 8) + 6);
   const gfxW = 128, gfxH = 26;
   drawRoundBtn(
     cx - gfxW / 2, footY, gfxW, gfxH,
@@ -536,31 +558,196 @@ function drawBossIntroBanner() {
   hx.restore();
 }
 
-function drawPauseOverlay() {
-  hx.fillStyle = 'rgba(8, 11, 24, 0.78)';
-  hx.fillRect(0, 0, G.W, G.H);
+function drawSynergyBanner() {
+  if (!G.synergyBannerT || G.synergyBannerT <= 0) return;
+  const t = G.synergyBannerT;
+  const inU = clamp((2.8 - t) / 0.3, 0, 1);
+  const outU = clamp(t / 0.5, 0, 1);
+  const alpha = Math.min(inU, outU);
+  const slide = (1 - inU) * -32;
+  const bh = 70, by = G.H * 0.22 + slide;
 
-  const cx = G.W / 2, cy = G.H / 2 - 40;
-  const biome = getCurrentBiome();
+  hx.save();
+  hx.globalAlpha = alpha;
+  const bg = hx.createLinearGradient(0, by, G.W, by);
+  bg.addColorStop(0, 'rgba(30, 10, 56, 0)');
+  bg.addColorStop(0.2, 'rgba(46, 18, 82, 0.92)');
+  bg.addColorStop(0.8, 'rgba(46, 18, 82, 0.92)');
+  bg.addColorStop(1, 'rgba(30, 10, 56, 0)');
+  hx.fillStyle = bg;
+  hx.fillRect(0, by, G.W, bh);
+
+  hx.strokeStyle = 'rgba(255, 213, 74, 0.9)';
+  hx.lineWidth = 2;
+  hx.beginPath();
+  hx.moveTo(G.W * 0.1, by); hx.lineTo(G.W * 0.9, by);
+  hx.moveTo(G.W * 0.1, by + bh); hx.lineTo(G.W * 0.9, by + bh);
+  hx.stroke();
+
   hx.textAlign = 'center';
   hx.fillStyle = '#ffd54a';
-  hx.font = `700 32px ${UI_FONT}`;
-  hx.fillText('⏸ PAUSED', cx, cy - 60);
+  hx.font = `700 20px ${UI_FONT}`;
+  hx.fillText(G.synergyBannerTitle || 'SYNERGY UNLOCKED', G.W / 2, by + 32);
+  hx.fillStyle = '#e1bee7';
+  hx.font = `700 11.5px ${UI_FONT}`;
+  hx.fillText(G.synergyBannerSub || '', G.W / 2, by + 53);
+  hx.restore();
+}
+
+function drawPauseOverlay() {
+  hx.fillStyle = 'rgba(8, 11, 24, 0.84)';
+  hx.fillRect(0, 0, G.W, G.H);
+
+  const top = G.safeTop || 0;
+  const cx = G.W / 2;
+  const biome = getCurrentBiome();
+  const pw = Math.min(G.W - 28, 350);
+  const px = cx - pw / 2;
+  let y = Math.max(66 + top, G.H * 0.13);
+
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffd54a';
+  hx.font = `700 29px ${UI_FONT}`;
+  hx.fillText('⏸ PAUSED', cx, y);
+  y += 24;
 
   hx.fillStyle = '#b0bec5';
-  hx.font = `600 14px ${UI_FONT}`;
-  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, cy - 26);
+  hx.font = `600 13px ${UI_FONT}`;
+  hx.fillText(`Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`, cx, y);
+  y += 18;
 
-  const bw = 220, bh = 48;
-  drawRoundBtn(cx - bw / 2, cy + 6, bw, bh, '#43a047', '#a5d6a7', '▶  RESUME', 17);
-  addUIButton(cx - bw / 2, cy + 6, bw, bh, () => { G.mode = 'PLAY'; });
+  if (G.run.flawlessCount > 0) {
+    hx.fillStyle = '#ffe082';
+    hx.font = `700 11.5px ${UI_FONT}`;
+    hx.fillText(`✨ Flawless Rooms: ${G.run.flawlessCount}`, cx, y);
+    y += 16;
+  }
 
-  const sndLabel = G.muted ? '🔇  SOUND: OFF' : '🔊  SOUND: ON';
-  drawRoundBtn(cx - bw / 2, cy + 66, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', sndLabel, 15);
-  addUIButton(cx - bw / 2, cy + 66, bw, 44, () => { G.muted = !G.muted; });
+  // Group collected upgrades (CARDS + DEVIL_DEALS)
+  const counts = {};
+  const order = [];
+  const rawUpg = (G.run && G.run.upgrades) ? G.run.upgrades : [];
+  for (const id of rawUpg) {
+    if (!counts[id]) { counts[id] = 0; order.push(id); }
+    counts[id]++;
+  }
+  const activeSyns = (G.run && G.run.synergies) ? G.run.synergies : [];
+  const allDefs = (typeof CARDS !== 'undefined' ? CARDS : []).concat(typeof DEVIL_DEALS !== 'undefined' ? DEVIL_DEALS : []);
+  const findCardDef = (id) => {
+    if (id === 'heal20' && typeof BONUS_HEAL_CARD !== 'undefined') return BONUS_HEAL_CARD;
+    return allDefs.find((c) => c.id === id) || null;
+  };
 
-  drawRoundBtn(cx - bw / 2, cy + 122, bw, 44, 'rgba(211, 47, 47, 0.25)', '#ef5350', '🏠  QUIT TO MENU', 15);
-  addUIButton(cx - bw / 2, cy + 122, bw, 44, () => {
+  // Layout card chips first to compute dynamic panel height
+  const maxChips = 12;
+  const shownIds = order.slice(0, maxChips);
+  const extraCount = Math.max(0, order.length - maxChips);
+  const chipCols = 2;
+  const chipGap = 6;
+  const chipW = (pw - 24 - chipGap) / chipCols;
+  const chipH = 24;
+  const chipRows = Math.ceil((shownIds.length + (extraCount > 0 ? 1 : 0)) / chipCols);
+
+  let panelH = 60; // header + live stats row
+  if (activeSyns.length > 0) panelH += 28 * Math.ceil(activeSyns.length / 2) + 6;
+  panelH += Math.max(24, chipRows * (chipH + 5)) + 16;
+
+  hx.fillStyle = 'rgba(18, 24, 44, 0.90)';
+  hx.beginPath(); hx.roundRect(px, y, pw, panelH, 14); hx.fill();
+  hx.strokeStyle = 'rgba(255, 213, 74, 0.28)';
+  hx.lineWidth = 1.5;
+  hx.beginPath(); hx.roundRect(px, y, pw, panelH, 14); hx.stroke();
+
+  let py = y + 20;
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffd54a';
+  hx.font = `700 12px ${UI_FONT}`;
+  hx.fillText('MY BUILD', cx, py);
+  py += 22;
+
+  const aps = (1 / Math.max(0.08, (G.stats && G.stats.shootCd) || 0.48)).toFixed(1);
+  const critPct = Math.round(((G.stats && G.stats.critChance) || 0) * 100);
+  const dmgVal = Math.round((G.stats && G.stats.dmg) || 0);
+  hx.fillStyle = '#eceff1';
+  hx.font = `600 12px ${UI_FONT}`;
+  hx.fillText(`⚔️ ${dmgVal}   ⚡ ${aps}/s   💥 ${critPct}%   ❤️ ${Math.round(G.run.hp)}/${G.run.maxHp}`, cx, py);
+  py += 16;
+
+  if (activeSyns.length > 0 && typeof SYNERGIES !== 'undefined') {
+    const sw = (pw - 24 - 6) / 2;
+    for (let i = 0; i < activeSyns.length; i++) {
+      const sDef = SYNERGIES.find((s) => s.id === activeSyns[i]);
+      if (!sDef) continue;
+      const sx = px + 12 + (i % 2) * (sw + 6);
+      const sy = py + Math.floor(i / 2) * 28;
+      hx.fillStyle = 'rgba(124, 77, 255, 0.28)';
+      hx.beginPath(); hx.roundRect(sx, sy, sw, 22, 7); hx.fill();
+      hx.strokeStyle = '#ffd54a'; hx.lineWidth = 1;
+      hx.beginPath(); hx.roundRect(sx, sy, sw, 22, 7); hx.stroke();
+      hx.textAlign = 'center';
+      hx.fillStyle = '#ffe082';
+      hx.font = `700 10.5px ${UI_FONT}`;
+      hx.fillText(`${sDef.icon} ${sDef.name}`, sx + sw / 2, sy + 15);
+    }
+    py += 28 * Math.ceil(activeSyns.length / 2) + 4;
+  }
+
+  if (shownIds.length === 0) {
+    hx.textAlign = 'center';
+    hx.fillStyle = '#78909c';
+    hx.font = `600 12px ${UI_FONT}`;
+    hx.fillText('No upgrades yet', cx, py + 12);
+  } else {
+    for (let i = 0; i < shownIds.length; i++) {
+      const id = shownIds[i];
+      const def = findCardDef(id);
+      const label = def ? `${def.icon} ${def.name}` : id;
+      const cntTxt = counts[id] > 1 ? ` ×${counts[id]}` : '';
+      const chx = px + 12 + (i % chipCols) * (chipW + chipGap);
+      const chy = py + Math.floor(i / chipCols) * (chipH + 5);
+      hx.fillStyle = id.indexOf('devil_') === 0 ? 'rgba(198, 40, 40, 0.28)' : 'rgba(255,255,255,0.08)';
+      hx.beginPath(); hx.roundRect(chx, chy, chipW, chipH, 6); hx.fill();
+      hx.textAlign = 'left';
+      hx.fillStyle = id.indexOf('devil_') === 0 ? '#ffab91' : '#cfd8dc';
+      hx.font = `600 10.5px ${UI_FONT}`;
+      let txt = label + cntTxt;
+      if (txt.length > 20) txt = txt.slice(0, 19) + '…';
+      hx.fillText(txt, chx + 7, chy + 16);
+    }
+    if (extraCount > 0) {
+      const idx = shownIds.length;
+      const chx = px + 12 + (idx % chipCols) * (chipW + chipGap);
+      const chy = py + Math.floor(idx / chipCols) * (chipH + 5);
+      hx.fillStyle = 'rgba(255,255,255,0.05)';
+      hx.beginPath(); hx.roundRect(chx, chy, chipW, chipH, 6); hx.fill();
+      hx.textAlign = 'center';
+      hx.fillStyle = '#90a4ae';
+      hx.font = `700 10.5px ${UI_FONT}`;
+      hx.fillText(`+${extraCount} more`, chx + chipW / 2, chy + 16);
+    }
+  }
+
+  y += panelH + 18;
+  const bw = 240, bh = 46;
+  drawRoundBtn(cx - bw / 2, y, bw, bh, '#43a047', '#a5d6a7', '▶  RESUME', 16.5);
+  addUIButton(cx - bw / 2, y, bw, bh, () => { G.mode = 'PLAY'; });
+  y += bh + 10;
+
+  const halfW = 116;
+  const sfxLabel = G.muted ? '🔇 SFX: OFF' : '🔊 SFX: ON';
+  drawRoundBtn(cx - bw / 2, y, halfW, 42, 'rgba(255,255,255,0.1)', G.muted ? 'rgba(255,255,255,0.2)' : '#69f0ae', sfxLabel, 12.5);
+  addUIButton(cx - bw / 2, y, halfW, 42, () => { G.muted = !G.muted; });
+
+  const musLabel = G.musicMuted ? '🎵 MUS: OFF' : '🎵 MUS: ON';
+  drawRoundBtn(cx + bw / 2 - halfW, y, halfW, 42, 'rgba(255,255,255,0.1)', G.musicMuted ? 'rgba(255,255,255,0.2)' : '#40c4ff', musLabel, 12.5);
+  addUIButton(cx + bw / 2 - halfW, y, halfW, 42, () => {
+    G.musicMuted = !G.musicMuted;
+    try { localStorage.setItem('dr3d_music_muted', G.musicMuted ? '1' : '0'); } catch (e) {}
+  });
+  y += 52;
+
+  drawRoundBtn(cx - bw / 2, y, bw, 42, 'rgba(211, 47, 47, 0.25)', '#ef5350', '🏠  QUIT TO MENU', 14.5);
+  addUIButton(cx - bw / 2, y, bw, 42, () => {
     if (typeof quitRunToMenu === 'function') quitRunToMenu();
     else G.mode = 'MENU';
   });

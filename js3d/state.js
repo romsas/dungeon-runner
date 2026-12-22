@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.36';
+const GAME_VERSION = 'v1.37';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -24,7 +24,7 @@ const hud = document.getElementById('hud');
 const hx = hud.getContext('2d');
 
 function loadSave() {
-  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } };
+  const def = { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 } };
   try {
     const raw = localStorage.getItem('dr3d_save');
     if (raw) {
@@ -33,7 +33,7 @@ function loadSave() {
         unlocked: Math.max(1, parsed.unlocked || 1),
         gold: parsed.gold || 0,
         best: parsed.best || {},
-        meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0 }, parsed.meta || {}),
+        meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 }, parsed.meta || {}),
       };
     }
   } catch (e) {}
@@ -57,6 +57,15 @@ const G = {
   save: loadSave(),
   biomeIdx: 0,
   muted: false,
+  musicMuted: (function () { try { return localStorage.getItem('dr3d_music_muted') === '1'; } catch (e) { return false; } })(),
+  shopTab: 'stats',
+  roomTookDamage: false,
+  pendingDevilDeal: false,
+  devilOffer: null,
+  isStartCardPick: false,
+  synergyBannerT: 0,
+  synergyBannerTitle: '',
+  synergyBannerSub: '',
   gfxUltra: (function () { try { return localStorage.getItem('dr3d_gfx') !== 'smooth'; } catch (e) { return true; } })(),
   devGodMode: IS_DEV,
   hpTrailPct: 1.0,
@@ -150,7 +159,7 @@ function resetRun(biomeIndex) {
     dodgeChance: 0,
     thornsLv: 0,
     adrenalineLv: 0,
-    goldMul: 1.0,
+    goldMul: 1.0 + (m.greed || 0) * 0.10,
     orbsLv: 0,
     explosiveLv: 0,
     knockbackLv: 0,
@@ -163,7 +172,16 @@ function resetRun(biomeIndex) {
     kills: 0,
     goldEarned: 0,
     upgrades: [],
+    rerollsLeft: m.reroll || 0,
+    reviveUsed: false,
+    flawlessCount: 0,
+    synergies: [],
   };
+  G.roomTookDamage = false;
+  G.pendingDevilDeal = false;
+  G.devilOffer = null;
+  G.isStartCardPick = false;
+  G.synergyBannerT = 0;
   G.playerPos.x = 0;
   G.playerPos.z = ROOM_H / 2 - 3;
   G.playerAngle = Math.PI;

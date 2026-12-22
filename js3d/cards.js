@@ -215,8 +215,79 @@ function _cardAllowed(card) {
   return true;
 }
 
+const SYNERGIES = [
+  {
+    id: 'inferno_blast', icon: '🔥💥', name: 'Inferno Blast',
+    desc: 'Explosions burn & +45% AoE DMG',
+    check: function () { return (G.stats.fireLv || 0) > 0 && (G.stats.explosiveLv || 0) > 0; }
+  },
+  {
+    id: 'superconduct', icon: '❄️⚡', name: 'Superconduct',
+    desc: '+1 Chain & +40% DMG vs Chilled',
+    check: function () { return (G.stats.frostLv || 0) > 0 && (G.stats.lightningLv || 0) > 0; }
+  },
+  {
+    id: 'chaos_ricochet', icon: '↩️⚡', name: 'Chaos Ricochet',
+    desc: '+20% DMG per Bounce / Pierce',
+    check: function () { return (G.stats.bounce || 0) > 0 && (G.stats.pierce || 0) > 0; }
+  },
+  {
+    id: 'soul_leech', icon: '☠️🩸', name: 'Soul Leech',
+    desc: 'Poison kills +6 HP & +15% Crit',
+    check: function () { return (G.stats.poisonLv || 0) > 0 && (G.stats.vampiric || 0) > 0; }
+  }
+];
+
+function hasSynergy(id) {
+  return !!(G.run && G.run.synergies && G.run.synergies.indexOf(id) !== -1);
+}
+
+function checkNewSynergies() {
+  if (!G.run) return;
+  if (!G.run.synergies) G.run.synergies = [];
+  for (let i = 0; i < SYNERGIES.length; i++) {
+    const s = SYNERGIES[i];
+    if (!hasSynergy(s.id) && s.check()) {
+      G.run.synergies.push(s.id);
+      G.synergyBannerT = 2.8;
+      G.synergyBannerTitle = s.icon + ' ' + s.name.toUpperCase();
+      G.synergyBannerSub = 'SYNERGY: ' + s.desc;
+      if (typeof SFX !== 'undefined' && SFX.victory) SFX.victory();
+    }
+  }
+}
+
+const DEVIL_DEALS = [
+  {
+    id: 'devil_fury', rarity: 'epic', icon: '😈',
+    name: 'Blood Fury', desc: '+35% Damage', hpPct: 0.18,
+    apply: function () { G.stats.dmg *= 1.35; }
+  },
+  {
+    id: 'devil_volley', rarity: 'epic', icon: '😈',
+    name: 'Hell Volley', desc: '+1 Front Arrow (No DMG Penalty!)', hpPct: 0.18,
+    apply: function () { G.stats.multishot += 1; }
+  },
+  {
+    id: 'devil_reaper', rarity: 'epic', icon: '😈',
+    name: 'Soul Reaper', desc: '+25% Crit & +15% Attack Speed', hpPct: 0.18,
+    apply: function () { G.stats.critChance += 0.25; G.stats.shootCd *= 0.85; }
+  },
+  {
+    id: 'devil_pact', rarity: 'epic', icon: '😈',
+    name: 'Crimson Pact', desc: '+12 Vampiric Heal & +1 Shield', hpPct: 0.18,
+    apply: function () { G.stats.vampiric += 12; G.stats.shieldMax += 1; G.stats.shield += 1; }
+  }
+];
+
+function rollDevilOffer() {
+  G.devilOffer = DEVIL_DEALS[rndi(0, DEVIL_DEALS.length - 1)];
+  return G.devilOffer;
+}
+
 // Picks 3 unique cards. If minRarity === 'rare', only rare + epic are rolled.
 function rollOfferCards(minRarity) {
+  G._lastOfferMinRarity = minRarity || null;
   const tiers = (minRarity === 'rare') ? ['rare', 'epic'] : ['common', 'rare', 'epic'];
   const weights = { common: 60, rare: 30, epic: 10 };
   const pickedIds = [];
@@ -266,6 +337,7 @@ function pickCard(index) {
   card.apply();
   if (!G.run.upgrades) G.run.upgrades = [];
   G.run.upgrades.push(card.id);
+  checkNewSynergies();
   if (typeof SFX !== 'undefined' && SFX.card) SFX.card();
   advanceAfterCard();
 }
@@ -311,6 +383,9 @@ function drawCardsOverlay() {
   const pad = Math.round(Math.min(w, h) * 0.03);
   const gap = pad;
   const nCards = cards.length || 3;
+  const showReroll = !!(G.run && G.run.rerollsLeft > 0 && !(G.devBossPicksLeft > 0));
+  const availH = h * (showReroll ? 0.69 : 0.76);
+  let lastCardBottom = h * 0.75;
 
   for (let i = 0; i < nCards; i++) {
     const card = cards[i];
@@ -319,11 +394,11 @@ function drawCardsOverlay() {
 
     let x, y, cw, ch;
     if (narrow) {
-      // vertical stack for portrait phones (cleanly fits 3 OR 4 cards!)
+      // vertical stack for portrait phones (cleanly fits 3 OR 4 cards + optional reroll!)
       cw = w - pad * 2;
-      ch = Math.min((h * 0.76) / nCards - gap, nCards > 3 ? 106 : 130);
+      ch = Math.min(availH / nCards - gap, nCards > 3 ? 102 : 126);
       x = pad;
-      y = h * 0.15 + i * (ch + gap);
+      y = h * 0.14 + i * (ch + gap);
     } else {
       // horizontal row on wider screens
       cw = Math.min((w - pad * 2 - gap * (nCards - 1)) / nCards, 240);
@@ -331,6 +406,7 @@ function drawCardsOverlay() {
       x = (w - (cw * nCards + gap * (nCards - 1))) / 2 + i * (cw + gap);
       y = h * 0.24;
     }
+    lastCardBottom = Math.max(lastCardBottom, y + ch);
 
     const animT = (G.cardsAnimT != null) ? G.cardsAnimT : 1;
     const rawU = Math.max(0, Math.min(1, (animT - i * 0.06) / 0.26));
@@ -400,6 +476,150 @@ function drawCardsOverlay() {
       onClick: (function (idx) { return function () { pickCard(idx); }; })(i)
     });
   }
+
+  if (showReroll) {
+    const rw = Math.min(w - pad * 2, 220);
+    const rh = 44;
+    const rx = (w - rw) / 2;
+    const ry = Math.min(h - rh - 18, Math.max(lastCardBottom + 14, h * 0.85));
+    _roundRect(ctx, rx, ry, rw, rh, 12);
+    ctx.fillStyle = 'rgba(255, 193, 7, 0.18)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffd54a';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 15px 'Fredoka','Outfit',system-ui,sans-serif";
+    ctx.fillStyle = '#ffd54a';
+    ctx.fillText('🎲 REROLL (' + G.run.rerollsLeft + ')', rx + rw / 2, ry + rh / 2);
+
+    G.uiButtons.push({
+      x: rx, y: ry, w: rw, h: rh,
+      onClick: function () {
+        if (G.run.rerollsLeft <= 0) return;
+        G.run.rerollsLeft--;
+        rollOfferCards(G._lastOfferMinRarity);
+        G.cardsAnimT = 0;
+        G.uiLockUntil = performance.now() + 250;
+        G.uiTouchArmed = false;
+        if (typeof SFX !== 'undefined' && SFX.card) SFX.card();
+      }
+    });
+  }
+}
+
+// Draws the Devil's Bargain risk/reward overlay offered after flawless rooms.
+function drawDevilOverlay() {
+  const ctx = G.ctx;
+  if (!ctx) return;
+  const deal = G.devilOffer || rollDevilOffer();
+  const { w, h } = _uiSize();
+  const hpCost = Math.max(10, Math.round(G.run.maxHp * deal.hpPct));
+  const canAfford = (G.run.maxHp - hpCost) >= 20;
+
+  ctx.fillStyle = 'rgba(18, 4, 8, 0.86)';
+  ctx.fillRect(0, 0, w, h);
+  const glow = ctx.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, Math.max(w, h) * 0.5);
+  glow.addColorStop(0, 'rgba(229, 57, 53, 0.24)');
+  glow.addColorStop(1, 'rgba(229, 57, 53, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  const cFont = "'Fredoka','Outfit',system-ui,sans-serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 ' + Math.round(Math.min(w * 0.075, 32)) + 'px ' + cFont;
+  ctx.fillStyle = '#ff5252';
+  ctx.fillText("😈 DEVIL'S BARGAIN", w / 2, h * 0.16);
+
+  ctx.font = '600 ' + Math.round(Math.min(w * 0.04, 15)) + 'px ' + cFont;
+  ctx.fillStyle = '#ef9a9a';
+  ctx.fillText('Flawless room reward — power at a price', w / 2, h * 0.22);
+
+  const pad = Math.round(Math.min(w, h) * 0.06);
+  const cw = Math.min(w - pad * 2, 340);
+  const ch = 195;
+  const cx = (w - cw) / 2;
+  const cy = h * 0.30;
+
+  _roundRect(ctx, cx, cy, cw, ch, 18);
+  const cg = ctx.createLinearGradient(cx, cy, cx, cy + ch);
+  cg.addColorStop(0, 'rgba(66, 16, 26, 0.96)');
+  cg.addColorStop(1, 'rgba(24, 8, 14, 0.98)');
+  ctx.fillStyle = cg;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#ff5252';
+  ctx.stroke();
+
+  ctx.font = '46px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(deal.icon, cx + cw / 2, cy + 46);
+
+  ctx.font = '700 22px ' + cFont;
+  ctx.fillStyle = '#ffd54a';
+  ctx.fillText(deal.name, cx + cw / 2, cy + 98);
+
+  ctx.font = '600 15px ' + cFont;
+  ctx.fillStyle = '#ffe0e0';
+  ctx.fillText(deal.desc, cx + cw / 2, cy + 130);
+
+  ctx.font = '700 13.5px ' + cFont;
+  ctx.fillStyle = canAfford ? '#ff8a80' : '#90a4ae';
+  ctx.fillText('Cost: -' + hpCost + ' Max HP (' + G.run.maxHp + ' → ' + Math.max(20, G.run.maxHp - hpCost) + ')', cx + cw / 2, cy + 164);
+
+  const bw = Math.min(w - pad * 2, 320);
+  const bh = 52;
+  const bx = (w - bw) / 2;
+  const by1 = cy + ch + 28;
+  const by2 = by1 + bh + 14;
+
+  _roundRect(ctx, bx, by1, bw, bh, 14);
+  ctx.fillStyle = canAfford ? '#c62828' : '#37474f';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = canAfford ? '#ff8a80' : '#546e7a';
+  ctx.stroke();
+  ctx.font = '700 16px ' + cFont;
+  ctx.fillStyle = canAfford ? '#ffffff' : '#90a4ae';
+  ctx.fillText(canAfford ? ('ACCEPT (-' + hpCost + ' MAX HP)') : 'NOT ENOUGH MAX HP', bx + bw / 2, by1 + bh / 2);
+  if (canAfford) {
+    G.uiButtons.push({
+      x: bx, y: by1, w: bw, h: bh,
+      onClick: function () {
+        G.stats.maxHp = Math.max(20, G.stats.maxHp - hpCost);
+        G.run.maxHp = G.stats.maxHp;
+        G.run.hp = Math.min(G.run.hp, G.run.maxHp);
+        deal.apply();
+        if (!G.run.upgrades) G.run.upgrades = [];
+        G.run.upgrades.push(deal.id);
+        checkNewSynergies();
+        if (typeof SFX !== 'undefined' && SFX.bossWarn) SFX.bossWarn();
+        G.hpFlashT = 0.45;
+        G.hpFlashColor = '#ff5252';
+        advanceAfterDevil();
+      }
+    });
+  }
+
+  _roundRect(ctx, bx, by2, bw, 46, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.stroke();
+  ctx.font = '700 15px ' + cFont;
+  ctx.fillStyle = '#eceff1';
+  ctx.fillText('DECLINE (CONTINUE)', bx + bw / 2, by2 + 23);
+  G.uiButtons.push({
+    x: bx, y: by2, w: bw, h: 46,
+    onClick: function () {
+      G.devilOffer = null;
+      advanceAfterDevil();
+    }
+  });
 }
 
 // Draws the warm sanctuary campfire overlay with 2 choice buttons.

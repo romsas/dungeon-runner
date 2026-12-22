@@ -87,6 +87,13 @@ function startNewRun(biomeIndex) {
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
   enterRoom(1);
+  if (G.save.meta && G.save.meta.startCard > 0 && typeof rollOfferCards === 'function') {
+    G.isStartCardPick = true;
+    rollOfferCards();
+    G.mode = 'CARDS';
+    G.uiLockUntil = performance.now() + 350;
+    G.uiTouchArmed = false;
+  }
 }
 
 function triggerGameOver() {
@@ -141,6 +148,8 @@ function enterRoom(roomNum) {
   clearCampfireProp();
   setPortalOpen(false);
   G.roomCleared = false;
+  G.roomTookDamage = false;
+  G.pendingDevilDeal = false;
   G.isCampfireRoom = isCampfireRoom;
   G.campfireUsed = false;
 
@@ -165,15 +174,7 @@ function enterRoom(roomNum) {
   startRoomWaves(roomNum, biome);
 }
 
-function onEnterPortal() {
-  if (!G.portalOpen || G.mode !== 'PLAY') return;
-  setPortalOpen(false);
-  G.stick.active = false;
-  if (G.isCampfireRoom) {
-    G.isCampfireRoom = false;
-    enterRoom(G.run.room + 1);
-    return;
-  }
+function proceedPortalToCardsOrNext() {
   // Po kiekvieno kambario (išskyrus prieš pat Campfire) duodam pasirinkti kortelę
   const biome = getCurrentBiome();
   const nextR = G.run.room + 1;
@@ -187,7 +188,37 @@ function onEnterPortal() {
   }
 }
 
+function advanceAfterDevil() {
+  G.devilOffer = null;
+  proceedPortalToCardsOrNext();
+}
+
+function onEnterPortal() {
+  if (!G.portalOpen || G.mode !== 'PLAY') return;
+  setPortalOpen(false);
+  G.stick.active = false;
+  if (G.isCampfireRoom) {
+    G.isCampfireRoom = false;
+    enterRoom(G.run.room + 1);
+    return;
+  }
+  if (G.pendingDevilDeal && typeof rollDevilOffer === 'function') {
+    G.pendingDevilDeal = false;
+    rollDevilOffer();
+    G.mode = 'DEVIL';
+    G.uiLockUntil = performance.now() + 400;
+    G.uiTouchArmed = false;
+    return;
+  }
+  proceedPortalToCardsOrNext();
+}
+
 function advanceAfterCard() {
+  if (G.isStartCardPick) {
+    G.isStartCardPick = false;
+    G.mode = 'PLAY';
+    return;
+  }
   if (G.devBossPicksLeft > 0) {
     G.devBossPicksLeft--;
     if (G.devBossPicksLeft > 0 && typeof rollOfferCards === 'function') {
@@ -365,6 +396,7 @@ function init3D() {
 function update(dt) {
   const t = performance.now() * 0.001;
   if (G.bossBannerT > 0) G.bossBannerT = Math.max(0, G.bossBannerT - dt);
+  if (G.synergyBannerT > 0) G.synergyBannerT = Math.max(0, G.synergyBannerT - dt);
   if (G.hpFlashT > 0) G.hpFlashT = Math.max(0, G.hpFlashT - dt);
   if (G.mode === 'CARDS') G.cardsAnimT = (G.cardsAnimT || 0) + dt;
   if (G.mode === 'PAUSE') {
