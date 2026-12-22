@@ -129,7 +129,17 @@ function drawHUD() {
     drawEndOverlay(true);
   }
 
-  // Sklandus perėjimas tarp kambarių įėjus į portalą
+  // Subtilus žaibo blyksnis Storm Citadel biome
+  if (G.stormFlashT && G.stormFlashT > 0.01) {
+    hx.fillStyle = `rgba(180, 235, 255, ${clamp(G.stormFlashT, 0, 0.28).toFixed(3)})`;
+    hx.fillRect(0, 0, G.W, G.H);
+  }
+
+  // Sklandus žydras warp blyksnis ir perėjimas tarp kambarių įėjus į portalą
+  if (G.portalFlashAlpha && G.portalFlashAlpha > 0.01) {
+    hx.fillStyle = `rgba(80, 215, 255, ${clamp(G.portalFlashAlpha * 0.45, 0, 0.42).toFixed(3)})`;
+    hx.fillRect(0, 0, G.W, G.H);
+  }
   if (G.roomFadeAlpha && G.roomFadeAlpha > 0.01) {
     hx.fillStyle = `rgba(8, 12, 24, ${clamp(G.roomFadeAlpha, 0, 1).toFixed(3)})`;
     hx.fillRect(0, 0, G.W, G.H);

@@ -231,6 +231,7 @@ function advanceAfterDevil() {
 function onEnterPortal() {
   if (!G.portalOpen || G.mode !== 'PLAY') return;
   setPortalOpen(false);
+  G.portalFlashAlpha = 0.72;
   G.stick.active = false;
   if (G.isCampfireRoom) {
     G.isCampfireRoom = false;
@@ -525,8 +526,10 @@ function update(dt) {
     G.camera.position.set(Math.sin(t * 0.45) * 1.15, cb.y - 0.9 + Math.sin(t * 0.32) * 0.3, cb.z);
     G.camera.lookAt(0, 0.4, -0.6);
   } else {
-    G.camera.position.set(sx, cb.y, cb.z + sz);
-    G.camera.lookAt(0, 0, cb.lookZ);
+    const px = G.mode === 'PLAY' ? clamp(G.playerPos.x * 0.08, -0.55, 0.55) : 0;
+    const pz = G.mode === 'PLAY' ? clamp(G.playerPos.z * 0.04, -0.35, 0.35) : 0;
+    G.camera.position.set(px + sx, cb.y, cb.z + pz + sz);
+    G.camera.lookAt(px * 0.45, 0, cb.lookZ + pz * 0.4);
   }
 }
 
@@ -546,6 +549,7 @@ function loop(now) {
   try {
     update(dt);
     if (G.roomFadeAlpha > 0) G.roomFadeAlpha = Math.max(0, G.roomFadeAlpha - dt * 2.8);
+    if (G.portalFlashAlpha > 0) G.portalFlashAlpha = Math.max(0, G.portalFlashAlpha - dt * 2.4);
     // Pilnas Retina DPR + iPhone aparatinis 4x MSAA (be post-processing mirgėjimo!)
     G.renderer.render(G.scene, G.camera);
     drawHUD();

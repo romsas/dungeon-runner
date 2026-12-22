@@ -446,8 +446,19 @@ function buildArenaTorches() {
     const light = new THREE.PointLight(0xffb74d, 1.15, 9.2);
     light.position.y = 0.6;
     grp.add(light);
+    let floorPool = null;
+    if (SHARED.glowTex && SHARED.torchPoolGeo) {
+      const pMat = new THREE.MeshBasicMaterial({
+        map: SHARED.glowTex, color: 0xffb74d, transparent: true, opacity: 0.24,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      floorPool = new THREE.Mesh(SHARED.torchPoolGeo, pMat);
+      floorPool.rotation.x = -Math.PI / 2;
+      floorPool.position.set(tx, 0.022, tz);
+      G.scene.add(floorPool);
+    }
     G.scene.add(grp);
-    G.torches.push({ group: grp, flame, glow, light, phase: i * 1.7 });
+    G.torches.push({ group: grp, flame, glow, light, floorPool, phase: i * 1.7 });
   }
 }
 
@@ -474,7 +485,36 @@ function updateArenaAtmosphere(dt, t) {
         tr.glow.scale.set(gs, gs, 1);
         tr.glow.material.opacity = (G.gfxUltra !== false ? 0.62 : 0.42) + f * 0.14;
       }
+      if (tr.floorPool) {
+        tr.floorPool.scale.setScalar(0.92 + f * 0.12);
+        tr.floorPool.material.opacity = (G.gfxUltra !== false ? 0.20 : 0.12) + f * 0.07;
+      }
     }
+  }
+  if (G.pillarAnimItems && G.pillarAnimItems.length > 0) {
+    for (const pi of G.pillarAnimItems) {
+      if (!pi.mesh) continue;
+      pi.mesh.position.y = pi.baseY + Math.sin(t * 2.4 + pi.phase) * 0.09;
+      if (pi.rotY) pi.mesh.rotation.y += pi.rotY * dt;
+      if (pi.rotZ) pi.mesh.rotation.z += pi.rotZ * dt;
+    }
+  }
+  const activeB = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  if (activeB && G.roomContent && G.roomContent.waters && G.roomContent.waters.length > 0 && typeof spawnParticles === 'function') {
+    if (Math.random() < dt * (G.gfxUltra !== false ? 2.6 : 1.1)) {
+      const wPool = G.roomContent.waters[Math.floor(Math.random() * G.roomContent.waters.length)];
+      const wx = wPool.x + rnd(-wPool.w * 0.4, wPool.w * 0.4);
+      const wz = wPool.z + rnd(-wPool.d * 0.4, wPool.d * 0.4);
+      const pCol = activeB.id === 'fire' ? 0xff7043
+        : activeB.id === 'swamp' ? 0x6b9e4b
+        : activeB.id === 'void' ? 0x9575cd
+        : activeB.id === 'ice' ? 0xdcf5ff : 0x90caf9;
+      spawnParticles(wx, 0.20, wz, pCol, 1, activeB.id === 'fire' ? 1.8 : 0.9);
+    }
+  }
+  if (G.stormFlashT > 0) G.stormFlashT = Math.max(0, G.stormFlashT - dt * 3.8);
+  if (activeB && activeB.id === 'storm' && Math.random() < dt * 0.14) {
+    G.stormFlashT = 0.28;
   }
   if (G.abyssAnim) {
     for (const fl of G.abyssAnim.floaters) {
@@ -1124,19 +1164,126 @@ function clearRoomMeshes() {
     if (w.geometry) w.geometry.dispose();
   }
   G.waterMeshes = [];
+  G.pillarAnimItems = [];
   clearRoomTraps();
+}
+
+function attachBiomePillarOrnament(parent, biomeId) {
+  const O = SHARED.pillarOrn;
+  if (!O || !parent) return;
+  // Unikali 3D kolonos viršūnė / siluetas kiekvienam Chapter (nenaudoja papildomų draw GPU nutekėjimų!)
+  const grp = new THREE.Group();
+  grp.position.y = 3.25; // kolonos mastelis y=0.46, tad pasaulyje tai ~1.50
+  if (biomeId === 'fire') {
+    const cry = new THREE.Mesh(O.crystalGeo, O.magmaMat);
+    cry.position.y = 0.34;
+    cry.scale.set(1.25, 1.35, 1.25);
+    grp.add(cry);
+  } else if (biomeId === 'ice') {
+    for (let i = 0; i < 3; i++) {
+      const sh = new THREE.Mesh(O.crystalGeo, O.iceMat);
+      const a = (i / 3) * Math.PI * 2;
+      sh.position.set(Math.cos(a) * 0.24, 0.26, Math.sin(a) * 0.24);
+      sh.rotation.set(Math.sin(a) * 0.38, a, -Math.cos(a) * 0.38);
+      sh.scale.set(0.9, 1.2 + (i % 2) * 0.35, 0.9);
+      grp.add(sh);
+    }
+  } else if (biomeId === 'garden') {
+    for (let i = 0; i < 3; i++) {
+      const lf = new THREE.Mesh(O.tuftGeo, O.foliageMat);
+      const a = (i / 3) * Math.PI * 2;
+      lf.position.set(Math.cos(a) * 0.28, 0.14 + (i % 2) * 0.14, Math.sin(a) * 0.28);
+      lf.scale.set(1.15, 0.82, 1.15);
+      grp.add(lf);
+    }
+  } else if (biomeId === 'void') {
+    const ring = new THREE.Mesh(O.ringGeo, O.voidRingMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.55;
+    ring.scale.setScalar(1.35);
+    grp.add(ring);
+    const orb = new THREE.Mesh(O.orbGeo, O.voidRingMat);
+    orb.position.y = 0.55;
+    orb.scale.setScalar(1.1);
+    grp.add(orb);
+    G.pillarAnimItems.push({ mesh: ring, baseY: 0.55, phase: rnd(0, 6.28), rotZ: 1.4 });
+    G.pillarAnimItems.push({ mesh: orb, baseY: 0.55, phase: rnd(0, 6.28), rotY: 2.2 });
+  } else if (biomeId === 'desert') {
+    const st = new THREE.Mesh(O.stepGeo, O.sandMat);
+    st.position.y = 0.08;
+    st.scale.setScalar(1.35);
+    grp.add(st);
+    const pyr = new THREE.Mesh(O.pyramidGeo, O.goldTrimMat);
+    pyr.position.y = 0.44;
+    pyr.rotation.y = Math.PI / 4;
+    pyr.scale.setScalar(1.25);
+    grp.add(pyr);
+  } else if (biomeId === 'swamp') {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.3;
+      const stem = new THREE.Mesh(O.mushStemGeo, O.mushStemMat);
+      stem.position.set(Math.cos(a) * 0.28, 0.14, Math.sin(a) * 0.28);
+      grp.add(stem);
+      const cap = new THREE.Mesh(O.mushCapGeo, O.mushCapMat);
+      cap.position.set(Math.cos(a) * 0.28, 0.29, Math.sin(a) * 0.28);
+      cap.scale.setScalar(0.95 + (i % 2) * 0.28);
+      grp.add(cap);
+    }
+  } else if (biomeId === 'storm') {
+    const rod = new THREE.Mesh(O.rodGeo, O.ironMat);
+    rod.position.y = 0.48;
+    rod.scale.set(1.2, 1.35, 1.2);
+    grp.add(rod);
+    const orb = new THREE.Mesh(O.orbGeo, O.stormOrbMat);
+    orb.position.y = 1.06;
+    orb.scale.setScalar(1.15);
+    grp.add(orb);
+    G.pillarAnimItems.push({ mesh: orb, baseY: 1.06, phase: rnd(0, 6.28), rotY: 2.8 });
+  } else if (biomeId === 'crypt') {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const sp = new THREE.Mesh(O.spikeGeo, O.ironMat);
+      sp.position.set(Math.cos(a) * 0.45, 0.26, Math.sin(a) * 0.45);
+      grp.add(sp);
+    }
+    const core = new THREE.Mesh(O.crystalGeo, O.bloodMat);
+    core.position.y = 0.24;
+    core.scale.set(0.85, 0.72, 0.85);
+    grp.add(core);
+  } else if (biomeId === 'astral') {
+    const halo = new THREE.Mesh(O.ringGeo, O.astralMat);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.65;
+    halo.scale.setScalar(1.3);
+    grp.add(halo);
+    const star = new THREE.Mesh(O.orbGeo, O.astralMat);
+    star.position.y = 0.65;
+    star.scale.setScalar(1.25);
+    grp.add(star);
+    G.pillarAnimItems.push({ mesh: halo, baseY: 0.65, phase: rnd(0, 6.28), rotZ: 1.1 });
+    G.pillarAnimItems.push({ mesh: star, baseY: 0.65, phase: rnd(0, 6.28), rotY: -2.0 });
+  } else {
+    // ruins: subtilus samaninės uolienos vainikas
+    const moss = new THREE.Mesh(O.tuftGeo, O.foliageMat);
+    moss.position.set(0.28, 0.08, 0.22);
+    moss.scale.set(0.85, 0.45, 0.85);
+    grp.add(moss);
+  }
+  parent.add(grp);
 }
 
 function buildRoomMeshes(content) {
   const biome = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
   const wTint = (biome && biome.wallColor) ? biome.wallColor : null;
+  const bId = (biome && biome.id) ? biome.id : 'ruins';
 
   for (const c of content.walls) {
     const isSquarePillar = c.w <= 1.5 && c.d <= 1.5;
     if (isSquarePillar && typeof cloneDungeonProp === 'function' && ASSETS.models.kk_pillar_dec) {
-      const m = cloneDungeonProp('pillar_dec', wTint, 0.38);
+      const m = cloneDungeonProp('pillar_dec', wTint, 0.62);
       m.scale.set(c.w * 0.52, 0.46, c.d * 0.52);
       m.position.set(c.x, 0, c.z);
+      attachBiomePillarOrnament(m, bId);
       if (typeof attachContactShadow === 'function') attachContactShadow(m, 2.2);
       G.scene.add(m);
       G.wallMeshes.push(m);

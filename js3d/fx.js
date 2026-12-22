@@ -585,26 +585,51 @@ function project3DToScreen(wx, wy, wz) {
 }
 
 function drawFX2D() {
-  // Sužeistų monstrų mini HP juostelės virš galvų
+  // Subtili punktyrinė nutaikymo linija (Aim Sightline), kai herojus stovi ir taikosi į priešą
+  const isMoving = G.player3D && G.player3D.userData && G.player3D.userData.anim && G.player3D.userData.anim.isMoving;
+  if (G.mode === 'PLAY' && !isMoving && G.targetEnemy && !G.targetEnemy.dead) {
+    const p1 = project3DToScreen(G.playerPos.x, 0.14, G.playerPos.z);
+    const p2 = project3DToScreen(G.targetEnemy.x, 0.14, G.targetEnemy.z);
+    hx.save();
+    hx.setLineDash([7, 7]);
+    hx.lineDashOffset = -(performance.now() * 0.04);
+    hx.strokeStyle = 'rgba(128, 216, 255, 0.28)';
+    hx.lineWidth = 2;
+    hx.beginPath();
+    hx.moveTo(p1.x, p1.y);
+    hx.lineTo(p2.x, p2.y);
+    hx.stroke();
+    hx.restore();
+  }
+
+  // Sužeistų monstrų mini HP juostelės virš galvų su baltu/geltonu žalos pėdsaku (Damage Trail)
   for (const e of G.enemies3D) {
     if (e.dead || e.isBoss || e.hp >= e.maxHp || e.spawnT < 0.6) continue;
+    const frac = clamp(e.hp / e.maxHp, 0, 1);
+    if (e.hpTrailPct === undefined || e.hpTrailPct < frac) e.hpTrailPct = frac;
+    else e.hpTrailPct = Math.max(frac, e.hpTrailPct - 0.018);
     const p = project3DToScreen(e.x, 1.35, e.z);
     const bw = 34, bh = 5;
     hx.fillStyle = 'rgba(0,0,0,0.65)';
     hx.fillRect(p.x - bw / 2 - 1, p.y - 1, bw + 2, bh + 2);
+    if (e.hpTrailPct > frac + 0.01) {
+      hx.fillStyle = 'rgba(255, 235, 160, 0.85)';
+      hx.fillRect(p.x - bw / 2, p.y, bw * e.hpTrailPct, bh);
+    }
     hx.fillStyle = '#ef5350';
-    hx.fillRect(p.x - bw / 2, p.y, bw * clamp(e.hp / e.maxHp, 0, 1), bh);
+    hx.fillRect(p.x - bw / 2, p.y, bw * frac, bh);
   }
 
-  // Kylantys žalos skaičiai
+  // Kylantys tekstai (su lengvu pop-in ir auksiniu kontūru kritiniams/svarbiems pranešimams)
   for (const tx of FX.texts) {
     const p = project3DToScreen(tx.wx, tx.wy, tx.wz);
     const alpha = clamp(tx.life / tx.maxLife, 0, 1);
+    const pop = alpha > 0.82 ? 1.18 : 1.0;
     hx.save();
     hx.globalAlpha = alpha;
-    hx.font = `bold ${Math.round(16 * tx.scale)}px sans-serif`;
+    hx.font = `bold ${Math.round(16 * tx.scale * pop)}px sans-serif`;
     hx.textAlign = 'center';
-    hx.fillStyle = 'rgba(0,0,0,0.7)';
+    hx.fillStyle = 'rgba(0,0,0,0.75)';
     hx.fillText(tx.text, p.x + 1.5, p.y + 1.5);
     hx.fillStyle = tx.color;
     hx.fillText(tx.text, p.x, p.y);

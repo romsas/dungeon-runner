@@ -366,6 +366,20 @@ function updatePlayer(dt, t) {
   G.playerPos.x += G.playerVel.x * dt;
   G.playerPos.z += G.playerVel.z * dt;
 
+  // Subtilios pėdų dulkės / sniegas / pelenai bėgant
+  if (isMoving && Math.hypot(G.playerVel.x, G.playerVel.z) > 1.5 && typeof spawnParticles === 'function') {
+    G._stepDustT = (G._stepDustT || 0) - dt;
+    if (G._stepDustT <= 0) {
+      G._stepDustT = 0.19;
+      const b = (typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+      const dustCol = (b && b.id === 'ice') ? 0xdcf5ff
+        : (b && b.id === 'fire') ? 0x6b4a3e
+        : (b && b.id === 'desert') ? 0xcab07e
+        : (b && b.id === 'swamp') ? 0x5c704c : 0x909aa8;
+      spawnParticles(G.playerPos.x + rnd(-0.18, 0.18), 0.12, G.playerPos.z + rnd(-0.18, 0.18), dustCol, 1, 0.9);
+    }
+  }
+
   // Šaudymo cooldown tiksi VISADA (net judant) — tai panaikina stutter-step rapid-fire exploitą!
   if (G.mode === 'PLAY' && G.shootT > 0) {
     G.shootT = Math.max(0, G.shootT - dt);
@@ -460,6 +474,32 @@ function updatePlayer(dt, t) {
     const sr = G.player3D.userData.shieldRing;
     sr.visible = hasShield;
     if (hasShield) sr.rotation.z = t * 2.2;
+  }
+
+  // Herojaus sinergijos žemės aura (matoma atrakinus bet kurią kortų sinergiją!)
+  const hasSyn = G.mode === 'PLAY' && G.run && G.run.synergies && G.run.synergies.length > 0;
+  if (hasSyn && !G.heroSynergyAura && SHARED.heroSynergyGeo) {
+    const sMat = new THREE.MeshBasicMaterial({
+      color: 0xffd54a, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false,
+    });
+    const sa = new THREE.Mesh(SHARED.heroSynergyGeo, sMat);
+    sa.rotation.x = -Math.PI / 2;
+    sa.position.y = -0.195;
+    sa.userData.keepOnHeroSwap = true;
+    G.player3D.add(sa);
+    G.heroSynergyAura = sa;
+  }
+  if (G.heroSynergyAura) {
+    G.heroSynergyAura.visible = hasSyn;
+    if (hasSyn) {
+      const lastSyn = G.run.synergies[G.run.synergies.length - 1];
+      const sHex = lastSyn === 'inferno_blast' ? 0xff7043
+        : lastSyn === 'superconduct' ? 0x40c4ff
+        : lastSyn === 'soul_leech' ? 0x76ff03 : 0xffd54a;
+      G.heroSynergyAura.material.color.setHex(sHex);
+      G.heroSynergyAura.rotation.z = -t * 1.4;
+      G.heroSynergyAura.scale.setScalar(1 + Math.sin(t * 3.8) * 0.06);
+    }
   }
 
   // Jei užsikrovė KayKit CC0 .glb modelis su tikromis animacijomis — perjungiam pagal pasirinktą ginklą!

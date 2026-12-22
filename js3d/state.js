@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.41';
+const GAME_VERSION = 'v1.42';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -81,6 +81,10 @@ const G = {
   isTreasureCardPick: false,
   treasureUsedInRun: false,
   roomTraps: [],
+  pillarAnimItems: [],
+  stormFlashT: 0,
+  portalFlashAlpha: 0,
+  heroSynergyAura: null,
   roomTookDamage: false,
   pendingDevilDeal: false,
   devilOffer: null,
@@ -419,6 +423,35 @@ function initSharedResources() {
   SHARED.staffProjMat = new THREE.MeshStandardMaterial({ color: 0xe1bee7, emissive: 0xaa00ff, emissiveIntensity: 1.5, roughness: 0.15 });
   SHARED.boomGeo = new THREE.TorusGeometry(0.26, 0.055, 6, 14);
   SHARED.boomMat = new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.2 });
+
+  // Reusable floor torch glow & chapter-unique pillar ornament resources
+  SHARED.torchPoolGeo = new THREE.PlaneGeometry(3.8, 3.8);
+  SHARED.heroSynergyGeo = new THREE.RingGeometry(0.62, 0.78, 28);
+  SHARED.pillarOrn = {
+    crystalGeo: new THREE.ConeGeometry(0.22, 0.68, 5),
+    ringGeo: new THREE.TorusGeometry(0.56, 0.055, 6, 20),
+    pyramidGeo: new THREE.ConeGeometry(0.64, 0.56, 4),
+    stepGeo: new THREE.BoxGeometry(0.95, 0.16, 0.95),
+    tuftGeo: new THREE.DodecahedronGeometry(0.32, 0),
+    mushCapGeo: new THREE.ConeGeometry(0.24, 0.18, 7),
+    mushStemGeo: new THREE.CylinderGeometry(0.05, 0.06, 0.24, 6),
+    rodGeo: new THREE.CylinderGeometry(0.045, 0.075, 0.92, 6),
+    orbGeo: new THREE.OctahedronGeometry(0.22, 0),
+    spikeGeo: new THREE.ConeGeometry(0.09, 0.52, 5),
+
+    magmaMat: new THREE.MeshStandardMaterial({ color: 0xff6d00, emissive: 0xff3d00, emissiveIntensity: 0.65, roughness: 0.3 }),
+    iceMat: new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x0288d1, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.88 }),
+    foliageMat: new THREE.MeshStandardMaterial({ color: 0x355732, roughness: 0.92 }),
+    voidRingMat: new THREE.MeshStandardMaterial({ color: 0xb388ff, emissive: 0x651fff, emissiveIntensity: 0.7, roughness: 0.3 }),
+    sandMat: new THREE.MeshStandardMaterial({ color: 0xb89660, roughness: 0.88 }),
+    goldTrimMat: new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.65, roughness: 0.35 }),
+    mushCapMat: new THREE.MeshStandardMaterial({ color: 0x5c7a48, roughness: 0.82 }),
+    mushStemMat: new THREE.MeshStandardMaterial({ color: 0xc5bba8, roughness: 0.9 }),
+    ironMat: new THREE.MeshStandardMaterial({ color: 0x37474f, metalness: 0.75, roughness: 0.38 }),
+    stormOrbMat: new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 0.85, roughness: 0.2 }),
+    bloodMat: new THREE.MeshStandardMaterial({ color: 0xc62828, emissive: 0xff1744, emissiveIntensity: 0.55, roughness: 0.4 }),
+    astralMat: new THREE.MeshStandardMaterial({ color: 0xffe082, emissive: 0xffb300, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 }),
+  };
 }
 
 function getParticleMat(hex) {

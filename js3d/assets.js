@@ -70,36 +70,36 @@ const KAYKIT_CHAR_MAP = {
   player_heavy_bow:   { key: 'kk_hero_rogue',   scale: 0.64, tint: 0xffd54a, emissive: 0xffb300, keepWeapons: ['2H_Crossbow'] },
   player_magic_staff: { key: 'kk_mage',         scale: 0.62, tint: 0x7c4dff, emissive: 0x00e5ff, keepWeapons: ['2H_Staff'] },
   player_boomerang:   { key: 'kk_hero_rogue',   scale: 0.62, tint: 0x4dd0e1, emissive: 0x00bcd4, keepWeapons: ['Throwable', 'Knife'] },
-  // 18 monstrų
-  skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: null,     emissive: null },
-  spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x263238, emissive: 0x76ff03 },
-  imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0xd50000, emissive: 0xff3d00, rotY: -Math.PI / 2 },
-  fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xff6d00, emissive: 0xff3d00, keepWeapons: ['1H_Wand'] },
-  lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0xbf360c, emissive: 0xff5722, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
-  ember_mage:     { key: 'kk_skel_mage',    scale: 0.58, tint: 0xff8a65, emissive: 0xff5722 },
-  magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4e342e, emissive: 0xff3d00, keepWeapons: ['1H_Sword', 'Spike_Shield'] },
-  ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x4fc3f7, emissive: 0x00b0ff, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
-  frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x80deea, emissive: 0x00e5ff, rotY: -Math.PI / 2 },
-  cryo_archer:    { key: 'kk_skel_rogue',   scale: 0.58, tint: 0x80deea, emissive: 0x00b0ff },
-  blizzard_orb:   { key: 'qt_slime_eye',    scale: 0.42, tint: 0x80d8ff, emissive: 0x00e5ff },
-  spore_spitter:  { key: 'qt_frog',         scale: 0.40, tint: 0x76ff03, emissive: 0x64dd17 },
-  thorn_stalker:  { key: 'qt_rat',          scale: 0.44, tint: 0x2e7d32, emissive: 0x00e676 },
-  vine_lancer:    { key: 'qt_snake',        scale: 0.44, tint: 0x43a047, emissive: 0x69f0ae },
-  void_eye:       { key: 'qt_slime_eye',    scale: 0.44, tint: 0x4a148c, emissive: 0xb388ff },
-  void_weaver:    { key: 'kk_skel_mage',    scale: 0.60, tint: 0xb388ff, emissive: 0xaa00ff },
-  shadow_dasher:  { key: 'kk_skel_rogue',   scale: 0.62, tint: 0x7e57c2, emissive: 0xd500f9 },
-  void_assassin:  { key: 'kk_skel_rogue',   scale: 0.60, tint: 0x9575cd, emissive: 0x7c4dff },
-  // 10 bosų
-  bone_king:      { key: 'kk_skel_warrior', scale: 1.05, tint: 0xfff8e1, emissive: 0xffd54f },
-  magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0xd84315, emissive: 0xff5722, keepWeapons: ['2H_Axe'] },
-  ice_titan:      { key: 'kk_barbarian',    scale: 1.10, tint: 0x29b6f6, emissive: 0x00e5ff, keepWeapons: ['2H_Axe'] },
-  thorn_queen:    { key: 'kk_mage',         scale: 1.06, tint: 0x2e7d32, emissive: 0xe040fb, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
-  void_overlord:  { key: 'kk_mage',         scale: 1.10, tint: 0x311b92, emissive: 0x7c4dff, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
-  sand_pharaoh:   { key: 'kk_skel_mage',    scale: 1.06, tint: 0xffe082, emissive: 0xffb300 },
-  plague_hydra:   { key: 'qt_snake',        scale: 0.96, tint: 0x33691e, emissive: 0x76ff03 },
-  storm_warden:   { key: 'kk_knight',       scale: 1.08, tint: 0x0288d1, emissive: 0x00e5ff, keepWeapons: ['2H_Sword'] },
-  blood_lord:     { key: 'kk_skel_warrior', scale: 1.08, tint: 0xef5350, emissive: 0xd50000 },
-  astral_emperor: { key: 'kk_skel_mage',    scale: 1.12, tint: 0xe1bee7, emissive: 0xffd54f },
+  // 18 monstrų (natūralesnės, žemiškos PBR spalvos — susilieja su grindimis!)
+  skeleton:       { key: 'kk_skel_minion',  scale: 0.56, tint: 0xb8b0a0, emissive: null,     emissiveInt: 0 },
+  spider:         { key: 'qt_spider',       scale: 0.36, tint: 0x3b332d, emissive: null,     emissiveInt: 0 },
+  imp:            { key: 'qt_wasp',         scale: 0.36, tint: 0x7d2822, emissive: 0x5c1810, emissiveInt: 0.06, rotY: -Math.PI / 2 },
+  fire_elemental: { key: 'kk_mage',         scale: 0.58, tint: 0xb84a1c, emissive: 0xff5722, emissiveInt: 0.16, keepWeapons: ['1H_Wand'] },
+  lava_brute:     { key: 'kk_barbarian',    scale: 0.65, tint: 0x5c2b20, emissive: 0x8f2d14, emissiveInt: 0.06, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
+  ember_mage:     { key: 'kk_skel_mage',    scale: 0.58, tint: 0x8c3b28, emissive: 0xc84b20, emissiveInt: 0.09 },
+  magma_bomber:   { key: 'kk_knight',       scale: 0.58, tint: 0x4a332d, emissive: 0xa63a18, emissiveInt: 0.07, keepWeapons: ['1H_Sword', 'Spike_Shield'] },
+  ice_golem:      { key: 'kk_barbarian',    scale: 0.65, tint: 0x5b8299, emissive: 0x2a5c78, emissiveInt: 0.06, keepWeapons: ['1H_Axe', 'Barbarian_Round_Shield'] },
+  frost_wisp:     { key: 'qt_wasp',         scale: 0.36, tint: 0x72a8bd, emissive: 0x4fc3f7, emissiveInt: 0.14, rotY: -Math.PI / 2 },
+  cryo_archer:    { key: 'kk_skel_rogue',   scale: 0.58, tint: 0x5f859c, emissive: 0x295975, emissiveInt: 0.05 },
+  blizzard_orb:   { key: 'qt_slime_eye',    scale: 0.42, tint: 0x6ea9c4, emissive: 0x4fc3f7, emissiveInt: 0.16 },
+  spore_spitter:  { key: 'qt_frog',         scale: 0.40, tint: 0x3f5939, emissive: null,     emissiveInt: 0 },
+  thorn_stalker:  { key: 'qt_rat',          scale: 0.44, tint: 0x4a3d30, emissive: null,     emissiveInt: 0 },
+  vine_lancer:    { key: 'qt_snake',        scale: 0.44, tint: 0x395238, emissive: null,     emissiveInt: 0 },
+  void_eye:       { key: 'qt_slime_eye',    scale: 0.44, tint: 0x4a2f6e, emissive: 0x7c4dff, emissiveInt: 0.16 },
+  void_weaver:    { key: 'kk_skel_mage',    scale: 0.60, tint: 0x5c4382, emissive: 0x651fff, emissiveInt: 0.11 },
+  shadow_dasher:  { key: 'kk_skel_rogue',   scale: 0.62, tint: 0x362b47, emissive: 0x5e35b1, emissiveInt: 0.07 },
+  void_assassin:  { key: 'kk_skel_rogue',   scale: 0.60, tint: 0x4a3a6b, emissive: 0x512da8, emissiveInt: 0.08 },
+  // 10 bosų (prislopintas švytėjimas, kad atrodytų masyviai ir natūraliai!)
+  bone_king:      { key: 'kk_skel_warrior', scale: 1.05, tint: 0xd9cfb8, emissive: 0xffd54f, emissiveInt: 0.10 },
+  magma_golem:    { key: 'kk_barbarian',    scale: 1.10, tint: 0x8f341b, emissive: 0xff5722, emissiveInt: 0.14, keepWeapons: ['2H_Axe'] },
+  ice_titan:      { key: 'kk_barbarian',    scale: 1.10, tint: 0x4b87a8, emissive: 0x00b0ff, emissiveInt: 0.12, keepWeapons: ['2H_Axe'] },
+  thorn_queen:    { key: 'kk_mage',         scale: 1.06, tint: 0x365938, emissive: 0x8e5ea2, emissiveInt: 0.10, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
+  void_overlord:  { key: 'kk_mage',         scale: 1.10, tint: 0x3e2a66, emissive: 0x7c4dff, emissiveInt: 0.14, keepWeapons: ['2H_Staff', 'Spellbook_open'] },
+  sand_pharaoh:   { key: 'kk_skel_mage',    scale: 1.06, tint: 0xc9ab6e, emissive: 0xffb300, emissiveInt: 0.10 },
+  plague_hydra:   { key: 'qt_snake',        scale: 0.96, tint: 0x3b522c, emissive: 0x689f38, emissiveInt: 0.10 },
+  storm_warden:   { key: 'kk_knight',       scale: 1.08, tint: 0x2f6582, emissive: 0x00b8d4, emissiveInt: 0.13, keepWeapons: ['2H_Sword'] },
+  blood_lord:     { key: 'kk_skel_warrior', scale: 1.08, tint: 0x8f2d2d, emissive: 0xc62828, emissiveInt: 0.12 },
+  astral_emperor: { key: 'kk_skel_mage',    scale: 1.12, tint: 0xb098c9, emissive: 0xffd54f, emissiveInt: 0.14 },
 };
 
 function _registerLoadedGLB(key, gltf, onAfter) {
@@ -226,17 +226,33 @@ function cloneAnimatedCharacter(entityKey) {
     });
   }
 
+  const isHero = entityKey.indexOf('player_') === 0;
+  const activeBiome = (!isHero && typeof getCurrentBiome === 'function') ? getCurrentBiome() : null;
+  const floorHex = (activeBiome && activeBiome.floorShades && activeBiome.floorShades[0]) ? activeBiome.floorShades[0] : null;
+  const floorCol = floorHex ? new THREE.Color(floorHex) : null;
   const clonedMats = [];
   clone.traverse((o) => {
     if (o.isMesh && o.material) {
       const cloneMat = (mat) => {
         const m = mat.clone();
         if (cfg.tint && m.color) {
-          m.color.lerp(new THREE.Color(cfg.tint), 0.45);
+          m.color.lerp(new THREE.Color(cfg.tint), isHero ? 0.45 : 0.62);
         }
-        if (cfg.emissive && m.emissive) {
-          m.emissive.setHex(cfg.emissive);
-          m.emissiveIntensity = 0.28;
+        if (floorCol && m.color) {
+          // Lengvas 22% grindų spalvos įmaišymas — monstrai natūraliai „įauga“ į biomo aplinką!
+          m.color.lerp(floorCol, 0.22);
+        }
+        if (m.emissive) {
+          if (cfg.emissive && cfg.emissiveInt !== 0) {
+            m.emissive.setHex(cfg.emissive);
+            m.emissiveIntensity = cfg.emissiveInt != null ? cfg.emissiveInt : 0.08;
+          } else if (!isHero) {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0;
+          }
+        }
+        if (!isHero && m.roughness !== undefined) {
+          m.roughness = Math.max(0.58, m.roughness);
         }
         clonedMats.push(m);
         return m;
