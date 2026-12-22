@@ -508,6 +508,14 @@ function updateBullets(dt) {
     }
 
     if (hitWall || hitOuterX || hitOuterZ) {
+      if (!b.enemy && b.playerBoomerang && !b.returning) {
+        b.returning = true;
+        if (b.hitIds) b.hitIds.clear();
+        spawnParticles(prevX, 0.8, prevZ, 0x80deea, 4, 2.5);
+        b.mesh.position.x = prevX;
+        b.mesh.position.z = prevZ;
+        continue;
+      }
       if (b.enemy && b.splitAfter > 0) explodeBombAt(prevX, prevZ);
       else spawnParticles(prevX, 0.75, prevZ, b.enemy ? (b.trailHex || 0xf06292) : 0xcfd8dc, 3, 2);
       G.scene.remove(b.mesh);

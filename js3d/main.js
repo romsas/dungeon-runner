@@ -127,6 +127,9 @@ function quitRunToMenu() {
   if (typeof clearRoomTraps === 'function') clearRoomTraps();
   if (typeof setPortalOpen === 'function') setPortalOpen(false);
   G.bossBannerT = 0;
+  G.synergyBannerT = 0;
+  G.portalFlashAlpha = 0;
+  G.playerVel = { x: 0, z: 0 };
   G.mode = 'MENU';
   syncMenuBossPreview(getCurrentBiome());
 }
@@ -150,7 +153,9 @@ function enterRoom(roomNum) {
   // Grąžinam žaidėją į apatinę starto zoną + atstatom skydą ir regen
   G.playerPos.x = 0;
   G.playerPos.z = ROOM_H / 2 - 3;
+  G.playerVel = { x: 0, z: 0 };
   G.playerAngle = Math.PI;
+  G.playerVisualAngle = Math.PI;
   G.stats.shield = G.stats.shieldMax;
   if (roomNum > 1 && G.stats.regen > 0) {
     G.run.hp = Math.min(G.run.maxHp, G.run.hp + G.stats.regen);

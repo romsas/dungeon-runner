@@ -66,9 +66,45 @@ async function cloudLogin(nick, pin, silent) {
       try { localStorage.removeItem('dr3d_dev'); } catch (e) {}
     }
     if (data.save) {
+      const ds = data.save;
+      const cur = G.save || {};
       G.save = Object.assign(
-        { unlocked: 1, gold: 0, best: {}, meta: { hp: 0, dmg: 0, magnet: 0, crit: 0 } },
-        data.save
+        {
+          unlocked: 1,
+          gold: 0,
+          best: {},
+          meta: {},
+          weapon: cur.weapon || 'crossbow',
+          weapons: (Array.isArray(cur.weapons) && cur.weapons.length) ? cur.weapons : ['crossbow'],
+          bestEndless: cur.bestEndless || { room: 0, score: 0 },
+          stats: cur.stats || { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+          claimedAch: Array.isArray(cur.claimedAch) ? cur.claimedAch : [],
+        },
+        ds,
+        {
+          meta: Object.assign(
+            { hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 },
+            cur.meta || {},
+            ds.meta || {}
+          ),
+          stats: Object.assign(
+            { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+            cur.stats || {},
+            ds.stats || {}
+          ),
+          bestEndless: Object.assign(
+            { room: 0, score: 0 },
+            cur.bestEndless || {},
+            ds.bestEndless || {}
+          ),
+          weapon: ds.weapon || cur.weapon || 'crossbow',
+          weapons: (Array.isArray(ds.weapons) && ds.weapons.length)
+            ? ds.weapons
+            : ((Array.isArray(cur.weapons) && cur.weapons.length) ? cur.weapons : ['crossbow']),
+          claimedAch: Array.isArray(ds.claimedAch)
+            ? ds.claimedAch
+            : (Array.isArray(cur.claimedAch) ? cur.claimedAch : []),
+        }
       );
       try { localStorage.setItem('dr3d_save', JSON.stringify(G.save)); } catch (e) {}
     }

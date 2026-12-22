@@ -234,21 +234,24 @@ function applyBiomeTheme(biome) {
       deep.setHex(0x3b0802);
       mid.setHex(0xd84315);
       foam.setHex(0xffb74d);
-      u.uMode.value = 1.0; // lava
-    } else if (biome.id === 'ice' || biome.id === 'storm') {
+      u.uMode.value = 1.0; // lava basalt crust
+    } else if (biome.id === 'ice') {
       deep.setHex(0x0a324d);
       mid.setHex(0x29b6f6);
       foam.setHex(0xb3e5fc);
-      u.uMode.value = biome.id === 'ice' ? 2.0 : 0.0;
+      u.uMode.value = 2.0; // crystalline ice
+    } else if (biome.id === 'storm') {
+      deep.setHex(0x0a324d);
+      mid.setHex(0x29b6f6);
+      foam.setHex(0xb3e5fc);
+      u.uMode.value = 0.0; // storm water caustics
     } else if (biome.id === 'swamp') {
       deep.setHex(0x0a2608);
       mid.setHex(0x2e7d1e);
-      foam.setHex(0xaeea00);
-      u.uMode.value = 1.0;
-    } else if (biome.id === 'void' || biome.id === 'astral' || biome.id === 'crypt') {
-      u.uMode.value = 1.0;
+      foam.setHex(0x9ccc65);
+      u.uMode.value = 0.0; // swamp liquid caustics
     } else {
-      u.uMode.value = 0.0;
+      u.uMode.value = 0.0; // water / void / astral / crypt / garden / desert caustics
     }
     u.uDeepColor.value.copy(deep);
     u.uMidColor.value.copy(mid);
@@ -263,6 +266,7 @@ function applyBiomeTheme(biome) {
       if (torch.light) torch.light.color.copy(tc);
       if (torch.flame && torch.flame.material) torch.flame.material.color.copy(tc);
       if (torch.glow && torch.glow.material) torch.glow.material.color.copy(tc);
+      if (torch.floorPool && torch.floorPool.material) torch.floorPool.material.color.copy(tc);
     }
   }
   if (G.rimLight && biome.accent) {

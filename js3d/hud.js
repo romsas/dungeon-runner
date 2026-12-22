@@ -222,12 +222,20 @@ function drawPlayHUD() {
   hx.fillStyle = '#ffd54a';
   hx.fillText(scTxt, G.W - 14, 54 + top);
 
-  // Eilutė 3: kairėje aktyvių skill'ų ikonėlės, dešinėje (tik DEV) GOD + BOSS mygtukai
+  // Eilutė 3: kairėje aktyvių skill'ų ikonėlės (ribojam iki 9 + '+N', kad neužliptų ant FPS/DEV!)
   if (G.run.upgrades && G.run.upgrades.length && typeof CARDS !== 'undefined') {
-    const icons = G.run.upgrades.map((id) => {
+    const maxIcons = 9;
+    const allIcons = G.run.upgrades.map((id) => {
       const c = CARDS.find((x) => x.id === id);
-      return c ? c.icon : '';
-    }).join(' ');
+      if (c) return c.icon;
+      if (typeof DEVIL_DEALS !== 'undefined') {
+        const d = DEVIL_DEALS.find((x) => x.id === id);
+        if (d) return d.icon;
+      }
+      return '';
+    }).filter(Boolean);
+    const extra = Math.max(0, allIcons.length - maxIcons);
+    const icons = allIcons.slice(0, maxIcons).join(' ') + (extra > 0 ? ` +${extra}` : '');
     hx.textAlign = 'left'; hx.font = '13px sans-serif'; hx.fillStyle = '#fff';
     hx.fillText(icons, 14, 76 + top);
   }
@@ -945,7 +953,10 @@ function drawEndOverlay(victory) {
   }
 
   drawRoundBtn(cx - bw / 2, cy + 140, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', '🏠  MAIN MENU', 15);
-  addUIButton(cx - bw / 2, cy + 140, bw, 44, () => { G.mode = 'MENU'; });
+  addUIButton(cx - bw / 2, cy + 140, bw, 44, () => {
+    if (typeof quitRunToMenu === 'function') quitRunToMenu();
+    else G.mode = 'MENU';
+  });
 }
 
 function showError(msg) {

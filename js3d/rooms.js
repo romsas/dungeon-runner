@@ -1014,11 +1014,11 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
   const walls = [], waters = [];
   if (isCampfireRoom) return { walls, waters };
   if (isBossRoom) {
-    // Boso arena: 4 kampinės kolonos uždangai + labai plati centrinė erdvė išvengimui
+    // Boso arena: 4 kampinės kolonos uždangai (apatinės iki arenos apačios) + plati centrinė erdvė
     walls.push({ x: -4.2, z: -4.2, w: 1.3, d: 1.3 });
     walls.push({ x:  4.2, z: -4.2, w: 1.3, d: 1.3 });
-    walls.push({ x: -4.2, z:  2.8, w: 1.3, d: 1.3 });
-    walls.push({ x:  4.2, z:  2.8, w: 1.3, d: 1.3 });
+    walls.push({ x: -4.2, z:  5.4, w: 1.3, d: 1.3 });
+    walls.push({ x:  4.2, z:  5.4, w: 1.3, d: 1.3 });
     return { walls, waters };
   }
 
@@ -1030,7 +1030,7 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     // Stulpai + 2 centriniai vandens tvenkiniai
     waters.push({ x: 0, z: -3.4, w: 2.4, d: 2.0 });
     waters.push({ x: 0, z:  1.4, w: 2.4, d: 2.0 });
-    for (const z of [-5.5, -1.0, 3.2]) {
+    for (const z of [-5.5, -1.0, 3.2, 6.6]) {
       walls.push({ x: -3.6, z, w: 1.6, d: 0.8 });
       walls.push({ x:  3.6, z, w: 1.6, d: 0.8 });
     }
@@ -1043,6 +1043,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  3.8, z: -0.8, w: T, d: 2.6 });
     walls.push({ x: -3.3, z:  3.4, w: 2.4, d: T });
     walls.push({ x:  3.3, z:  3.4, w: 2.4, d: T });
+    walls.push({ x: -3.8, z:  6.2, w: 2.0, d: T });
+    walls.push({ x:  3.8, z:  6.2, w: 2.0, d: T });
   } else if (tpl === 2) {
     // Deimantas + 2 šoninės vandens zonos
     waters.push({ x: -4.4, z: -1.4, w: 2.0, d: 2.8 });
@@ -1053,6 +1055,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x: 0, z: -1.4, w: 2.8, d: T });
     walls.push({ x: -4.0, z:  2.4, w: 1.8, d: T });
     walls.push({ x:  4.0, z:  2.4, w: 1.8, d: T });
+    walls.push({ x: -4.0, z:  6.4, w: 1.8, d: T });
+    walls.push({ x:  4.0, z:  6.4, w: 1.8, d: T });
   } else if (tpl === 3) {
     // Dvigubi koridoriai + vandens salelė centre ir šonuose
     waters.push({ x: 0, z: -1.8, w: 2.4, d: 2.4 });
@@ -1065,6 +1069,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  3.6, z: -2.0, w: 2.2, d: T });
     walls.push({ x: -3.8, z:  2.8, w: 1.2, d: 1.8 });
     walls.push({ x:  3.8, z:  2.8, w: 1.2, d: 1.8 });
+    walls.push({ x: -4.2, z:  6.6, w: 1.2, d: 1.4 });
+    walls.push({ x:  4.2, z:  6.6, w: 1.2, d: 1.4 });
   } else if (tpl === 4) {
     // Atviras labirintas + 2 vandens baseinai
     waters.push({ x: -4.2, z: -3.0, w: 2.0, d: 2.2 });
@@ -1076,6 +1082,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  3.8, z:  0.4, w: T, d: 2.4 });
     walls.push({ x: -3.2, z:  3.6, w: 2.2, d: T });
     walls.push({ x:  3.2, z:  3.6, w: 2.2, d: T });
+    walls.push({ x: -3.8, z:  6.6, w: 2.0, d: T });
+    walls.push({ x:  3.8, z:  6.6, w: 2.0, d: T });
   } else if (tpl === 5) {
     // Didelės vandens salos + tiltas centre
     waters.push({ x: -3.6, z: -1.5, w: 2.6, d: 3.2 });
@@ -1086,6 +1094,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x: 0, z:  1.4, w: 1.4, d: 1.4 });
     walls.push({ x: -3.4, z:  3.6, w: 2.0, d: T });
     walls.push({ x:  3.4, z:  3.6, w: 2.0, d: T });
+    walls.push({ x: -4.0, z:  6.6, w: 2.0, d: T });
+    walls.push({ x:  4.0, z:  6.6, w: 2.0, d: T });
   } else if (tpl === 6) {
     // Dvigubi tiltai per vandenį + šoninės uždangos
     waters.push({ x: 0, z: -1.6, w: 2.6, d: 2.6 });
@@ -1095,6 +1105,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  2.6, z: -5.6, w: 2.0, d: T });
     walls.push({ x: -2.6, z:  2.8, w: 2.0, d: T });
     walls.push({ x:  2.6, z:  2.8, w: 2.0, d: T });
+    walls.push({ x: -3.8, z:  6.2, w: 2.0, d: T });
+    walls.push({ x:  3.8, z:  6.2, w: 2.0, d: T });
   } else if (tpl === 7) {
     // Tvirtovės kiemas (be vandens — gryna sienų taktika)
     walls.push({ x: -2.4, z: -3.6, w: 1.8, d: T });
@@ -1105,6 +1117,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  4.4, z: -6.4, w: 1.2, d: 1.2 });
     walls.push({ x: -4.4, z:  3.6, w: 1.2, d: 1.2 });
     walls.push({ x:  4.4, z:  3.6, w: 1.2, d: 1.2 });
+    walls.push({ x: -4.4, z:  6.8, w: 1.2, d: 1.2 });
+    walls.push({ x:  4.4, z:  6.8, w: 1.2, d: 1.2 });
   } else if (tpl === 8) {
     // Įstrižas kanjonas + 2 vandens tvenkiniai kampuose
     waters.push({ x: -4.2, z:  3.0, w: 2.4, d: 2.2 });
@@ -1114,6 +1128,8 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x:  2.6, z: -1.2, w: 2.6, d: T });
     walls.push({ x: -2.6, z:  1.2, w: 2.6, d: T });
     walls.push({ x:  3.4, z:  3.4, w: 2.2, d: T });
+    walls.push({ x: -3.8, z:  6.4, w: 2.2, d: T });
+    walls.push({ x:  3.8, z:  6.8, w: 2.0, d: T });
   } else if (tpl === 9) {
     // Keturi kampiniai ežerai + centriniai stulpai
     waters.push({ x: -4.0, z: -5.2, w: 2.4, d: 2.4 });
@@ -1124,17 +1140,21 @@ function generateRoomContent(room, isBossRoom, isCampfireRoom) {
     walls.push({ x: -1.8, z: -1.6, w: 1.2, d: 1.2 });
     walls.push({ x:  1.8, z: -1.6, w: 1.2, d: 1.2 });
     walls.push({ x: 0, z:  2.2, w: 1.8, d: T });
+    walls.push({ x: -4.0, z:  6.6, w: 1.2, d: 1.2 });
+    walls.push({ x:  4.0, z:  6.6, w: 1.2, d: 1.2 });
   } else if (tpl === 10) {
     // Platus zigzagas (gryna sienų taktika)
     walls.push({ x: -2.2, z: -6.2, w: 4.0, d: T });
     walls.push({ x:  2.2, z: -3.0, w: 4.0, d: T });
     walls.push({ x: -2.2, z:  0.2, w: 4.0, d: T });
     walls.push({ x:  2.2, z:  3.4, w: 4.0, d: T });
+    walls.push({ x: -4.0, z:  6.6, w: 2.4, d: T });
+    walls.push({ x:  4.0, z:  6.6, w: 2.4, d: T });
   } else if (tpl === 11) {
     // Kolonos ir platūs šoniniai vandens kanalai
     waters.push({ x: -4.8, z: -2.0, w: 2.0, d: 6.0 });
     waters.push({ x:  4.8, z: -2.0, w: 2.0, d: 6.0 });
-    for (const [x, z] of [[-1.8, -5.6], [1.8, -5.6], [0, -2.6], [-2.0, 0.4], [2.0, 0.4], [0, 3.2]]) {
+    for (const [x, z] of [[-1.8, -5.6], [1.8, -5.6], [0, -2.6], [-2.0, 0.4], [2.0, 0.4], [0, 3.2], [-3.2, 6.6], [3.2, 6.6]]) {
       walls.push({ x, z, w: 1.2, d: 1.2 });
     }
   } else if (tpl === 12) {
