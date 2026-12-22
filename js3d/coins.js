@@ -100,46 +100,48 @@ function buyMetaUpgrade(key) {
   return true;
 }
 
+const _coinMeshPool = [];
+
+function _releaseCoinMesh(mesh) {
+  if (!mesh) return;
+  G.scene.remove(mesh);
+  if (_coinMeshPool.length < 40) _coinMeshPool.push(mesh);
+}
+
 function spawnCoins(x, z, count) {
-  if (!SHARED.coinGlowMat && SHARED.glowTex) {
-    SHARED.coinGlowMat = new THREE.SpriteMaterial({
-      map: SHARED.glowTex, color: 0xffd54f, transparent: true, opacity: 0.45,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-  }
-  for (let i = 0; i < count; i++) {
-    const grp = new THREE.Group();
-    const disc = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
-    disc.rotation.x = Math.PI / 2;
-    disc.castShadow = true;
-    grp.add(disc);
-    if (SHARED.coinRimGeo) {
-      const rim = new THREE.Mesh(SHARED.coinRimGeo, SHARED.coinMat);
-      grp.add(rim);
+  if (!count || count <= 0) return;
+  // Suspaudžiam didelius monetų kritimus į mažiau 3D mesh'ų (tiksli aukso suma išsaugoma!)
+  const maxDrop = (G.coins3D.length >= 14) ? 2 : 6;
+  const n = Math.min(count, maxDrop);
+  const baseVal = Math.floor(count / n);
+  let rem = count - baseVal * n;
+  for (let i = 0; i < n; i++) {
+    let mesh = _coinMeshPool.pop();
+    if (!mesh) {
+      mesh = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
     }
-    if (G.gfxUltra !== false && SHARED.coinGlowMat) {
-      const sp = new THREE.Sprite(SHARED.coinGlowMat);
-      sp.scale.set(0.65, 0.65, 1);
-      grp.add(sp);
-    }
-    grp.position.set(x, 0.45, z);
-    G.scene.add(grp);
+    mesh.rotation.set(Math.PI / 2, 0, 0);
+    mesh.position.set(x, 0.45, z);
+    G.scene.add(mesh);
+    const val = baseVal + (rem > 0 ? (rem--, 1) : 0);
     const ang = Math.random() * Math.PI * 2;
     const spd = 1.8 + Math.random() * 2.2;
     G.coins3D.push({
-      mesh: grp,
+      mesh,
       x, y: 0.45, z,
       vx: Math.cos(ang) * spd,
       vy: 3.4 + Math.random() * 1.6,
       vz: Math.sin(ang) * spd,
-      val: 1,
+      val,
       age: 0,
     });
   }
 }
 
 function clearCoins() {
-  for (const c of G.coins3D) G.scene.remove(c.mesh);
+  for (const c of G.coins3D) _releaseCoinMesh(c.mesh);
   G.coins3D.length = 0;
 }
 
@@ -148,7 +150,7 @@ function updateCoins(dt) {
   for (let i = G.coins3D.length - 1; i >= 0; i--) {
     const c = G.coins3D[i];
     c.age += dt;
-    c.mesh.rotation.y += 4.8 * dt;
+    c.mesh.rotation.z += 5.2 * dt;
 
     if (c.y > 0.25 || c.vy > 0) {
       c.vy -= 11 * dt;
@@ -175,13 +177,10 @@ function updateCoins(dt) {
     c.mesh.position.set(c.x, c.y + Math.sin(c.age * 5) * 0.05, c.z);
 
     if (c.age > 0.2 && d < 0.78) {
-      G.scene.remove(c.mesh);
+      _releaseCoinMesh(c.mesh);
       G.coins3D.splice(i, 1);
       G.run.goldEarned += c.val;
       G.save.gold += c.val;
-      if (!G.portalOpen && typeof spawnParticles === 'function') {
-        spawnParticles(c.x, 0.4, c.z, 0xffe066, 2, 2.0);
-      }
       if (typeof SFX !== 'undefined') SFX.coin();
       // Sujungiam greitai surenkamas monetas į 1 bendrą užrašą BE lėtų Canvas2D emoji!
       const existingTxt = (typeof FX !== 'undefined' && FX.texts)

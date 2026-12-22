@@ -406,7 +406,7 @@ function updateEnemies(dt, t) {
         G.run.goldEarned += bonus;
         G.save.gold += bonus;
         if (typeof spawnFloatingText === 'function') {
-          spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, `✨ FLAWLESS! +${bonus} 🪙`, '#ffd54a', 1.25);
+          spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, `FLAWLESS! +${bonus} GOLD`, '#ffd54a', 1.25);
         }
         const canDevil = G.isEndless ? (G.run.room >= 2 && G.run.room % 5 !== 0) : (G.run.room >= 2 && G.run.room < biome.rooms);
         if (canDevil && Math.random() < 0.45) {
@@ -420,7 +420,7 @@ function updateEnemies(dt, t) {
         if (G.run.room % 5 === 0) {
           G.biomeIdx = (G.biomeIdx + 1) % BIOMES.length;
           if (typeof spawnFloatingText === 'function') {
-            spawnFloatingText(0, 2.3, 0, '🌀 NEXT REALM UNLOCKED!', '#80d8ff', 1.3);
+            spawnFloatingText(0, 2.3, 0, 'NEXT REALM UNLOCKED!', '#80d8ff', 1.3);
           }
         }
         setPortalOpen(true);

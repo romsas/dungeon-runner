@@ -158,11 +158,10 @@ const SFX = (function () {
       let lastCoinMs = 0;
       return function () {
         const now = performance.now();
-        if (now - lastCoinMs < 65) return;
+        if (now - lastCoinMs < 115) return;
         lastCoinMs = now;
-        // bright two-tone gold chime (B5 -> E6)
-        tone({ freq: 987.77, dur: 0.07, type: 'square', vol: 0.12 });
-        tone({ freq: 1318.51, dur: 0.14, type: 'square', vol: 0.12, delay: 0.07 });
+        // single lightweight oscillator gold chime (B5 -> E6)
+        tone({ freq: 987.77, slideTo: 1318.51, dur: 0.13, type: 'triangle', vol: 0.13 });
       };
     })(),
 

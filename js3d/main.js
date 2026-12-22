@@ -184,7 +184,7 @@ function enterRoom(roomNum) {
     setPortalOpen(true);
     G.mode = 'PLAY';
     if (typeof spawnFloatingText === 'function') {
-      spawnFloatingText(0, 1.8, -1.5, '💎 TREASURE CHAMBER!', '#ffd54a', 1.2);
+      spawnFloatingText(0, 1.8, -1.5, 'TREASURE CHAMBER!', '#ffd54a', 1.2);
     }
     return;
   }
@@ -197,7 +197,7 @@ function enterRoom(roomNum) {
     setPortalOpen(true);
     G.mode = 'PLAY';
     if (typeof spawnFloatingText === 'function') {
-      spawnFloatingText(0, 1.8, -1.5, '🔥 SANCTUARY CAMPFIRE', '#ffb74d', 1.15);
+      spawnFloatingText(0, 1.8, -1.5, 'SANCTUARY CAMPFIRE', '#ffb74d', 1.15);
     }
     return;
   }

@@ -597,7 +597,7 @@ function updateBoss(e, dt, t) {
     G.shake = 0.52;
     if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(e.x, e.z, 5.5, 0xff5252);
     spawnParticles(e.x, 1.2, e.z, 0xff1744, 28, 6.4);
-    spawnFloatingText(e.x, 2.5, e.z, '🔥 ENRAGED!', '#ff5252', 1.4);
+    spawnFloatingText(e.x, 2.5, e.z, 'ENRAGED!', '#ff5252', 1.4);
     if (typeof SFX !== 'undefined') SFX.bossWarn();
   }
 

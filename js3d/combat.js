@@ -315,7 +315,7 @@ function damagePlayer(amount, attacker) {
       }
       if (typeof spawnShockwaveRing === 'function') spawnShockwaveRing(G.playerPos.x, G.playerPos.z, 5.5, 0xffd54a);
       spawnParticles(G.playerPos.x, 0.9, G.playerPos.z, 0xffd54a, 24, 5.5);
-      if (typeof spawnFloatingText === 'function') spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, '🪽 SECOND CHANCE!', '#ffd54a', 1.3);
+      if (typeof spawnFloatingText === 'function') spawnFloatingText(G.playerPos.x, 2.0, G.playerPos.z, 'SECOND CHANCE!', '#ffd54a', 1.3);
       if (typeof SFX !== 'undefined' && SFX.victory) SFX.victory();
       return;
     }
