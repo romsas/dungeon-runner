@@ -254,10 +254,7 @@ function buildPlayer3D() {
 function stickCenter() { return { x: G.W / 2, y: G.H - 130 }; }
 
 function initJoystick() {
-  function ptFromEvent(e) {
-    const t = e.touches ? e.touches[0] : e;
-    return { x: t.clientX, y: t.clientY };
-  }
+  let activeTouchId = null;
   function updateStick() {
     const s = G.stick;
     const dx = s.knobX - s.baseX, dy = s.knobY - s.baseY;
@@ -270,30 +267,67 @@ function initJoystick() {
     s.dy = (s.knobY - s.baseY) / STICK_R;
     s.power = Math.min(1, Math.hypot(s.dx, s.dy));
   }
+  function resetStick() {
+    G.stick.active = false;
+    G.stick.dx = 0; G.stick.dy = 0; G.stick.power = 0;
+    activeTouchId = null;
+  }
   function onDown(e) {
-    const p = ptFromEvent(e);
-    const c = stickCenter();
-    if (Math.hypot(p.x - c.x, p.y - c.y) < STICK_R * 2.2) {
+    if (G.mode !== 'PLAY') return;
+    if (e.touches) {
+      if (activeTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      if (t.clientY <= 90 + (G.safeTop || 0)) return;
+      activeTouchId = t.identifier;
       G.stick.active = true;
-      G.stick.baseX = c.x; G.stick.baseY = c.y;
-      G.stick.knobX = p.x; G.stick.knobY = p.y;
-      updateStick();
+      G.stick.baseX = clamp(t.clientX, STICK_R * 0.6, G.W - STICK_R * 0.6);
+      G.stick.baseY = clamp(t.clientY, 130 + (G.safeTop || 0), G.H - STICK_R * 0.6);
+      G.stick.knobX = G.stick.baseX;
+      G.stick.knobY = G.stick.baseY;
+      G.stick.dx = 0; G.stick.dy = 0; G.stick.power = 0;
+    } else {
+      if (e.clientY <= 90 + (G.safeTop || 0)) return;
+      G.stick.active = true;
+      G.stick.baseX = clamp(e.clientX, STICK_R * 0.6, G.W - STICK_R * 0.6);
+      G.stick.baseY = clamp(e.clientY, 130 + (G.safeTop || 0), G.H - STICK_R * 0.6);
+      G.stick.knobX = G.stick.baseX;
+      G.stick.knobY = G.stick.baseY;
+      G.stick.dx = 0; G.stick.dy = 0; G.stick.power = 0;
     }
   }
   function onMove(e) {
     if (!G.stick.active) return;
-    const p = ptFromEvent(e);
-    G.stick.knobX = p.x; G.stick.knobY = p.y;
+    if (e.touches) {
+      let found = null;
+      for (let i = 0; i < e.touches.length; i++) {
+        if (e.touches[i].identifier === activeTouchId) { found = e.touches[i]; break; }
+      }
+      if (!found) return;
+      G.stick.knobX = found.clientX;
+      G.stick.knobY = found.clientY;
+    } else {
+      G.stick.knobX = e.clientX;
+      G.stick.knobY = e.clientY;
+    }
     updateStick();
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
   }
-  function onUp() {
-    G.stick.active = false; G.stick.dx = 0; G.stick.dy = 0; G.stick.power = 0;
+  function onUp(e) {
+    if (e.changedTouches) {
+      let matched = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) { matched = true; break; }
+      }
+      if (!matched) return;
+    }
+    resetStick();
   }
 
   cv.addEventListener('touchstart', onDown, { passive: false });
   cv.addEventListener('touchmove', onMove, { passive: false });
   cv.addEventListener('touchend', onUp);
+  cv.addEventListener('touchcancel', onUp);
   cv.addEventListener('mousedown', onDown);
   cv.addEventListener('mousemove', onMove);
   cv.addEventListener('mouseup', onUp);
@@ -303,17 +337,38 @@ function initJoystick() {
 function updatePlayer(dt, t) {
   if (G.invulnT > 0) G.invulnT = Math.max(0, G.invulnT - dt);
   const anim = G.player3D.userData.anim;
-  const isMoving = G.mode === 'PLAY' && G.stick.active && G.stick.power > 0.05;
+  const isMoving = G.mode === 'PLAY' && G.stick.active && G.stick.power > 0.08;
   anim.isMoving = isMoving;
 
+  if (!G.playerVel) G.playerVel = { x: 0, z: 0 };
+  if (G.playerVisualAngle === undefined) G.playerVisualAngle = G.playerAngle;
+
+  let tvx = 0, tvz = 0;
   if (isMoving) {
     const moveAng = Math.atan2(G.stick.dy, G.stick.dx);
     const baseSpd = (G.stats && G.stats.moveSpeed) ? G.stats.moveSpeed : 5.5;
-    const speed = baseSpd * (0.4 + G.stick.power * 0.8);
-    G.playerPos.x += Math.cos(moveAng) * speed * dt;
-    G.playerPos.z += Math.sin(moveAng) * speed * dt;
+    const normPow = clamp((G.stick.power - 0.08) / 0.92, 0, 1);
+    const speed = baseSpd * (0.18 + normPow * 0.82);
+    tvx = Math.cos(moveAng) * speed;
+    tvz = Math.sin(moveAng) * speed;
     G.playerAngle = moveAng;
-    G.shootT = Math.min(G.shootT, 0.10);
+    G.stopShootDelay = 0.09;
+  }
+
+  // Sklandi eksponentinė akceleracija / stabdymas (jokio staigaus šuolio!)
+  const damp = 1 - Math.exp(-(isMoving ? 18 : 22) * dt);
+  G.playerVel.x += (tvx - G.playerVel.x) * damp;
+  G.playerVel.z += (tvz - G.playerVel.z) * damp;
+  if (!isMoving && Math.hypot(G.playerVel.x, G.playerVel.z) < 0.03) {
+    G.playerVel.x = 0;
+    G.playerVel.z = 0;
+  }
+  G.playerPos.x += G.playerVel.x * dt;
+  G.playerPos.z += G.playerVel.z * dt;
+
+  // Šaudymo cooldown tiksi VISADA (net judant) — tai panaikina stutter-step rapid-fire exploitą!
+  if (G.mode === 'PLAY' && G.shootT > 0) {
+    G.shootT = Math.max(0, G.shootT - dt);
   }
 
   G.playerPos.x = clamp(G.playerPos.x, -ROOM_W / 2 + 0.6, ROOM_W / 2 - 0.6);
@@ -333,13 +388,13 @@ function updatePlayer(dt, t) {
   }
   G.targetEnemy = visibleTarget || target;
 
-  // STOP-TO-SHOOT: taikosi ir šaudo tik kai STOVI
+  // STOP-TO-SHOOT: taikosi ir šaudo tik kai STOVI ir praėjo trumpa sustojimo pauzė + tikras cooldown
   if (!isMoving && G.mode === 'PLAY') {
     if (G.targetEnemy) {
       G.playerAngle = Math.atan2(G.targetEnemy.z - G.playerPos.z, G.targetEnemy.x - G.playerPos.x);
     }
-    G.shootT -= dt;
-    if (G.shootT <= 0 && visibleTarget) {
+    if (G.stopShootDelay > 0) G.stopShootDelay = Math.max(0, G.stopShootDelay - dt);
+    if (G.shootT <= 0 && (G.stopShootDelay || 0) <= 0 && visibleTarget) {
       let cd = (G.stats && G.stats.shootCd) ? G.stats.shootCd : 0.48;
       // Adrenaline (+18% Attack Speed per stack when below 50% HP)
       if (G.stats && G.stats.adrenalineLv > 0 && G.run.hp / G.run.maxHp < 0.5) {
@@ -385,9 +440,11 @@ function updatePlayer(dt, t) {
     }
   }
 
+  const angDiff = Math.atan2(Math.sin(G.playerAngle - G.playerVisualAngle), Math.cos(G.playerAngle - G.playerVisualAngle));
+  G.playerVisualAngle += angDiff * (1 - Math.exp(-16 * dt));
   G.player3D.position.x = G.playerPos.x;
   G.player3D.position.z = G.playerPos.z;
-  G.player3D.rotation.y = -G.playerAngle + Math.PI / 2;
+  G.player3D.rotation.y = -G.playerVisualAngle + Math.PI / 2;
 
   // Energijos skydo (Shield) vizualinė aura aplink Herojų
   const hasShield = G.mode === 'PLAY' && G.stats && G.stats.shield > 0;

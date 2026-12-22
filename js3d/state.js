@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.38';
+const GAME_VERSION = 'v1.39';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -131,8 +131,11 @@ const G = {
   waterMeshes: [],
 
   playerPos: { x: 0, z: ROOM_H / 2 - 3 },
+  playerVel: { x: 0, z: 0 },
   playerAngle: Math.PI,
+  playerVisualAngle: Math.PI,
   shootT: 0.15,
+  stopShootDelay: 0,
   invulnT: 0,
   damageFlash: 0,
   shake: 0,
@@ -215,8 +218,11 @@ function resetRun(biomeIndex, isEndless) {
   G.synergyBannerT = 0;
   G.playerPos.x = 0;
   G.playerPos.z = ROOM_H / 2 - 3;
+  G.playerVel = { x: 0, z: 0 };
   G.playerAngle = Math.PI;
+  G.playerVisualAngle = Math.PI;
   G.shootT = 0.15;
+  G.stopShootDelay = 0;
   G.invulnT = 0;
   G.damageFlash = 0;
   G.shake = 0;
