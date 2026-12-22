@@ -29,6 +29,7 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
   } else if (wId === 'boomerang' && SHARED.boomGeo && SHARED.boomMat) {
     const disc = new THREE.Mesh(SHARED.boomGeo, SHARED.boomMat);
     disc.rotation.x = Math.PI / 2;
+    disc.scale.setScalar(1.15);
     b.add(disc);
     glowCol = 0x00e5ff;
     if (G.gfxUltra !== false && typeof getArrowGlowMat === 'function') {
@@ -77,18 +78,19 @@ function spawnSingleArrow(x, z, ang, dmgMul) {
     }
   }
   const spd = (G.stats && G.stats.arrowSpeed) ? G.stats.arrowSpeed : 14;
+  const boomLv = (G.stats && G.stats.boomRangeLv) || 0;
   b.position.set(x, 0.85, z);
   G.scene.add(b);
   G.bullets3D.push({
     mesh: b,
     vx: Math.cos(ang) * spd,
     vz: Math.sin(ang) * spd,
-    life: 3.0,
+    life: wId === 'boomerang' ? (3.0 + boomLv * 0.65) : 3.0,
     enemy: false,
     weaponId: wId,
     weaponHoming: !!(G.stats && G.stats.weaponHoming),
     playerBoomerang: !!(G.stats && G.stats.weaponBoomerang),
-    boomDist: 8.5,
+    boomDist: 8.5 * (1 + 0.30 * boomLv),
     traveled: 0,
     returning: false,
     dmgMul: dmgMul != null ? dmgMul : 1.0,
@@ -391,7 +393,8 @@ function updateBullets(dt) {
     const prevX = b.mesh.position.x, prevZ = b.mesh.position.z;
     // Homing Arrows / Magic Staff: sklandus sukimas lanku link artimiausio dar nepataikyto priešo
     if (!b.enemy && ((G.stats && G.stats.homing > 0) || b.weaponHoming)) {
-      let best = null, bestD = 12;
+      const curveLv = (G.stats && G.stats.staffCurveLv) || 0;
+      let best = null, bestD = 12 + curveLv * 3;
       for (const e of G.enemies3D) {
         if (e.dead || (e.spawnT !== undefined && e.spawnT < 0.25)) continue;
         if (b.hitIds && b.hitIds.has(e)) continue;
@@ -404,7 +407,8 @@ function updateBullets(dt) {
         const curAng = Math.atan2(b.vz, b.vx);
         const wantAng = Math.atan2(best.z - prevZ, best.x - prevX);
         const diff = Math.atan2(Math.sin(wantAng - curAng), Math.cos(wantAng - curAng));
-        const maxTurn = (G.stats.homing > 0 ? (2.6 + G.stats.homing * 1.4) : 3.2) * dt;
+        const baseTurn = (G.stats.homing > 0 ? (2.6 + G.stats.homing * 1.4) : 3.2);
+        const maxTurn = baseTurn * (1 + 0.45 * curveLv) * dt;
         const newAng = curAng + clamp(diff, -maxTurn, maxTurn);
         const spd = Math.hypot(b.vx, b.vz);
         b.vx = Math.cos(newAng) * spd;
@@ -419,7 +423,7 @@ function updateBullets(dt) {
     // Žaidėjo Boomerang: nuskrenda boomDist ir grįžta atgal pro priešus!
     if (!b.enemy && b.playerBoomerang) {
       b.traveled = (b.traveled || 0) + Math.hypot(b.vx * dt, b.vz * dt);
-      b.mesh.rotation.y += 14 * dt;
+      b.mesh.rotation.y += 16 * dt;
       if (!b.returning && b.traveled >= (b.boomDist || 8.5)) {
         b.returning = true;
         if (b.hitIds) b.hitIds.clear();

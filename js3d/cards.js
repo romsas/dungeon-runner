@@ -84,6 +84,22 @@ const CARDS = [
       G.stats.goldMul = (G.stats.goldMul || 1.0) + 0.20;
     }
   },
+  {
+    id: 'boom_range', rarity: 'common', icon: '🪃', maxCount: 3, weaponOnly: 'boomerang',
+    name: 'Long Throw', desc: '+30% Boomerang Range & +10% DMG',
+    apply: function () {
+      G.stats.boomRangeLv = (G.stats.boomRangeLv || 0) + 1;
+      G.stats.dmg *= 1.10;
+    }
+  },
+  {
+    id: 'staff_curve', rarity: 'common', icon: '🔮', maxCount: 3, weaponOnly: 'magic_staff',
+    name: 'Arcane Curve', desc: '+45% Orb Homing Curve & +10% DMG',
+    apply: function () {
+      G.stats.staffCurveLv = (G.stats.staffCurveLv || 0) + 1;
+      G.stats.dmg *= 1.10;
+    }
+  },
 
   // ---------- RARE (7) ----------
   {
@@ -208,6 +224,7 @@ function _cardById(id) {
 
 function _cardAllowed(card) {
   if (!card) return false;
+  if (card.weaponOnly && (!G.stats || G.stats.weaponId !== card.weaponOnly)) return false;
   if (card.maxCount) {
     const owned = (G.run && G.run.upgrades) ? G.run.upgrades.filter(function (id) { return id === card.id; }).length : 0;
     if (owned >= card.maxCount) return false;

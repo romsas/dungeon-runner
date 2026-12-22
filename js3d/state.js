@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.44';
+const GAME_VERSION = 'v1.45';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -183,6 +183,8 @@ function resetRun(biomeIndex, isEndless) {
     weaponId: w ? w.id : 'crossbow',
     weaponHoming: !!(w && w.homing),
     weaponBoomerang: !!(w && w.boomerang),
+    boomRangeLv: 0,
+    staffCurveLv: 0,
     shieldMax: 0,
     shield: 0,
     vampiric: 0,
@@ -421,8 +423,26 @@ function initSharedResources() {
   SHARED.trapSpikeMat = new THREE.MeshStandardMaterial({ color: 0xeceff1, metalness: 0.85, roughness: 0.2 });
   SHARED.staffProjGeo = new THREE.SphereGeometry(0.18, 10, 10);
   SHARED.staffProjMat = new THREE.MeshStandardMaterial({ color: 0xe1bee7, emissive: 0xaa00ff, emissiveIntensity: 1.5, roughness: 0.15 });
-  SHARED.boomGeo = new THREE.TorusGeometry(0.26, 0.055, 6, 14);
-  SHARED.boomMat = new THREE.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00e5ff, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.2 });
+  // Realistiškesnė išlenkta V formos 3D bumerango geometrija!
+  const boomShape = new THREE.Shape();
+  boomShape.moveTo(-0.34, -0.18);
+  boomShape.quadraticCurveTo(0.0, 0.34, 0.34, -0.18);
+  boomShape.quadraticCurveTo(0.36, -0.27, 0.26, -0.25);
+  boomShape.quadraticCurveTo(0.0, 0.12, -0.26, -0.25);
+  boomShape.quadraticCurveTo(-0.36, -0.27, -0.34, -0.18);
+  const boomGeo = new THREE.ExtrudeGeometry(boomShape, {
+    depth: 0.055,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.015,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  boomGeo.center();
+  SHARED.boomGeo = boomGeo;
+  SHARED.boomMat = new THREE.MeshStandardMaterial({
+    color: 0xd7a86e, emissive: 0x00bcd4, emissiveIntensity: 0.38, metalness: 0.35, roughness: 0.38,
+  });
 
   // Reusable floor torch glow & chapter-unique pillar ornament resources
   SHARED.torchPoolGeo = new THREE.PlaneGeometry(3.8, 3.8);
