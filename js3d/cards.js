@@ -264,22 +264,22 @@ function checkNewSynergies() {
 const DEVIL_DEALS = [
   {
     id: 'devil_fury', rarity: 'epic', icon: '😈',
-    name: 'Blood Fury', desc: '+35% Damage', hpPct: 0.18,
+    name: 'Blood Fury', desc: '+35% Attack Damage', hpPct: 0.18,
     apply: function () { G.stats.dmg *= 1.35; }
   },
   {
     id: 'devil_volley', rarity: 'epic', icon: '😈',
-    name: 'Hell Volley', desc: '+1 Front Arrow (No DMG Penalty!)', hpPct: 0.18,
+    name: 'Hell Volley', desc: '+1 Extra Arrow (No DMG Penalty)', hpPct: 0.18,
     apply: function () { G.stats.multishot += 1; }
   },
   {
     id: 'devil_reaper', rarity: 'epic', icon: '😈',
-    name: 'Soul Reaper', desc: '+25% Crit & +15% Attack Speed', hpPct: 0.18,
+    name: 'Soul Reaper', desc: '+25% Crit Chance & +15% Fire Rate', hpPct: 0.18,
     apply: function () { G.stats.critChance += 0.25; G.stats.shootCd *= 0.85; }
   },
   {
     id: 'devil_pact', rarity: 'epic', icon: '😈',
-    name: 'Crimson Pact', desc: '+12 Vampiric Heal & +1 Shield', hpPct: 0.18,
+    name: 'Crimson Pact', desc: 'Heal +12 HP per Kill & Block 1 Hit/Room', hpPct: 0.18,
     apply: function () { G.stats.vampiric += 12; G.stats.shieldMax += 1; G.stats.shield += 1; }
   }
 ];
@@ -566,7 +566,7 @@ function drawDevilOverlay() {
   ctx.fillStyle = '#ffd54a';
   ctx.fillText(deal.name, cx + cw / 2, cy + 98);
 
-  ctx.font = '600 15px ' + cFont;
+  ctx.font = '600 14px ' + cFont;
   ctx.fillStyle = '#ffe0e0';
   ctx.fillText(deal.desc, cx + cw / 2, cy + 130);
 
