@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.46';
+const GAME_VERSION = 'v1.47';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -32,6 +32,7 @@ function loadSave() {
     weapon: 'crossbow',
     weapons: ['crossbow'],
     bestEndless: { room: 0, score: 0 },
+    bestBossRush: { bosses: 0, score: 0 },
     stats: { kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 },
     claimedAch: [],
   };
@@ -47,6 +48,7 @@ function loadSave() {
         weapon: parsed.weapon || 'crossbow',
         weapons: (Array.isArray(parsed.weapons) && parsed.weapons.length) ? parsed.weapons : ['crossbow'],
         bestEndless: Object.assign({ room: 0, score: 0 }, parsed.bestEndless || {}),
+        bestBossRush: Object.assign({ bosses: 0, score: 0 }, parsed.bestBossRush || {}),
         stats: Object.assign({ kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 }, parsed.stats || {}),
         claimedAch: Array.isArray(parsed.claimedAch) ? parsed.claimedAch : [],
       };
@@ -76,6 +78,8 @@ const G = {
   shopTab: 'stats',
   achTab: 'achievements',
   isEndless: false,
+  isBossRush: false,
+  bossRush: null,
   isTreasureRoom: false,
   treasureGroup: null,
   treasureBeam: null,
@@ -167,6 +171,8 @@ function persistSave() {
 function resetRun(biomeIndex, isEndless) {
   if (typeof biomeIndex === 'number') G.biomeIdx = biomeIndex;
   G.isEndless = !!isEndless;
+  G.isBossRush = false;
+  G.bossRush = null;
   const m = G.save.meta;
   const w = (typeof getEquippedWeapon === 'function') ? getEquippedWeapon() : null;
   const baseHp = Math.round(100 * (1 + m.hp * 0.01));

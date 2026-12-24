@@ -288,14 +288,16 @@ function startRoomWaves(room, biome) {
   G.enemies3D = [];
   G.boss = null;
 
-  const isBossRoom = G.isEndless ? (room % 5 === 0) : (room >= biome.rooms);
+  const isBossRoom = G.isBossRush ? true : (G.isEndless ? (room % 5 === 0) : (room >= biome.rooms));
   if (isBossRoom && typeof spawnBoss3D === 'function') {
     G.wave = 1;
     G.waveTotal = 1;
     const pts = [{ x: 0, z: -ROOM_H / 2 + 4.2, isBoss: true }];
     scheduleWaveMarkers(pts, 1.5, () => {
       if (G.mode !== 'PLAY') return;
-      const bScale = (1 + G.biomeIdx * 0.35) * (G.isEndless ? (1 + (room - 1) * 0.08) : 1.0);
+      const bScale = G.isBossRush
+        ? (1 + G.bossRush.index * 0.10)
+        : (1 + G.biomeIdx * 0.35) * (G.isEndless ? (1 + (room - 1) * 0.08) : 1.0);
       spawnBoss3D(biome.boss, bScale);
     });
     return;
@@ -440,6 +442,10 @@ function updateEnemies(dt, t) {
     } else {
       G.roomCleared = true;
       G.run.score += 50;
+      if (G.isBossRush && typeof handleBossRushClear === 'function') {
+        handleBossRushClear();
+        return;
+      }
       const biome = getCurrentBiome();
       if (!G.roomTookDamage && !G.isCampfireRoom && !G.isTreasureRoom) {
         G.run.flawlessCount = (G.run.flawlessCount || 0) + 1;
