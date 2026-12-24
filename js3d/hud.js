@@ -207,10 +207,12 @@ function drawPlayHUD() {
   // Eilutė 2: kairėje Chapter + kambarys, dešinėje taškai + auksas (niekas nepersidengia!)
   hx.textAlign = 'left'; hx.font = `700 12.5px ${UI_FONT}`;
   hx.fillStyle = 'rgba(0,0,0,0.6)';
-  const waveTxt = G.waveTotal > 1 ? ` • W${G.wave}/${G.waveTotal}` : '';
-  const chTxt = G.isEndless
-    ? `♾️ ENDLESS • ${biome.icon} R${G.run.room}${waveTxt}`
-    : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`;
+  const waveTxt = (!G.isBossRush && G.waveTotal > 1) ? ` • W${G.wave}/${G.waveTotal}` : '';
+  const chTxt = G.isBossRush
+    ? `⚔ BOSS RUSH • Boss ${G.bossRush.index + 1}/${G.bossRush.total}`
+    : (G.isEndless
+      ? `♾️ ENDLESS • ${biome.icon} R${G.run.room}${waveTxt}`
+      : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`);
   hx.fillText(chTxt, 15, 55.5 + top);
   hx.fillStyle = '#e0e8f0';
   hx.fillText(chTxt, 14, 54 + top);
@@ -494,34 +496,41 @@ function drawMenuOverlay() {
   }
   y += 18;
 
-  // PLAY + ENDLESS mygtukai
+  // PLAY + ENDLESS + BOSS RUSH mygtukai
   const assetsReady = (typeof ASSETS === 'undefined') || ASSETS.ready;
   const playH = 48;
   if (!assetsReady) {
     const playW = Math.min(cardW, 250);
     drawRoundBtn(cx - playW / 2, y, playW, playH, '#283593', '#7986cb', `⏳ LOADING 3D (${ASSETS.done}/${ASSETS.total})`, 14);
   } else {
-    const gapP = 10;
-    const wMain = Math.min(cardW - 122, 210);
-    const wEnd = Math.min(118, cardW - wMain - gapP);
-    const sxP = cx - (wMain + gapP + wEnd) / 2;
+    const gapP = 8;
+    const wMode = (cardW - gapP * 2) / 3;
+    const sxP = cx - (wMode * 3 + gapP * 2) / 2;
     drawRoundBtn(
-      sxP, y, wMain, playH,
+      sxP, y, wMode, playH,
       unlocked ? '#43a047' : '#37474f',
       unlocked ? '#a5d6a7' : '#546e7a',
-      unlocked ? `▶  PLAY CH.${G.biomeIdx + 1}` : '🔒  LOCKED',
-      15.5
+      unlocked ? `▶ CH.${G.biomeIdx + 1}` : '🔒 LOCKED',
+      13
     );
-    if (unlocked) addUIButton(sxP, y, wMain, playH, () => startNewRun(G.biomeIdx, false));
+    if (unlocked) addUIButton(sxP, y, wMode, playH, () => startNewRun(G.biomeIdx, false));
 
     const bestEnd = (G.save.bestEndless && G.save.bestEndless.room) || 0;
     drawRoundBtn(
-      sxP + wMain + gapP, y, wEnd, playH,
+      sxP + wMode + gapP, y, wMode, playH,
       'rgba(103, 58, 183, 0.85)', '#b388ff',
-      bestEnd > 0 ? `♾️ R${bestEnd}` : '♾️ ENDLESS',
-      13.5
+      bestEnd > 0 ? `♾ R${bestEnd}` : '♾ ENDLESS',
+      11.5
     );
-    addUIButton(sxP + wMain + gapP, y, wEnd, playH, () => startNewRun(G.biomeIdx, true));
+    addUIButton(sxP + wMode + gapP, y, wMode, playH, () => startNewRun(G.biomeIdx, true));
+
+    drawRoundBtn(
+      sxP + (wMode + gapP) * 2, y, wMode, playH,
+      'rgba(230, 81, 0, 0.82)', '#ffb74d',
+      '⚔ BOSS RUSH',
+      11
+    );
+    addUIButton(sxP + (wMode + gapP) * 2, y, wMode, playH, () => startBossRush());
   }
   y += playH + 22;
 
@@ -978,28 +987,33 @@ function drawEndOverlay(victory) {
   hx.textAlign = 'center';
   hx.fillStyle = victory ? '#ffd54a' : '#ef5350';
   hx.font = 'bold 34px sans-serif';
-  hx.fillText(G.isEndless ? '♾️ ENDLESS OVER' : (victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER'), cx, cy - 50);
+  hx.fillText(G.isBossRush ? (victory ? '⚔️ BOSS RUSH CLEARED!' : '💀 BOSS RUSH OVER') : (G.isEndless ? '♾️ ENDLESS OVER' : (victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER')), cx, cy - 50);
 
   hx.fillStyle = '#eceff1'; hx.font = 'bold 16px sans-serif';
   hx.fillText(
-    G.isEndless ? `Reached Room ${G.run.room}  •  ${biome.icon} ${biome.name}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`,
+    G.isBossRush ? `Bosses Defeated: ${(G.bossRush && G.bossRush.defeated) || 0}/${(G.bossRush && G.bossRush.total) || 5}` : (G.isEndless ? `Reached Room ${G.run.room}  •  ${biome.icon} ${biome.name}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`),
     cx, cy - 10
   );
   hx.fillStyle = '#ffd54a'; hx.font = 'bold 18px sans-serif';
   hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 24);
   hx.fillStyle = '#90a4ae'; hx.font = '14px sans-serif';
-  const bestStr = G.isEndless
-    ? `Best Room: ${(G.save.bestEndless && G.save.bestEndless.room) || G.run.room}`
-    : `Best: ★ ${G.save.best[biome.id] || G.run.score}`;
+  const bestStr = G.isBossRush
+    ? `Best Bosses: ${(G.save.bestBossRush && G.save.bestBossRush.bosses) || 0}`
+    : (G.isEndless
+      ? `Best Room: ${(G.save.bestEndless && G.save.bestEndless.room) || G.run.room}`
+      : `Best: ★ ${G.save.best[biome.id] || G.run.score}`);
   hx.fillText(`Kills: ${G.run.kills}   •   ${bestStr}`, cx, cy + 52);
 
   const bw = 220, bh = 48;
-  if (!G.isEndless && victory && G.biomeIdx + 1 < BIOMES.length) {
+  if (!G.isEndless && !G.isBossRush && victory && G.biomeIdx + 1 < BIOMES.length) {
     drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#43a047', '#a5d6a7', '➡  NEXT CHAPTER', 17);
     addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx + 1, false));
   } else {
     drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#3949ab', '#9fa8da', '🔄  PLAY AGAIN', 17);
-    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx, G.isEndless));
+    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => {
+      if (G.isBossRush && typeof startBossRush === 'function') startBossRush();
+      else startNewRun(G.biomeIdx, G.isEndless);
+    });
   }
 
   drawRoundBtn(cx - bw / 2, cy + 140, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', '🏠  MAIN MENU', 15);

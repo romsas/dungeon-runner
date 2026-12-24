@@ -80,10 +80,19 @@ function syncMenuBossPreview(biome) {
   G.menuPreviewBossId = b.boss;
 }
 
-function startNewRun(biomeIndex, isEndless) {
+function startNewRun(biomeIndex, isEndless, bossRush) {
   G.mode = 'PLAY';
   clearMenuBossPreview();
   resetRun(biomeIndex, isEndless);
+  G.isBossRush = !!(bossRush && typeof BOSS_RUSH_SEQUENCE !== 'undefined');
+  if (G.isBossRush) {
+    const sequence = BOSS_RUSH_SEQUENCE.slice();
+    G.bossRush = { sequence: sequence, index: 0, total: sequence.length, defeated: 0 };
+    G.biomeIdx = sequence[0];
+    applyBiomeTheme(getCurrentBiome());
+    enterRoom(1);
+    return;
+  }
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
   enterRoom(1);
@@ -98,7 +107,9 @@ function startNewRun(biomeIndex, isEndless) {
 
 function triggerGameOver() {
   const biome = getCurrentBiome();
-  if (G.isEndless) {
+  if (G.isBossRush && typeof recordBossRushBest === 'function') {
+    recordBossRushBest();
+  } else if (G.isEndless) {
     const be = G.save.bestEndless || { room: 0, score: 0 };
     G.save.bestEndless = { room: Math.max(be.room || 0, G.run.room), score: Math.max(be.score || 0, G.run.score) };
   } else {
@@ -131,6 +142,8 @@ function quitRunToMenu() {
   G.synergyBannerT = 0;
   G.portalFlashAlpha = 0;
   G.playerVel = { x: 0, z: 0 };
+  G.isBossRush = false;
+  G.bossRush = null;
   G.mode = 'MENU';
   syncMenuBossPreview(getCurrentBiome());
 }
@@ -138,18 +151,25 @@ function quitRunToMenu() {
 function enterRoom(roomNum) {
   clearMenuBossPreview();
   G.roomFadeAlpha = 0.85;
+  if (G.isBossRush && typeof getBossRushBiome === 'function') {
+    const rushBiome = getBossRushBiome();
+    if (rushBiome) {
+      G.biomeIdx = rushBiome.index;
+      applyBiomeTheme(rushBiome.biome);
+    }
+  }
   G.run.room = roomNum;
   if (G.isEndless && roomNum > 1 && roomNum % 5 === 1) {
     applyBiomeTheme(getCurrentBiome());
   }
   const biome = getCurrentBiome();
-  const isBossRoom = G.isEndless ? (roomNum % 5 === 0) : (roomNum >= biome.rooms);
-  const isCampfireRoom = G.isEndless
+  const isBossRoom = G.isBossRush ? true : (G.isEndless ? (roomNum % 5 === 0) : (roomNum >= biome.rooms));
+  const isCampfireRoom = G.isBossRush ? false : (G.isEndless
     ? ((roomNum % 5 === 3) && (Math.floor(roomNum / 5) % 2 === 0))
-    : (roomNum === Math.floor(biome.rooms / 2));
-  const isTreasureRoom = G.isEndless
+    : (roomNum === Math.floor(biome.rooms / 2)));
+  const isTreasureRoom = G.isBossRush ? false : (G.isEndless
     ? ((roomNum % 5 === 3) && (Math.floor(roomNum / 5) % 2 === 1))
-    : (!isBossRoom && !isCampfireRoom && !G.treasureUsedInRun && roomNum >= 2 && roomNum < biome.rooms - 1 && Math.random() < 0.22);
+    : (!isBossRoom && !isCampfireRoom && !G.treasureUsedInRun && roomNum >= 2 && roomNum < biome.rooms - 1 && Math.random() < 0.22));
 
   // Grąžinam žaidėją į apatinę starto zoną + atstatom skydą ir regen
   G.playerPos.x = 0;
@@ -262,6 +282,10 @@ function onEnterPortal() {
 }
 
 function advanceAfterCard() {
+  if (G.isBossRush && typeof advanceBossRushAfterCard === 'function') {
+    advanceBossRushAfterCard();
+    return;
+  }
   if (G.isStartCardPick) {
     G.isStartCardPick = false;
     G.mode = 'PLAY';

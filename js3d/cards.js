@@ -361,7 +361,7 @@ function rollOfferCards(minRarity) {
   G.cardsAnimT = 0;
   G.offerCards = pickedIds.map(_cardById).filter(Boolean);
   // 15% tikimybė, kad kaip 4-a papildoma korta atsiras pasigydymas (+20% HP)!
-  if (Math.random() < 0.15) {
+  if (!G.isBossRush && Math.random() < 0.15) {
     G.offerCards.push(BONUS_HEAL_CARD);
   }
   return G.offerCards;
