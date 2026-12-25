@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.47';
+const GAME_VERSION = 'v1.48';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
