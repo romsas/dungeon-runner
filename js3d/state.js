@@ -3,7 +3,7 @@
    js3d/state.js — Konstantos, pagalbinės, bendra būsena, save ir GPU resursai
    ============================================================ */
 
-const GAME_VERSION = 'v1.48';
+const GAME_VERSION = 'v1.49';
 const ROOM_W = 14;
 const ROOM_H = 20;
 const STICK_R = 99;
@@ -31,8 +31,10 @@ function loadSave() {
     meta: { hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 },
     weapon: 'crossbow',
     weapons: ['crossbow'],
+    weaponLevels: { crossbow: 1, heavy_bow: 1, magic_staff: 1, boomerang: 1 },
     bestEndless: { room: 0, score: 0 },
-    bestBossRush: { bosses: 0, score: 0 },
+    bestBossRush: { bosses: 0, score: 0, bestTime: 0, clears: 0 },
+    bestBossRush2: { bosses: 0, score: 0, bestTime: 0, clears: 0 },
     stats: { kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 },
     claimedAch: [],
   };
@@ -47,8 +49,10 @@ function loadSave() {
         meta: Object.assign({ hp: 0, dmg: 0, magnet: 0, crit: 0, reroll: 0, revive: 0, startCard: 0, greed: 0 }, parsed.meta || {}),
         weapon: parsed.weapon || 'crossbow',
         weapons: (Array.isArray(parsed.weapons) && parsed.weapons.length) ? parsed.weapons : ['crossbow'],
+        weaponLevels: Object.assign({ crossbow: 1, heavy_bow: 1, magic_staff: 1, boomerang: 1 }, parsed.weaponLevels || {}),
         bestEndless: Object.assign({ room: 0, score: 0 }, parsed.bestEndless || {}),
-        bestBossRush: Object.assign({ bosses: 0, score: 0 }, parsed.bestBossRush || {}),
+        bestBossRush: Object.assign({ bosses: 0, score: 0, bestTime: 0, clears: 0 }, parsed.bestBossRush || {}),
+        bestBossRush2: Object.assign({ bosses: 0, score: 0, bestTime: 0, clears: 0 }, parsed.bestBossRush2 || {}),
         stats: Object.assign({ kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 }, parsed.stats || {}),
         claimedAch: Array.isArray(parsed.claimedAch) ? parsed.claimedAch : [],
       };
@@ -175,14 +179,15 @@ function resetRun(biomeIndex, isEndless) {
   G.bossRush = null;
   const m = G.save.meta;
   const w = (typeof getEquippedWeapon === 'function') ? getEquippedWeapon() : null;
+  const wb = (w && typeof getWeaponLevelBonus === 'function') ? getWeaponLevelBonus(w.id) : { lv: 1, dmgMul: 1, cdMul: 1, critBonus: 0 };
   const baseHp = Math.round(100 * (1 + m.hp * 0.01));
   G.stats = {
     maxHp: baseHp,
-    dmg: 10 * (1 + m.dmg * 0.01) * (w ? w.dmgMul : 1),
-    shootCd: 0.48 * (w ? w.cdMul : 1),
+    dmg: 10 * (1 + m.dmg * 0.01) * (w ? w.dmgMul : 1) * wb.dmgMul,
+    shootCd: 0.48 * (w ? w.cdMul : 1) * wb.cdMul,
     moveSpeed: 5.5,
     arrowSpeed: 14 * (w ? w.speedMul : 1),
-    critChance: m.crit * 0.01 + (w ? (w.critBonus || 0) : 0),
+    critChance: m.crit * 0.01 + (w ? (w.critBonus || 0) : 0) + wb.critBonus,
     multishot: 0,
     burst: 0,
     diagonal: 0,

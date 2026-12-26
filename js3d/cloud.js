@@ -68,6 +68,25 @@ async function cloudLogin(nick, pin, silent) {
     if (data.save) {
       const ds = data.save;
       const cur = G.save || {};
+      const mergeRush = (a, b) => {
+        const ra = Object.assign({ bosses: 0, score: 0, bestTime: 0, clears: 0 }, a || {});
+        const rb = Object.assign({ bosses: 0, score: 0, bestTime: 0, clears: 0 }, b || {});
+        const ta = ra.bestTime > 0 ? ra.bestTime : 0;
+        const tb = rb.bestTime > 0 ? rb.bestTime : 0;
+        const bestTime = (ta && tb) ? Math.min(ta, tb) : (ta || tb || 0);
+        return {
+          bosses: Math.max(ra.bosses || 0, rb.bosses || 0),
+          score: Math.max(ra.score || 0, rb.score || 0),
+          bestTime,
+          clears: Math.max(ra.clears || 0, rb.clears || 0),
+        };
+      };
+      const curWL = Object.assign({ crossbow: 1, heavy_bow: 1, magic_staff: 1, boomerang: 1 }, cur.weaponLevels || {});
+      const dsWL = ds.weaponLevels || {};
+      const mergedWL = {};
+      for (const wk of ['crossbow', 'heavy_bow', 'magic_staff', 'boomerang']) {
+        mergedWL[wk] = Math.max(1, Math.min(5, Math.max(curWL[wk] || 1, dsWL[wk] || 1)));
+      }
       G.save = Object.assign(
         {
           unlocked: 1,
@@ -76,8 +95,11 @@ async function cloudLogin(nick, pin, silent) {
           meta: {},
           weapon: cur.weapon || 'crossbow',
           weapons: (Array.isArray(cur.weapons) && cur.weapons.length) ? cur.weapons : ['crossbow'],
+          weaponLevels: mergedWL,
           bestEndless: cur.bestEndless || { room: 0, score: 0 },
-          stats: cur.stats || { kills: 0, bossKills: 0, flawless: 0, synergies: 0 },
+          bestBossRush: mergeRush(cur.bestBossRush, ds.bestBossRush),
+          bestBossRush2: mergeRush(cur.bestBossRush2, ds.bestBossRush2),
+          stats: cur.stats || { kills: 0, bossKills: 0, flawless: 0, synergies: 0, maxCrit: 0 },
           claimedAch: Array.isArray(cur.claimedAch) ? cur.claimedAch : [],
         },
         ds,
@@ -97,6 +119,9 @@ async function cloudLogin(nick, pin, silent) {
             cur.bestEndless || {},
             ds.bestEndless || {}
           ),
+          bestBossRush: mergeRush(cur.bestBossRush, ds.bestBossRush),
+          bestBossRush2: mergeRush(cur.bestBossRush2, ds.bestBossRush2),
+          weaponLevels: mergedWL,
           weapon: ds.weapon || cur.weapon || 'crossbow',
           weapons: (Array.isArray(ds.weapons) && ds.weapons.length)
             ? ds.weapons
@@ -180,54 +205,64 @@ async function openLeaderboard() {
 }
 
 function drawLeaderboardOverlay() {
-  hx.fillStyle = 'rgba(10, 14, 28, 0.92)';
-  hx.fillRect(0, 0, G.W, G.H);
+  if (typeof drawGlassBackdrop === 'function') {
+    drawGlassBackdrop();
+  } else {
+    hx.fillStyle = 'rgba(5, 13, 28, 0.94)';
+    hx.fillRect(0, 0, G.W, G.H);
+  }
 
+  const top = G.safeTop || 0;
   const cx = G.W / 2;
-  const cardW = Math.min(G.W - 32, 380);
+  const cardW = Math.min(G.W - 28, 390);
   const bx = cx - cardW / 2;
+  const font = typeof UI_FONT !== 'undefined' ? UI_FONT : 'sans-serif';
 
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a'; hx.font = 'bold 26px sans-serif';
-  hx.fillText('🏆 LEADERBOARD', cx, 62);
+  hx.fillStyle = '#ffd166'; hx.font = `700 25px ${font}`;
+  hx.fillText('🏆 LEADERBOARD', cx, 48 + top);
 
-  hx.fillStyle = '#90a4ae'; hx.font = '12px sans-serif';
-  hx.fillText('Top players (Chapter • Total Best Score)', cx, 86);
+  hx.fillStyle = '#9fb6cf'; hx.font = `600 12px ${font}`;
+  hx.fillText('Top players (Chapter • Total Best Score)', cx, 70 + top);
 
-  let y = 112;
+  let y = 92 + top;
   if (CLOUD.loadingBoard) {
-    hx.fillStyle = '#cfd8dc'; hx.font = 'bold 16px sans-serif';
-    hx.fillText('Loading...', cx, y + 40);
+    if (typeof drawGlassPanel === 'function') drawGlassPanel(bx, y, cardW, 96, 16);
+    hx.fillStyle = '#c2d3e8'; hx.font = `700 15px ${font}`;
+    hx.fillText('Loading...', cx, y + 54);
+    y += 108;
   } else if (!CLOUD.leaderboard.length) {
-    hx.fillStyle = '#90a4ae'; hx.font = '15px sans-serif';
-    hx.fillText('No cloud players yet — log in with ☁️ Cloud!', cx, y + 40);
+    if (typeof drawGlassPanel === 'function') drawGlassPanel(bx, y, cardW, 96, 16);
+    hx.fillStyle = '#a9bdd4'; hx.font = `600 13.5px ${font}`;
+    hx.fillText('No cloud players yet — log in with Cloud Save!', cx, y + 54);
+    y += 108;
   } else {
     const list = CLOUD.leaderboard.slice(0, 10);
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const isMe = CLOUD.nick && p.nick.toLowerCase() === CLOUD.nick.toLowerCase();
-      const rh = 38;
-      hx.fillStyle = isMe ? 'rgba(255, 213, 74, 0.18)' : 'rgba(255,255,255,0.06)';
-      hx.beginPath(); hx.roundRect(bx, y, cardW, rh, 8); hx.fill();
-      if (isMe) {
-        hx.strokeStyle = '#ffd54a'; hx.lineWidth = 1.5;
-        hx.beginPath(); hx.roundRect(bx, y, cardW, rh, 8); hx.stroke();
+      const rh = 40;
+      if (typeof drawGlassPanel === 'function') {
+        drawGlassPanel(bx, y, cardW, rh, 12, isMe ? '#ffd166' : null, isMe);
+      } else {
+        hx.fillStyle = isMe ? 'rgba(255, 209, 102, 0.20)' : 'rgba(20, 40, 68, 0.72)';
+        hx.beginPath(); hx.roundRect(bx, y, cardW, rh, 12); hx.fill();
       }
       const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : `#${i + 1}`));
-      hx.textAlign = 'left'; hx.font = 'bold 14px sans-serif';
-      hx.fillStyle = isMe ? '#ffd54a' : '#ffffff';
-      hx.fillText(`${medal}  ${p.nick}`, bx + 12, y + 24);
+      hx.textAlign = 'left'; hx.font = `700 13.5px ${font}`;
+      hx.fillStyle = isMe ? '#ffd166' : '#f4f8ff';
+      hx.fillText(`${medal}  ${p.nick}`, bx + 12, y + 25);
 
-      hx.textAlign = 'right'; hx.font = 'bold 13px sans-serif';
-      hx.fillStyle = '#80d8ff';
-      hx.fillText(`Ch.${p.max_chapter}  •  ★ ${p.total_score}`, bx + cardW - 12, y + 24);
-      y += rh + 6;
+      hx.textAlign = 'right'; hx.font = `700 12.5px ${font}`;
+      hx.fillStyle = '#7cc7ff';
+      hx.fillText(`Ch.${p.max_chapter}  •  ★ ${p.total_score}`, bx + cardW - 12, y + 25);
+      y += rh + 7;
     }
   }
 
-  const bw = 200, bh = 46;
-  const closeY = Math.min(G.H - 76, Math.max(y + 16, 420));
-  drawRoundBtn(cx - bw / 2, closeY, bw, bh, '#3949ab', '#9fa8da', '←  BACK', 16);
+  const bw = 200, bh = 44;
+  const closeY = Math.min(G.H - 64, Math.max(y + 14, 420));
+  drawRoundBtn(cx - bw / 2, closeY, bw, bh, 'rgba(30, 56, 94, 0.85)', '#7cc7ff', '←  BACK', 15, '#f4f8ff');
   addUIButton(cx - bw / 2, closeY, bw, bh, () => { G.mode = 'MENU'; });
 }
 

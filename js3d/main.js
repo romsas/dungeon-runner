@@ -86,8 +86,24 @@ function startNewRun(biomeIndex, isEndless, bossRush) {
   resetRun(biomeIndex, isEndless);
   G.isBossRush = !!(bossRush && typeof BOSS_RUSH_SEQUENCE !== 'undefined');
   if (G.isBossRush) {
-    const sequence = BOSS_RUSH_SEQUENCE.slice();
-    G.bossRush = { sequence: sequence, index: 0, total: sequence.length, defeated: 0 };
+    const cfg = (typeof getBossRushTierConfig === 'function')
+      ? getBossRushTierConfig(typeof bossRush === 'number' ? bossRush : 1)
+      : { tier: 1, name: 'BOSS RUSH I', sequence: BOSS_RUSH_SEQUENCE, rewardGold: 150, saveKey: 'bestBossRush', scaleBase: 1.0, scaleStep: 0.10 };
+    const sequence = cfg.sequence.slice();
+    G.bossRush = {
+      tier: cfg.tier,
+      name: cfg.name,
+      saveKey: cfg.saveKey,
+      rewardGold: cfg.rewardGold,
+      scaleBase: cfg.scaleBase,
+      scaleStep: cfg.scaleStep,
+      sequence: sequence,
+      index: 0,
+      total: sequence.length,
+      defeated: 0,
+      elapsedSec: 0,
+      victoryBonusPaid: false,
+    };
     G.biomeIdx = sequence[0];
     applyBiomeTheme(getCurrentBiome());
     enterRoom(1);
@@ -489,6 +505,9 @@ function update(dt) {
     clearMenuBossPreview();
   }
   if (G.mode === 'PLAY') {
+    if (G.isBossRush && G.bossRush && !G.roomCleared) {
+      G.bossRush.elapsedSec = (G.bossRush.elapsedSec || 0) + effDt;
+    }
     if (G.run.comboT > 0) {
       G.run.comboT -= effDt;
       if (G.run.comboT <= 0) { G.run.comboT = 0; G.run.combo = 0; }

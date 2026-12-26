@@ -24,6 +24,44 @@ const WEAPONS = [
   { id: 'boomerang',   icon: '🪃', name: 'Boomerang',   desc: 'Pierces & returns to you', cost: 260, charKey: 'player_boomerang',   dmgMul: 0.88, cdMul: 1.12, speedMul: 0.92, critBonus: 0.05, pierceBonus: 8, homing: false, boomerang: true  },
 ];
 
+const WEAPON_MAX_LV = 5;
+const WEAPON_UPGRADE_COSTS = [0, 80, 160, 280, 450];
+
+function getWeaponLevel(id) {
+  return clamp((G.save && G.save.weaponLevels && G.save.weaponLevels[id]) || 1, 1, WEAPON_MAX_LV);
+}
+
+function getWeaponUpgradeCost(id) {
+  const lv = getWeaponLevel(id);
+  return lv >= WEAPON_MAX_LV ? null : WEAPON_UPGRADE_COSTS[lv];
+}
+
+function getWeaponLevelBonus(id) {
+  const lv = getWeaponLevel(id);
+  return {
+    lv,
+    dmgMul: 1 + (lv - 1) * 0.10,
+    cdMul: Math.pow(0.96, lv - 1),
+    critBonus: (lv - 1) * 0.02,
+  };
+}
+
+function upgradeWeapon(id) {
+  if (!Array.isArray(G.save.weapons) || G.save.weapons.indexOf(id) === -1) return false;
+  const lv = getWeaponLevel(id);
+  if (lv >= WEAPON_MAX_LV) return false;
+  const cost = getWeaponUpgradeCost(id);
+  if (cost === null || G.save.gold < cost) return false;
+  G.save.gold -= cost;
+  if (!G.save.weaponLevels || typeof G.save.weaponLevels !== 'object') {
+    G.save.weaponLevels = { crossbow: 1, heavy_bow: 1, magic_staff: 1, boomerang: 1 };
+  }
+  G.save.weaponLevels[id] = lv + 1;
+  persistSave();
+  if (typeof SFX !== 'undefined' && SFX.victory) SFX.victory();
+  return true;
+}
+
 function getEquippedWeapon() {
   const id = (G.save && G.save.weapon) || 'crossbow';
   return WEAPONS.find((w) => w.id === id) || WEAPONS[0];
@@ -42,6 +80,10 @@ function buyOrEquipWeapon(id) {
   if (G.save.gold < w.cost) return false;
   G.save.gold -= w.cost;
   G.save.weapons.push(id);
+  if (!G.save.weaponLevels || typeof G.save.weaponLevels !== 'object') {
+    G.save.weaponLevels = { crossbow: 1, heavy_bow: 1, magic_staff: 1, boomerang: 1 };
+  }
+  if (!G.save.weaponLevels[id]) G.save.weaponLevels[id] = 1;
   G.save.weapon = id;
   persistSave();
   if (typeof SFX !== 'undefined') SFX.victory();
@@ -57,6 +99,8 @@ const ACHIEVEMENTS = [
   { id: 'arsenal_2',   icon: '🏹', name: 'Arsenal',           desc: 'Own 2 different weapons',  target: 2,   reward: 90,  val: () => (G.save.weapons && G.save.weapons.length) || 1 },
   { id: 'endless_5',   icon: '♾️', name: 'Endless Survivor',  desc: 'Reach Endless Room 5',     target: 5,   reward: 120, val: () => (G.save.bestEndless && G.save.bestEndless.room) || 0 },
   { id: 'endless_15',  icon: '🌟', name: 'Eternal Legend',    desc: 'Reach Endless Room 15',    target: 15,  reward: 250, val: () => (G.save.bestEndless && G.save.bestEndless.room) || 0 },
+  { id: 'boss_rush_1', icon: '⚔️', name: 'Rush Champion',     desc: 'Clear Boss Rush I',        target: 1,   reward: 150, val: () => (G.save.bestBossRush && G.save.bestBossRush.clears) || 0 },
+  { id: 'boss_rush_2', icon: '🔥', name: 'Rush Legend',       desc: 'Clear Boss Rush II',       target: 1,   reward: 300, val: () => (G.save.bestBossRush2 && G.save.bestBossRush2.clears) || 0 },
 ];
 
 function countClaimableAchievements() {

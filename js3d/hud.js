@@ -121,6 +121,8 @@ function drawHUD() {
     if (typeof drawCampfireOverlay === 'function') drawCampfireOverlay();
   } else if (G.mode === 'LEADERBOARD') {
     if (typeof drawLeaderboardOverlay === 'function') drawLeaderboardOverlay();
+  } else if (G.mode === 'BOSSRUSH_SELECT') {
+    drawBossRushSelectOverlay();
   } else if (G.mode === 'ACHIEVEMENTS') {
     drawAchievementsOverlay();
   } else if (G.mode === 'GAMEOVER') {
@@ -208,8 +210,11 @@ function drawPlayHUD() {
   hx.textAlign = 'left'; hx.font = `700 12.5px ${UI_FONT}`;
   hx.fillStyle = 'rgba(0,0,0,0.6)';
   const waveTxt = (!G.isBossRush && G.waveTotal > 1) ? ` • W${G.wave}/${G.waveTotal}` : '';
+  const rushTimerTxt = (G.isBossRush && G.bossRush && typeof formatRushTime === 'function')
+    ? ` • ${formatRushTime(G.bossRush.elapsedSec)}`
+    : '';
   const chTxt = G.isBossRush
-    ? `⚔ BOSS RUSH • Boss ${G.bossRush.index + 1}/${G.bossRush.total}`
+    ? `${(G.bossRush && G.bossRush.name) || 'BOSS RUSH'} • ${G.bossRush.index + 1}/${G.bossRush.total}${rushTimerTxt}`
     : (G.isEndless
       ? `♾️ ENDLESS • ${biome.icon} R${G.run.room}${waveTxt}`
       : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name} ${G.run.room}/${biome.rooms}${waveTxt}`);
@@ -378,22 +383,30 @@ function fitMenuText(text, maxWidth) {
   return chars.join('') + '…';
 }
 
-function drawMenuOverlay() {
-  // Modern Glass: vienas tamsiai mėlynas meniu stilius, be žaidimo logikos pakeitimų.
+function drawGlassBackdrop(alpha) {
+  const a = alpha != null ? alpha : 1;
+  const cx = G.W / 2;
+  const top = G.safeTop || 0;
   const bgGrad = hx.createLinearGradient(0, 0, 0, G.H);
-  bgGrad.addColorStop(0, 'rgba(5, 13, 28, 0.92)');
-  bgGrad.addColorStop(0.48, 'rgba(8, 20, 40, 0.78)');
-  bgGrad.addColorStop(1, 'rgba(4, 10, 22, 0.94)');
+  bgGrad.addColorStop(0, `rgba(5, 13, 28, ${(0.92 * a).toFixed(3)})`);
+  bgGrad.addColorStop(0.48, `rgba(8, 20, 40, ${(0.80 * a).toFixed(3)})`);
+  bgGrad.addColorStop(1, `rgba(4, 10, 22, ${(0.95 * a).toFixed(3)})`);
   hx.fillStyle = bgGrad;
   hx.fillRect(0, 0, G.W, G.H);
 
-  const cx = G.W / 2;
-  const top = G.safeTop || 0;
   const glow = hx.createRadialGradient(cx, top + 90, 0, cx, top + 90, Math.max(G.W, G.H) * 0.72);
-  glow.addColorStop(0, 'rgba(70, 140, 220, 0.16)');
+  glow.addColorStop(0, `rgba(70, 140, 220, ${(0.16 * a).toFixed(3)})`);
   glow.addColorStop(1, 'rgba(70, 140, 220, 0)');
   hx.fillStyle = glow;
   hx.fillRect(0, 0, G.W, G.H);
+}
+
+function drawMenuOverlay() {
+  // Modern Glass: vienas tamsiai mėlynas meniu stilius, be žaidimo logikos pakeitimų.
+  drawGlassBackdrop(1);
+
+  const cx = G.W / 2;
+  const top = G.safeTop || 0;
 
   // Vertikalus mastelis išlaiko visą meniu ekrane net mažesniuose telefonuose.
   const s = Math.min(1, Math.max(0.68, (G.H - top) / 844));
@@ -554,7 +567,10 @@ function drawMenuOverlay() {
     addUIButton(sxP + wMode + gapP, playY, wMode, playH, () => startNewRun(G.biomeIdx, true));
 
     drawRoundBtn(sxP + (wMode + gapP) * 2, playY, wMode, playH, 'rgba(160, 80, 50, 0.40)', '#ffb74d', 'BOSS RUSH', F(10.5, 9), '#f4f8ff');
-    addUIButton(sxP + (wMode + gapP) * 2, playY, wMode, playH, () => startBossRush());
+    addUIButton(sxP + (wMode + gapP) * 2, playY, wMode, playH, () => {
+      if (typeof openBossRushSelect === 'function') openBossRushSelect();
+      else startBossRush(1);
+    });
   }
 
   // Parduotuvės skirtukai.
@@ -591,29 +607,70 @@ function drawMenuOverlay() {
   if (curTab === 'weapons' && typeof WEAPONS !== 'undefined') {
     const ownedList = Array.isArray(G.save.weapons) ? G.save.weapons : ['crossbow'];
     const eqId = G.save.weapon || 'crossbow';
+    const maxWepLv = (typeof WEAPON_MAX_LV !== 'undefined') ? WEAPON_MAX_LV : 5;
     for (let i = 0; i < WEAPONS.length; i++) {
       const w = WEAPONS[i];
       const owned = ownedList.indexOf(w.id) !== -1;
       const equipped = eqId === w.id;
+      const lv = (typeof getWeaponLevel === 'function') ? getWeaponLevel(w.id) : 1;
+      const upCost = (owned && typeof getWeaponUpgradeCost === 'function') ? getWeaponUpgradeCost(w.id) : null;
+      const canUp = owned && upCost !== null && G.save.gold >= upCost;
       const canBuy = !owned && G.save.gold >= w.cost;
       const sx = left + (i % 2) * (colW + colGap);
       const sy = shopY + Math.floor(i / 2) * (shopH + shopGap);
-      const accent = equipped ? '#69d2ff' : (canBuy ? '#7cc7ff' : null);
-      drawGlassPanel(sx, sy, colW, shopH, 14, accent, equipped || canBuy);
+      const accent = equipped ? '#69d2ff' : (canBuy || canUp ? '#7cc7ff' : null);
+      drawGlassPanel(sx, sy, colW, shopH, 14, accent, equipped || canBuy || canUp);
 
       hx.textAlign = 'left'; hx.fillStyle = '#f4f8ff'; hx.font = `700 ${F(12, 10)}px ${UI_FONT}`;
-      hx.fillText(fitMenuText(`${w.icon} ${w.name}`, colW - 20), sx + 10, sy + shopH * 0.28);
-      hx.fillStyle = '#a9bdd4'; hx.font = `600 ${F(10.5, 9)}px ${UI_FONT}`;
-      hx.fillText(fitMenuText(w.desc, colW - 20), sx + 10, sy + shopH * 0.55);
+      hx.fillText(fitMenuText(`${w.icon} ${w.name}`, colW - (owned ? 64 : 20)), sx + 10, sy + shopH * 0.28);
       if (owned) {
-        hx.fillStyle = equipped ? '#69d2ff' : '#69e6a6'; hx.font = `700 ${F(9, 8)}px ${UI_FONT}`;
-        hx.fillText(equipped ? 'EQUIPPED' : 'OWNED', sx + 10, sy + shopH * 0.82);
+        hx.textAlign = 'right';
+        hx.fillStyle = lv >= maxWepLv ? '#69e6a6' : '#ffd166';
+        hx.font = `700 ${F(9.5, 8.5)}px ${UI_FONT}`;
+        hx.fillText(`LV ${lv}/${maxWepLv}`, sx + colW - 10, sy + shopH * 0.27);
       }
-      const status = equipped ? 'ON' : (owned ? 'EQUIP' : `${w.cost} 🪙`);
-      hx.textAlign = 'right'; hx.font = `700 ${F(11, 9.5)}px ${UI_FONT}`;
-      hx.fillStyle = equipped ? '#69d2ff' : (owned ? '#69e6a6' : (canBuy ? '#ffd166' : '#8fa3b8'));
-      hx.fillText(status, sx + colW - 10, sy + shopH * 0.82);
-      if (owned || canBuy) addUIButton(sx, sy, colW, shopH, () => buyOrEquipWeapon(w.id));
+      const wDesc = (owned && lv > 1) ? `+${(lv - 1) * 10}% DMG • ${w.desc}` : w.desc;
+      hx.textAlign = 'left'; hx.fillStyle = '#a9bdd4'; hx.font = `600 ${F(10, 8.5)}px ${UI_FONT}`;
+      hx.fillText(fitMenuText(wDesc, colW - 20), sx + 10, sy + shopH * 0.54);
+
+      if (owned) {
+        hx.textAlign = 'left';
+        hx.fillStyle = equipped ? '#69d2ff' : '#69e6a6';
+        hx.font = `700 ${F(9, 8)}px ${UI_FONT}`;
+        hx.fillText(equipped ? 'EQUIPPED' : 'TAP EQUIP', sx + 10, sy + shopH * 0.83);
+        addUIButton(sx, sy, colW, shopH, () => buyOrEquipWeapon(w.id));
+
+        const pillW = Math.min(colW * 0.52, 86);
+        const pillH = Math.max(22, S(28));
+        const pillX = sx + colW - pillW - 8;
+        const pillY = sy + shopH - pillH - 8;
+        if (upCost !== null) {
+          drawRoundBtn(
+            pillX, pillY, pillW, pillH,
+            canUp ? 'rgba(255, 193, 7, 0.24)' : 'rgba(20, 40, 68, 0.72)',
+            canUp ? '#ffd166' : 'rgba(148, 197, 255, 0.22)',
+            `UP ${upCost}🪙`, F(9.5, 8.5), canUp ? '#ffd166' : '#8fa3b8'
+          );
+          if (canUp) {
+            addUIButton(pillX, pillY, pillW, pillH, () => {
+              if (typeof upgradeWeapon === 'function') upgradeWeapon(w.id);
+            });
+          } else {
+            // Absorb taps on disabled upgrade pill so it doesn't accidentally equip
+            addUIButton(pillX, pillY, pillW, pillH, () => {});
+          }
+        } else {
+          hx.textAlign = 'right';
+          hx.fillStyle = '#69e6a6';
+          hx.font = `700 ${F(10, 9)}px ${UI_FONT}`;
+          hx.fillText('MAX', sx + colW - 10, sy + shopH * 0.83);
+        }
+      } else {
+        hx.textAlign = 'right'; hx.font = `700 ${F(11, 9.5)}px ${UI_FONT}`;
+        hx.fillStyle = canBuy ? '#ffd166' : '#8fa3b8';
+        hx.fillText(`${w.cost} 🪙`, sx + colW - 10, sy + shopH * 0.82);
+        if (canBuy) addUIButton(sx, sy, colW, shopH, () => buyOrEquipWeapon(w.id));
+      }
     }
   } else {
     for (let i = 0; i < shopList.length; i++) {
@@ -657,7 +714,73 @@ function drawMenuOverlay() {
   hx.textAlign = 'center';
   hx.fillStyle = 'rgba(169, 189, 212, 0.72)';
   hx.font = `600 ${F(10, 8.5)}px ${UI_FONT}`;
-  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.47'}`, cx, verY);
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.49'}`, cx, verY);
+}
+
+function drawBossRushSelectOverlay() {
+  drawGlassBackdrop(1);
+  const top = G.safeTop || 0;
+  const cx = G.W / 2;
+  const cardW = Math.min(G.W - 28, 390);
+  const left = cx - cardW / 2;
+
+  hx.textAlign = 'center';
+  hx.fillStyle = '#ffb74d';
+  hx.font = `700 26px ${UI_FONT}`;
+  hx.fillText('⚔️ BOSS RUSH', cx, 58 + top);
+  hx.fillStyle = '#a9bdd4';
+  hx.font = `600 12.5px ${UI_FONT}`;
+  hx.fillText('5 bosses back-to-back • +20% HP & 1 card per clear', cx, 82 + top);
+
+  const tiers = [1, 2];
+  let y = 114 + top;
+  const cardH = 166;
+  for (let i = 0; i < tiers.length; i++) {
+    const t = tiers[i];
+    const cfg = (typeof getBossRushTierConfig === 'function')
+      ? getBossRushTierConfig(t)
+      : { tier: t, name: `BOSS RUSH ${t === 2 ? 'II' : 'I'}`, sub: t === 2 ? 'Chapters 6–10' : 'Chapters 1–5', rewardGold: t === 2 ? 300 : 150, saveKey: t === 2 ? 'bestBossRush2' : 'bestBossRush', accent: t === 2 ? '#ff7043' : '#ffb74d' };
+    const rec = (G.save && G.save[cfg.saveKey]) || { bosses: 0, score: 0, bestTime: 0, clears: 0 };
+    const timeStr = (typeof formatRushTime === 'function') ? formatRushTime(rec.bestTime) : '-';
+
+    drawGlassPanel(left, y, cardW, cardH, 18, cfg.accent, true);
+    hx.textAlign = 'left';
+    hx.fillStyle = cfg.accent;
+    hx.font = `700 19px ${UI_FONT}`;
+    hx.fillText(`${t === 2 ? '🔥' : '⚔️'} ${cfg.name}`, left + 16, y + 32);
+
+    hx.textAlign = 'right';
+    hx.fillStyle = '#ffd166';
+    hx.font = `700 12px ${UI_FONT}`;
+    hx.fillText(`+${cfg.rewardGold} 🪙 WIN`, left + cardW - 16, y + 30);
+
+    hx.textAlign = 'left';
+    hx.fillStyle = '#c2d3e8';
+    hx.font = `600 13px ${UI_FONT}`;
+    hx.fillText(`${cfg.sub}  •  5 Bosses`, left + 16, y + 58);
+
+    hx.fillStyle = '#9fb6cf';
+    hx.font = `600 12px ${UI_FONT}`;
+    hx.fillText(`Best: ${rec.bosses || 0}/5  •  Clears: ${rec.clears || 0}  •  Time: ${timeStr}`, left + 16, y + 86);
+
+    const bw = cardW - 32;
+    const bh = 46;
+    drawRoundBtn(
+      left + 16, y + cardH - bh - 14, bw, bh,
+      t === 2 ? 'rgba(191, 54, 12, 0.50)' : 'rgba(160, 80, 50, 0.48)',
+      cfg.accent,
+      `▶ START ${cfg.name}`, 14.5, '#f4f8ff'
+    );
+    addUIButton(left + 16, y + cardH - bh - 14, bw, bh, () => {
+      if (typeof startBossRush === 'function') startBossRush(cfg.tier);
+    });
+    y += cardH + 18;
+  }
+
+  const backW = 200, backH = 44;
+  const backY = Math.min(G.H - 64, y + 10);
+  drawRoundBtn(cx - backW / 2, backY, backW, backH, 'rgba(30, 56, 94, 0.85)', '#7cc7ff', '←  BACK', 15, '#f4f8ff');
+  addUIButton(cx - backW / 2, backY, backW, backH, () => { G.mode = 'MENU'; });
 }
 
 function drawBossIntroBanner() {
@@ -733,32 +856,31 @@ function drawSynergyBanner() {
 }
 
 function drawPauseOverlay() {
-  hx.fillStyle = 'rgba(8, 11, 24, 0.84)';
-  hx.fillRect(0, 0, G.W, G.H);
+  drawGlassBackdrop(0.92);
 
   const top = G.safeTop || 0;
   const cx = G.W / 2;
   const biome = getCurrentBiome();
-  const pw = Math.min(G.W - 28, 350);
+  const pw = Math.min(G.W - 28, 360);
   const px = cx - pw / 2;
-  let y = Math.max(66 + top, G.H * 0.13);
+  let y = Math.max(60 + top, G.H * 0.11);
 
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a';
-  hx.font = `700 29px ${UI_FONT}`;
+  hx.fillStyle = '#f4f8ff';
+  hx.font = `700 28px ${UI_FONT}`;
   hx.fillText('⏸ PAUSED', cx, y);
   y += 24;
 
-  hx.fillStyle = '#b0bec5';
+  hx.fillStyle = '#a9bdd4';
   hx.font = `600 13px ${UI_FONT}`;
-  hx.fillText(
-    G.isEndless ? `♾️ ENDLESS  •  ${biome.icon} ${biome.name}  •  Room ${G.run.room}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`,
-    cx, y
-  );
+  const rushSub = G.isBossRush && G.bossRush
+    ? `${G.bossRush.name}  •  Boss ${G.bossRush.index + 1}/${G.bossRush.total}  •  ${typeof formatRushTime === 'function' ? formatRushTime(G.bossRush.elapsedSec) : ''}`
+    : (G.isEndless ? `♾️ ENDLESS  •  ${biome.icon} ${biome.name}  •  Room ${G.run.room}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`);
+  hx.fillText(rushSub, cx, y);
   y += 18;
 
   if (G.run.flawlessCount > 0) {
-    hx.fillStyle = '#ffe082';
+    hx.fillStyle = '#ffd166';
     hx.font = `700 11.5px ${UI_FONT}`;
     hx.fillText(`✨ Flawless Rooms: ${G.run.flawlessCount}`, cx, y);
     y += 16;
@@ -793,15 +915,11 @@ function drawPauseOverlay() {
   if (activeSyns.length > 0) panelH += 28 * Math.ceil(activeSyns.length / 2) + 6;
   panelH += Math.max(24, chipRows * (chipH + 5)) + 16;
 
-  hx.fillStyle = 'rgba(18, 24, 44, 0.90)';
-  hx.beginPath(); hx.roundRect(px, y, pw, panelH, 14); hx.fill();
-  hx.strokeStyle = 'rgba(255, 213, 74, 0.28)';
-  hx.lineWidth = 1.5;
-  hx.beginPath(); hx.roundRect(px, y, pw, panelH, 14); hx.stroke();
+  drawGlassPanel(px, y, pw, panelH, 16, 'rgba(124, 199, 255, 0.35)', false);
 
   let py = y + 20;
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a';
+  hx.fillStyle = '#ffd166';
   hx.font = `700 12px ${UI_FONT}`;
   hx.fillText('MY BUILD', cx, py);
   py += 22;
@@ -809,7 +927,7 @@ function drawPauseOverlay() {
   const aps = (1 / Math.max(0.08, (G.stats && G.stats.shootCd) || 0.48)).toFixed(1);
   const critPct = Math.round(((G.stats && G.stats.critChance) || 0) * 100);
   const dmgVal = Math.round((G.stats && G.stats.dmg) || 0);
-  hx.fillStyle = '#eceff1';
+  hx.fillStyle = '#f4f8ff';
   hx.font = `600 12px ${UI_FONT}`;
   hx.fillText(`⚔️ ${dmgVal}   ⚡ ${aps}/s   💥 ${critPct}%   ❤️ ${Math.round(G.run.hp)}/${G.run.maxHp}`, cx, py);
   py += 16;
@@ -823,7 +941,7 @@ function drawPauseOverlay() {
       const sy = py + Math.floor(i / 2) * 28;
       hx.fillStyle = 'rgba(124, 77, 255, 0.28)';
       hx.beginPath(); hx.roundRect(sx, sy, sw, 22, 7); hx.fill();
-      hx.strokeStyle = '#ffd54a'; hx.lineWidth = 1;
+      hx.strokeStyle = '#ffd166'; hx.lineWidth = 1;
       hx.beginPath(); hx.roundRect(sx, sy, sw, 22, 7); hx.stroke();
       hx.textAlign = 'center';
       hx.fillStyle = '#ffe082';
@@ -835,7 +953,7 @@ function drawPauseOverlay() {
 
   if (shownIds.length === 0) {
     hx.textAlign = 'center';
-    hx.fillStyle = '#78909c';
+    hx.fillStyle = '#8fa3b8';
     hx.font = `600 12px ${UI_FONT}`;
     hx.fillText('No upgrades yet', cx, py + 12);
   } else {
@@ -846,48 +964,46 @@ function drawPauseOverlay() {
       const cntTxt = counts[id] > 1 ? ` ×${counts[id]}` : '';
       const chx = px + 12 + (i % chipCols) * (chipW + chipGap);
       const chy = py + Math.floor(i / chipCols) * (chipH + 5);
-      hx.fillStyle = id.indexOf('devil_') === 0 ? 'rgba(198, 40, 40, 0.28)' : 'rgba(255,255,255,0.08)';
+      hx.fillStyle = id.indexOf('devil_') === 0 ? 'rgba(198, 40, 40, 0.28)' : 'rgba(148, 197, 255, 0.10)';
       hx.beginPath(); hx.roundRect(chx, chy, chipW, chipH, 6); hx.fill();
       hx.textAlign = 'left';
-      hx.fillStyle = id.indexOf('devil_') === 0 ? '#ffab91' : '#cfd8dc';
+      hx.fillStyle = id.indexOf('devil_') === 0 ? '#ffab91' : '#dceeff';
       hx.font = `600 10.5px ${UI_FONT}`;
-      let txt = label + cntTxt;
-      if (txt.length > 20) txt = txt.slice(0, 19) + '…';
-      hx.fillText(txt, chx + 7, chy + 16);
+      hx.fillText(fitMenuText(label + cntTxt, chipW - 12), chx + 7, chy + 16);
     }
     if (extraCount > 0) {
       const idx = shownIds.length;
       const chx = px + 12 + (idx % chipCols) * (chipW + chipGap);
       const chy = py + Math.floor(idx / chipCols) * (chipH + 5);
-      hx.fillStyle = 'rgba(255,255,255,0.05)';
+      hx.fillStyle = 'rgba(148, 197, 255, 0.08)';
       hx.beginPath(); hx.roundRect(chx, chy, chipW, chipH, 6); hx.fill();
       hx.textAlign = 'center';
-      hx.fillStyle = '#90a4ae';
+      hx.fillStyle = '#a9bdd4';
       hx.font = `700 10.5px ${UI_FONT}`;
       hx.fillText(`+${extraCount} more`, chx + chipW / 2, chy + 16);
     }
   }
 
   y += panelH + 18;
-  const bw = 240, bh = 46;
-  drawRoundBtn(cx - bw / 2, y, bw, bh, '#43a047', '#a5d6a7', '▶  RESUME', 16.5);
+  const bw = 248, bh = 46;
+  drawRoundBtn(cx - bw / 2, y, bw, bh, 'rgba(46, 125, 110, 0.65)', '#69e6a6', '▶  RESUME', 16, '#f4f8ff');
   addUIButton(cx - bw / 2, y, bw, bh, () => { G.mode = 'PLAY'; });
   y += bh + 10;
 
-  const halfW = 116;
+  const halfW = 119;
   const sfxLabel = G.muted ? '🔇 SFX: OFF' : '🔊 SFX: ON';
-  drawRoundBtn(cx - bw / 2, y, halfW, 42, 'rgba(255,255,255,0.1)', G.muted ? 'rgba(255,255,255,0.2)' : '#69f0ae', sfxLabel, 12.5);
+  drawRoundBtn(cx - bw / 2, y, halfW, 42, 'rgba(20, 40, 68, 0.76)', G.muted ? 'rgba(148, 197, 255, 0.22)' : '#69e6a6', sfxLabel, 12, '#f4f8ff');
   addUIButton(cx - bw / 2, y, halfW, 42, () => { G.muted = !G.muted; });
 
   const musLabel = G.musicMuted ? '🎵 MUS: OFF' : '🎵 MUS: ON';
-  drawRoundBtn(cx + bw / 2 - halfW, y, halfW, 42, 'rgba(255,255,255,0.1)', G.musicMuted ? 'rgba(255,255,255,0.2)' : '#40c4ff', musLabel, 12.5);
+  drawRoundBtn(cx + bw / 2 - halfW, y, halfW, 42, 'rgba(20, 40, 68, 0.76)', G.musicMuted ? 'rgba(148, 197, 255, 0.22)' : '#7cc7ff', musLabel, 12, '#f4f8ff');
   addUIButton(cx + bw / 2 - halfW, y, halfW, 42, () => {
     G.musicMuted = !G.musicMuted;
     try { localStorage.setItem('dr3d_music_muted', G.musicMuted ? '1' : '0'); } catch (e) {}
   });
   y += 52;
 
-  drawRoundBtn(cx - bw / 2, y, bw, 42, 'rgba(211, 47, 47, 0.25)', '#ef5350', '🏠  QUIT TO MENU', 14.5);
+  drawRoundBtn(cx - bw / 2, y, bw, 42, 'rgba(180, 46, 56, 0.34)', '#ff8a80', '🏠  QUIT TO MENU', 14, '#f4f8ff');
   addUIButton(cx - bw / 2, y, bw, 42, () => {
     if (typeof quitRunToMenu === 'function') quitRunToMenu();
     else G.mode = 'MENU';
@@ -895,30 +1011,32 @@ function drawPauseOverlay() {
 }
 
 function drawAchievementsOverlay() {
-  hx.fillStyle = 'rgba(8, 11, 24, 0.94)';
-  hx.fillRect(0, 0, G.W, G.H);
+  drawGlassBackdrop(1);
 
   const top = G.safeTop || 0;
   const cx = G.W / 2;
-  const listW = Math.min(G.W - 24, 380);
+  const listW = Math.min(G.W - 24, 390);
   const lx = cx - listW / 2;
 
   hx.textAlign = 'center';
-  hx.fillStyle = '#ffd54a';
+  hx.fillStyle = '#ffd166';
   hx.font = `700 22px ${UI_FONT}`;
   const isStatsTab = G.achTab === 'stats';
-  hx.fillText(isStatsTab ? '📊 LIFETIME STATS' : '🎖️ ACHIEVEMENTS', cx, 40 + top);
+  hx.fillText(isStatsTab ? '📊 LIFETIME STATS' : '🎖️ ACHIEVEMENTS', cx, 38 + top);
 
   // Skirtukai: ACHIEVEMENTS | STATS
-  const tGap = 8, tw = (listW - tGap) / 2, ty = 54 + top;
-  drawRoundBtn(lx, ty, tw, 26, !isStatsTab ? 'rgba(255, 213, 74, 0.24)' : 'rgba(255,255,255,0.06)', !isStatsTab ? '#ffd54a' : 'rgba(255,255,255,0.16)', '🎖️ ACHIEVEMENTS', 11, !isStatsTab ? '#ffd54a' : '#b0bec5');
-  addUIButton(lx, ty, tw, 26, () => { G.achTab = 'achievements'; });
-  drawRoundBtn(lx + tw + tGap, ty, tw, 26, isStatsTab ? 'rgba(0, 229, 255, 0.22)' : 'rgba(255,255,255,0.06)', isStatsTab ? '#40c4ff' : 'rgba(255,255,255,0.16)', '📊 STATS', 11, isStatsTab ? '#80deea' : '#b0bec5');
-  addUIButton(lx + tw + tGap, ty, tw, 26, () => { G.achTab = 'stats'; });
+  const tGap = 8, tw = (listW - tGap) / 2, ty = 52 + top;
+  drawRoundBtn(lx, ty, tw, 30, !isStatsTab ? 'rgba(56, 110, 170, 0.42)' : 'rgba(20, 40, 68, 0.62)', !isStatsTab ? '#ffd166' : 'rgba(148, 197, 255, 0.18)', '🎖️ ACHIEVEMENTS', 10.5, !isStatsTab ? '#f4f8ff' : '#a9bdd4');
+  addUIButton(lx, ty, tw, 30, () => { G.achTab = 'achievements'; });
+  drawRoundBtn(lx + tw + tGap, ty, tw, 30, isStatsTab ? 'rgba(56, 110, 170, 0.42)' : 'rgba(20, 40, 68, 0.62)', isStatsTab ? '#7cc7ff' : 'rgba(148, 197, 255, 0.18)', '📊 STATS', 10.5, isStatsTab ? '#f4f8ff' : '#a9bdd4');
+  addUIButton(lx + tw + tGap, ty, tw, 30, () => { G.achTab = 'stats'; });
 
   if (isStatsTab) {
     const st = (G.save && G.save.stats) || {};
     const be = (G.save && G.save.bestEndless) || { room: 0, score: 0 };
+    const br1 = (G.save && G.save.bestBossRush) || { bosses: 0, bestTime: 0, clears: 0 };
+    const br2 = (G.save && G.save.bestBossRush2) || { bosses: 0, bestTime: 0, clears: 0 };
+    const fmt = (s) => (typeof formatRushTime === 'function') ? formatRushTime(s) : '-';
     const rows = [
       ['💀 Total Kills', String(st.kills || 0)],
       ['👑 Bosses Defeated', String(st.bossKills || 0)],
@@ -926,32 +1044,35 @@ function drawAchievementsOverlay() {
       ['🧪 Synergies Unlocked', String(st.synergies || 0)],
       ['💥 Highest Crit Hit', String(st.maxCrit || 0)],
       ['♾️ Best Endless Room', be.room ? `Room ${be.room}` : '-'],
+      ['⚔️ Boss Rush I', br1.clears ? `${br1.clears}x • ${fmt(br1.bestTime)}` : `${br1.bosses || 0}/5`],
+      ['🔥 Boss Rush II', br2.clears ? `${br2.clears}x • ${fmt(br2.bestTime)}` : `${br2.bosses || 0}/5`],
       ['🏹 Weapons Owned', `${(G.save.weapons && G.save.weapons.length) || 1} / ${typeof WEAPONS !== 'undefined' ? WEAPONS.length : 4}`],
       ['🪙 Current Gold', String(G.save.gold || 0)],
     ];
-    let sy = 96 + top;
+    const availH = G.H - (158 + top);
+    const gap = 6;
+    const rowH = Math.min(44, Math.max(32, Math.floor((availH - gap * Math.max(0, rows.length - 1)) / rows.length)));
+    let sy = 94 + top;
     for (const [label, val] of rows) {
-      hx.fillStyle = 'rgba(255,255,255,0.06)';
-      hx.beginPath(); hx.roundRect(lx, sy, listW, 44, 10); hx.fill();
-      hx.strokeStyle = 'rgba(255,255,255,0.12)'; hx.lineWidth = 1;
-      hx.beginPath(); hx.roundRect(lx, sy, listW, 44, 10); hx.stroke();
-      hx.textAlign = 'left'; hx.fillStyle = '#cfd8dc'; hx.font = `600 13.5px ${UI_FONT}`;
-      hx.fillText(label, lx + 14, sy + 27);
-      hx.textAlign = 'right'; hx.fillStyle = '#ffd54a'; hx.font = `700 15px ${UI_FONT}`;
-      hx.fillText(val, lx + listW - 14, sy + 27);
-      sy += 52;
+      drawGlassPanel(lx, sy, listW, rowH, 10);
+      hx.textAlign = 'left'; hx.fillStyle = '#dceeff'; hx.font = `600 12.5px ${UI_FONT}`;
+      hx.fillText(label, lx + 12, sy + rowH * 0.62);
+      hx.textAlign = 'right'; hx.fillStyle = '#ffd166'; hx.font = `700 13.5px ${UI_FONT}`;
+      hx.fillText(val, lx + listW - 12, sy + rowH * 0.62);
+      sy += rowH + gap;
     }
     const bw = 200, bh = 42;
-    drawRoundBtn(cx - bw / 2, Math.min(G.H - 54, sy + 12), bw, bh, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.28)', '←  BACK', 15);
-    addUIButton(cx - bw / 2, Math.min(G.H - 54, sy + 12), bw, bh, () => { G.mode = 'MENU'; });
+    const by = Math.min(G.H - 54, sy + 8);
+    drawRoundBtn(cx - bw / 2, by, bw, bh, 'rgba(30, 56, 94, 0.85)', '#7cc7ff', '←  BACK', 15, '#f4f8ff');
+    addUIButton(cx - bw / 2, by, bw, bh, () => { G.mode = 'MENU'; });
     return;
   }
 
   const list = (typeof ACHIEVEMENTS !== 'undefined') ? ACHIEVEMENTS : [];
   const claimed = Array.isArray(G.save.claimedAch) ? G.save.claimedAch : [];
-  const availH = G.H - (154 + top);
-  const gap = 7;
-  const rowH = Math.min(54, Math.max(42, Math.floor((availH - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length))));
+  const availH = G.H - (158 + top);
+  const gap = 6;
+  const rowH = Math.min(52, Math.max(36, Math.floor((availH - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length))));
   let y = 92 + top;
 
   for (const a of list) {
@@ -960,86 +1081,102 @@ function drawAchievementsOverlay() {
     const isClaimed = claimed.indexOf(a.id) !== -1;
     const pct = clamp(val / Math.max(1, a.target), 0, 1);
 
-    hx.fillStyle = isClaimed ? 'rgba(67, 160, 71, 0.14)' : (done ? 'rgba(255, 193, 7, 0.16)' : 'rgba(255,255,255,0.05)');
-    hx.beginPath(); hx.roundRect(lx, y, listW, rowH, 10); hx.fill();
-    hx.strokeStyle = isClaimed ? 'rgba(129, 199, 132, 0.4)' : (done ? '#ffd54a' : 'rgba(255,255,255,0.12)');
-    hx.lineWidth = 1.5;
-    hx.beginPath(); hx.roundRect(lx, y, listW, rowH, 10); hx.stroke();
+    drawGlassPanel(lx, y, listW, rowH, 10, isClaimed ? '#69e6a6' : (done ? '#ffd166' : null), done && !isClaimed);
 
     hx.textAlign = 'left';
-    hx.fillStyle = '#fff';
-    hx.font = `700 12px ${UI_FONT}`;
-    hx.fillText(`${a.icon} ${a.name}`, lx + 10, y + 17);
-    hx.fillStyle = '#90a4ae';
-    hx.font = '10px sans-serif';
-    hx.fillText(`${a.desc} (${val}/${a.target})`, lx + 10, y + 31);
+    hx.fillStyle = '#f4f8ff';
+    hx.font = `700 ${rowH < 42 ? 11 : 12}px ${UI_FONT}`;
+    hx.fillText(`${a.icon} ${a.name}`, lx + 10, y + (rowH < 42 ? 14 : 16));
+    hx.fillStyle = '#a9bdd4';
+    hx.font = `${rowH < 42 ? 9 : 10}px sans-serif`;
+    hx.fillText(`${a.desc} (${val}/${a.target})`, lx + 10, y + (rowH < 42 ? 25 : 29));
 
-    const barW = listW - 110;
-    const barY = y + rowH - 8;
-    hx.fillStyle = 'rgba(0,0,0,0.4)';
+    const barW = listW - 108;
+    const barY = y + rowH - 7;
+    hx.fillStyle = 'rgba(0,0,0,0.42)';
     hx.beginPath(); hx.roundRect(lx + 10, barY, barW, 4, 2); hx.fill();
-    hx.fillStyle = isClaimed ? '#66bb6a' : (done ? '#ffd54a' : '#40c4ff');
+    hx.fillStyle = isClaimed ? '#69e6a6' : (done ? '#ffd166' : '#7cc7ff');
     hx.beginPath(); hx.roundRect(lx + 10, barY, barW * pct, 4, 2); hx.fill();
 
-    const rx = lx + listW - 88, ry = y + (rowH - 26) / 2;
+    const rx = lx + listW - 88, ry = y + (rowH - 24) / 2;
     if (isClaimed) {
-      hx.textAlign = 'center'; hx.fillStyle = '#66bb6a'; hx.font = `700 12px ${UI_FONT}`;
-      hx.fillText('✓ DONE', rx + 40, ry + 17);
+      hx.textAlign = 'center'; hx.fillStyle = '#69e6a6'; hx.font = `700 11px ${UI_FONT}`;
+      hx.fillText('✓ DONE', rx + 40, ry + 16);
     } else if (done) {
-      drawRoundBtn(rx, ry, 80, 26, '#f9a825', '#fff59d', `+${a.reward} 🪙`, 11.5, '#1a1a1a');
-      addUIButton(rx, ry, 80, 26, () => claimAchievement(a.id));
+      drawRoundBtn(rx, ry, 80, 24, '#f9a825', '#fff59d', `+${a.reward} 🪙`, 11, '#1a1a1a');
+      addUIButton(rx, ry, 80, 24, () => claimAchievement(a.id));
     } else {
-      hx.textAlign = 'center'; hx.fillStyle = '#78909c'; hx.font = `700 11px ${UI_FONT}`;
-      hx.fillText(`+${a.reward} 🪙`, rx + 40, ry + 17);
+      hx.textAlign = 'center'; hx.fillStyle = '#8fa3b8'; hx.font = `700 10.5px ${UI_FONT}`;
+      hx.fillText(`+${a.reward} 🪙`, rx + 40, ry + 16);
     }
     y += rowH + gap;
   }
 
   const bw = 200, bh = 42;
-  drawRoundBtn(cx - bw / 2, Math.min(G.H - 54, y + 8), bw, bh, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.28)', '←  BACK', 15);
-  addUIButton(cx - bw / 2, Math.min(G.H - 54, y + 8), bw, bh, () => { G.mode = 'MENU'; });
+  const by = Math.min(G.H - 54, y + 6);
+  drawRoundBtn(cx - bw / 2, by, bw, bh, 'rgba(30, 56, 94, 0.85)', '#7cc7ff', '←  BACK', 15, '#f4f8ff');
+  addUIButton(cx - bw / 2, by, bw, bh, () => { G.mode = 'MENU'; });
 }
 
 function drawEndOverlay(victory) {
-  hx.fillStyle = 'rgba(10, 12, 24, 0.85)';
-  hx.fillRect(0, 0, G.W, G.H);
+  drawGlassBackdrop(0.92);
 
   const cx = G.W / 2, cy = G.H / 2 - 40;
   const biome = getCurrentBiome();
-  hx.textAlign = 'center';
-  hx.fillStyle = victory ? '#ffd54a' : '#ef5350';
-  hx.font = 'bold 34px sans-serif';
-  hx.fillText(G.isBossRush ? (victory ? '⚔️ BOSS RUSH CLEARED!' : '💀 BOSS RUSH OVER') : (G.isEndless ? '♾️ ENDLESS OVER' : (victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER')), cx, cy - 50);
+  const panelW = Math.min(G.W - 28, 360);
+  const rushRec = (G.isBossRush && G.bossRush && G.save)
+    ? (G.save[G.bossRush.saveKey || 'bestBossRush'] || { bosses: 0, bestTime: 0 })
+    : null;
+  const panelH = G.isBossRush ? 196 : 164;
 
-  hx.fillStyle = '#eceff1'; hx.font = 'bold 16px sans-serif';
+  drawGlassPanel(cx - panelW / 2, cy - 82, panelW, panelH, 18, victory ? '#ffd166' : '#ff6b6b', true);
+
+  hx.textAlign = 'center';
+  hx.fillStyle = victory ? '#ffd166' : '#ff6b6b';
+  hx.font = `700 28px ${UI_FONT}`;
+  const rushTitle = (G.bossRush && G.bossRush.name) ? G.bossRush.name : 'BOSS RUSH';
+  hx.fillText(
+    G.isBossRush ? (victory ? `⚔️ ${rushTitle} WIN!` : `💀 ${rushTitle} OVER`) : (G.isEndless ? '♾️ ENDLESS OVER' : (victory ? '🏆 CHAPTER CLEARED!' : '💀 GAME OVER')),
+    cx, cy - 38
+  );
+
+  hx.fillStyle = '#f4f8ff'; hx.font = `600 15px ${UI_FONT}`;
   hx.fillText(
     G.isBossRush ? `Bosses Defeated: ${(G.bossRush && G.bossRush.defeated) || 0}/${(G.bossRush && G.bossRush.total) || 5}` : (G.isEndless ? `Reached Room ${G.run.room}  •  ${biome.icon} ${biome.name}` : `Ch.${G.biomeIdx + 1} ${biome.icon} ${biome.name}  •  Room ${G.run.room}/${biome.rooms}`),
-    cx, cy - 10
+    cx, cy - 6
   );
-  hx.fillStyle = '#ffd54a'; hx.font = 'bold 18px sans-serif';
-  hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 24);
-  hx.fillStyle = '#90a4ae'; hx.font = '14px sans-serif';
-  const bestStr = G.isBossRush
-    ? `Best Bosses: ${(G.save.bestBossRush && G.save.bestBossRush.bosses) || 0}`
-    : (G.isEndless
-      ? `Best Room: ${(G.save.bestEndless && G.save.bestEndless.room) || G.run.room}`
-      : `Best: ★ ${G.save.best[biome.id] || G.run.score}`);
-  hx.fillText(`Kills: ${G.run.kills}   •   ${bestStr}`, cx, cy + 52);
+  hx.fillStyle = '#ffd166'; hx.font = `700 17px ${UI_FONT}`;
+  hx.fillText(`★ Score: ${G.run.score}   •   🪙 +${G.run.goldEarned}`, cx, cy + 26);
 
-  const bw = 220, bh = 48;
-  if (!G.isEndless && !G.isBossRush && victory && G.biomeIdx + 1 < BIOMES.length) {
-    drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#43a047', '#a5d6a7', '➡  NEXT CHAPTER', 17);
-    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => startNewRun(G.biomeIdx + 1, false));
+  if (G.isBossRush && G.bossRush && typeof formatRushTime === 'function') {
+    hx.fillStyle = '#7cc7ff'; hx.font = `700 13.5px ${UI_FONT}`;
+    hx.fillText(`Time: ${formatRushTime(G.bossRush.elapsedSec)}   •   Best Time: ${formatRushTime(rushRec && rushRec.bestTime)}`, cx, cy + 54);
+    hx.fillStyle = '#a9bdd4'; hx.font = `600 12.5px ${UI_FONT}`;
+    const bonusTxt = (victory && G.bossRush.rewardGold) ? `  •  Reward: +${G.bossRush.rewardGold} 🪙` : '';
+    hx.fillText(`Best Bosses: ${(rushRec && rushRec.bosses) || 0}/5${bonusTxt}`, cx, cy + 80);
   } else {
-    drawRoundBtn(cx - bw / 2, cy + 80, bw, bh, '#3949ab', '#9fa8da', '🔄  PLAY AGAIN', 17);
-    addUIButton(cx - bw / 2, cy + 80, bw, bh, () => {
-      if (G.isBossRush && typeof startBossRush === 'function') startBossRush();
+    hx.fillStyle = '#a9bdd4'; hx.font = `600 13.5px ${UI_FONT}`;
+    const bestStr = G.isEndless
+      ? `Best Room: ${(G.save.bestEndless && G.save.bestEndless.room) || G.run.room}`
+      : `Best: ★ ${G.save.best[biome.id] || G.run.score}`;
+    hx.fillText(`Kills: ${G.run.kills}   •   ${bestStr}`, cx, cy + 56);
+  }
+
+  const bw = 228, bh = 48;
+  const btnY1 = cy + (G.isBossRush ? 132 : 102);
+  if (!G.isEndless && !G.isBossRush && victory && G.biomeIdx + 1 < BIOMES.length) {
+    drawRoundBtn(cx - bw / 2, btnY1, bw, bh, 'rgba(46, 125, 110, 0.65)', '#69e6a6', '➡  NEXT CHAPTER', 16, '#f4f8ff');
+    addUIButton(cx - bw / 2, btnY1, bw, bh, () => startNewRun(G.biomeIdx + 1, false));
+  } else {
+    drawRoundBtn(cx - bw / 2, btnY1, bw, bh, 'rgba(56, 110, 170, 0.62)', '#7cc7ff', '🔄  PLAY AGAIN', 16, '#f4f8ff');
+    addUIButton(cx - bw / 2, btnY1, bw, bh, () => {
+      if (G.isBossRush && typeof startBossRush === 'function') startBossRush((G.bossRush && G.bossRush.tier) || 1);
       else startNewRun(G.biomeIdx, G.isEndless);
     });
   }
 
-  drawRoundBtn(cx - bw / 2, cy + 140, bw, 44, 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.25)', '🏠  MAIN MENU', 15);
-  addUIButton(cx - bw / 2, cy + 140, bw, 44, () => {
+  drawRoundBtn(cx - bw / 2, btnY1 + 58, bw, 44, 'rgba(20, 40, 68, 0.78)', 'rgba(148, 197, 255, 0.28)', '🏠  MAIN MENU', 14.5, '#f4f8ff');
+  addUIButton(cx - bw / 2, btnY1 + 58, bw, 44, () => {
     if (typeof quitRunToMenu === 'function') quitRunToMenu();
     else G.mode = 'MENU';
   });

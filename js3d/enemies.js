@@ -296,7 +296,7 @@ function startRoomWaves(room, biome) {
     scheduleWaveMarkers(pts, 1.5, () => {
       if (G.mode !== 'PLAY') return;
       const bScale = G.isBossRush
-        ? (1 + G.bossRush.index * 0.10)
+        ? ((G.bossRush.scaleBase || 1.0) + G.bossRush.index * (G.bossRush.scaleStep || 0.10))
         : (1 + G.biomeIdx * 0.35) * (G.isEndless ? (1 + (room - 1) * 0.08) : 1.0);
       spawnBoss3D(biome.boss, bScale);
     });
