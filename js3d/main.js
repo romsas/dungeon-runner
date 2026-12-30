@@ -134,9 +134,10 @@ function startNewRun(biomeIndex, isEndless, bossRush) {
   }
   const biome = getCurrentBiome();
   applyBiomeTheme(biome);
+  const hasStartCard = !!(G.save.meta && G.save.meta.startCard > 0 && typeof rollOfferCards === 'function');
+  G.isStartCardPick = hasStartCard;
   enterRoom(1);
-  if (G.save.meta && G.save.meta.startCard > 0 && typeof rollOfferCards === 'function') {
-    G.isStartCardPick = true;
+  if (hasStartCard) {
     rollOfferCards();
     G.mode = 'CARDS';
     G.uiLockUntil = performance.now() + 350;
@@ -271,7 +272,7 @@ function enterRoom(roomNum) {
   if (!isBossRoom && typeof buildRoomTraps === 'function') buildRoomTraps();
 
   G.mode = 'PLAY';
-  startRoomWaves(roomNum, biome);
+  if (!G.isStartCardPick) startRoomWaves(roomNum, biome);
 }
 
 function proceedPortalToCardsOrNext() {
@@ -328,6 +329,7 @@ function advanceAfterCard() {
   if (G.isStartCardPick) {
     G.isStartCardPick = false;
     G.mode = 'PLAY';
+    startRoomWaves(G.run.room, getCurrentBiome());
     return;
   }
   if (G.isTreasureCardPick) {

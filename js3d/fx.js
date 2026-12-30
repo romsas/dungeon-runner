@@ -492,20 +492,22 @@ function updateFX(dt, t) {
     if (tx.life <= 0) FX.texts.splice(i, 1);
   }
 
-  // Raudoni ⊗ spawn žymekliai
-  for (let i = FX.spawnMarkers.length - 1; i >= 0; i--) {
-    const sm = FX.spawnMarkers[i];
-    sm.t += dt;
-    const frac = clamp(sm.t / sm.delay, 0, 1);
-    const pulse = 0.88 + Math.sin(sm.t * 14) * 0.16;
-    for (const m of sm.markers) {
-      m.scale.setScalar(pulse * (0.7 + frac * 0.4));
-      m.rotation.y = sm.t * 1.6;
-    }
-    if (sm.t >= sm.delay) {
-      for (const m of sm.markers) G.scene.remove(m);
-      FX.spawnMarkers.splice(i, 1);
-      if (sm.onReady) sm.onReady(sm.spawnList);
+  // Raudoni ⊗ spawn žymekliai (tik kai vyksta kova, kad nepraleistų bangos per kortelių pasirinkimą!)
+  if (G.mode === 'PLAY') {
+    for (let i = FX.spawnMarkers.length - 1; i >= 0; i--) {
+      const sm = FX.spawnMarkers[i];
+      sm.t += dt;
+      const frac = clamp(sm.t / sm.delay, 0, 1);
+      const pulse = 0.88 + Math.sin(sm.t * 14) * 0.16;
+      for (const m of sm.markers) {
+        m.scale.setScalar(pulse * (0.7 + frac * 0.4));
+        m.rotation.y = sm.t * 1.6;
+      }
+      if (sm.t >= sm.delay) {
+        for (const m of sm.markers) G.scene.remove(m);
+        FX.spawnMarkers.splice(i, 1);
+        if (sm.onReady) sm.onReady(sm.spawnList);
+      }
     }
   }
 

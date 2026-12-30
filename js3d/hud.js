@@ -715,7 +715,7 @@ function drawMenuOverlay() {
   hx.textAlign = 'center';
   hx.fillStyle = 'rgba(169, 189, 212, 0.72)';
   hx.font = `600 ${F(10, 8.5)}px ${UI_FONT}`;
-  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.51'}`, cx, verY);
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.52'}`, cx, verY);
 }
 
 function drawBossRushSelectOverlay() {
