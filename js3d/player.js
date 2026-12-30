@@ -199,10 +199,6 @@ function buildPlayer3D() {
   handL.castShadow = true;
   leftElbowGroup.add(handL);
 
-  const glowLight = new THREE.PointLight(0x40c4ff, 0.65, 3.6);
-  glowLight.position.set(0, 0.5, 0);
-  player3D.add(glowLight);
-
   // Minkštas kontaktinis šešėlis po Herojumi
   if (typeof attachContactShadow === 'function') {
     const sh = attachContactShadow(player3D, 0.96);

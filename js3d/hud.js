@@ -706,6 +706,7 @@ function drawMenuOverlay() {
   addUIButton(cx - gfxW / 2, footerY, gfxW, gfxH, () => {
     G.gfxUltra = !G.gfxUltra;
     try { localStorage.setItem('dr3d_gfx', G.gfxUltra ? 'ultra' : 'smooth'); } catch (e) {}
+    if (typeof applyGraphicsQuality === 'function') applyGraphicsQuality();
     if (typeof rebuildArenaDecorations === 'function') rebuildArenaDecorations();
     if (typeof rebuildAmbientParticles === 'function') rebuildAmbientParticles();
   });
@@ -714,7 +715,7 @@ function drawMenuOverlay() {
   hx.textAlign = 'center';
   hx.fillStyle = 'rgba(169, 189, 212, 0.72)';
   hx.font = `600 ${F(10, 8.5)}px ${UI_FONT}`;
-  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.49'}`, cx, verY);
+  hx.fillText(`Dungeon Runner 3D • ${typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : 'v1.50'}`, cx, verY);
 }
 
 function drawBossRushSelectOverlay() {

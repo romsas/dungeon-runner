@@ -293,7 +293,7 @@ function applyBiomeTheme(biome) {
       var maxAniso = (G.renderer && G.renderer.capabilities) ? Math.min(4, G.renderer.capabilities.getMaxAnisotropy()) : 1;
       if (pack.map) pack.map.anisotropy = maxAniso;
       mat.map = pack.map;
-      mat.bumpMap = pack.bumpMap;
+      mat.bumpMap = pack.normalMap ? null : pack.bumpMap;
       mat.bumpScale = 0.028;
       mat.normalMap = pack.normalMap || null;
       if (mat.normalScale) mat.normalScale.set(0.65, 0.65);

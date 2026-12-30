@@ -3,8 +3,15 @@
    js3d/main.js — Scenos inicializavimas, kambarių/kortelių/Campfire eiga ir ciklas
    ============================================================ */
 
+function getTargetDPR() {
+  const raw = window.devicePixelRatio || 1;
+  const android = (typeof IS_ANDROID !== 'undefined' && IS_ANDROID);
+  if (G.gfxUltra === false) return Math.min(raw, android ? 1.15 : 1.25);
+  return Math.min(raw, android ? 1.5 : 2);
+}
+
 function resize() {
-  G.DPR = Math.min(window.devicePixelRatio || 1, 2);
+  G.DPR = getTargetDPR();
   G.W = window.innerWidth; G.H = window.innerHeight;
   const probe = document.getElementById('safe-probe');
   const rawSafe = probe ? probe.offsetHeight : 0;
@@ -31,10 +38,26 @@ function computeCameraBase() {
 
 function onResize3D() {
   if (!G.renderer) return;
+  G.renderer.setPixelRatio(G.DPR);
   G.renderer.setSize(G.W, G.H);
   G.camera.aspect = G.W / G.H;
   G.camera.updateProjectionMatrix();
   G.camBase = computeCameraBase();
+}
+
+function applyGraphicsQuality() {
+  resize();
+  onResize3D();
+  const ultra = (G.gfxUltra !== false);
+  if (G.renderer) {
+    G.renderer.shadowMap.enabled = ultra;
+    G.renderer.shadowMap.needsUpdate = true;
+  }
+  if (G.dirLight) G.dirLight.castShadow = ultra;
+  if (SHARED && SHARED.liquidShaderMat && SHARED.liquidShaderMat.uniforms && SHARED.liquidShaderMat.uniforms.uQuality) {
+    SHARED.liquidShaderMat.uniforms.uQuality.value = ultra ? 1.0 : 0.0;
+  }
+  if (G.floorMesh && G.floorMesh.material) G.floorMesh.material.needsUpdate = true;
 }
 
 window.addEventListener('resize', () => { resize(); onResize3D(); });
@@ -364,11 +387,17 @@ function initStudioIBL() {
 function init3D() {
   initSharedResources();
 
-  G.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const android = (typeof IS_ANDROID !== 'undefined' && IS_ANDROID);
+  G.renderer = new THREE.WebGLRenderer({
+    canvas: cv,
+    antialias: !(android && G.gfxUltra === false),
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
   G.renderer.setPixelRatio(G.DPR);
   G.renderer.setSize(G.W, G.H);
-  G.renderer.shadowMap.enabled = true;
-  G.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  G.renderer.shadowMap.enabled = (G.gfxUltra !== false);
+  G.renderer.shadowMap.type = android ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
   G.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   G.renderer.toneMappingExposure = 0.92;
   G.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -390,8 +419,8 @@ function init3D() {
 
   G.dirLight = new THREE.DirectionalLight(0xffe6c0, 1.14);
   G.dirLight.position.set(7.5, 16.5, 7.5);
-  G.dirLight.castShadow = true;
-  G.dirLight.shadow.mapSize.set(1536, 1536);
+  G.dirLight.castShadow = (G.gfxUltra !== false);
+  G.dirLight.shadow.mapSize.set(1024, 1024);
   G.dirLight.shadow.bias = -0.0005;
   G.dirLight.shadow.camera.left = -12; G.dirLight.shadow.camera.right = 12;
   G.dirLight.shadow.camera.top = 14; G.dirLight.shadow.camera.bottom = -14;
@@ -483,6 +512,7 @@ function init3D() {
 
   initStudioIBL();
   if (typeof applyBiomeTheme === 'function') applyBiomeTheme(getCurrentBiome());
+  applyGraphicsQuality();
   if (typeof loadAllAssets === 'function') loadAllAssets();
 }
 

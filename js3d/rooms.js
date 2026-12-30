@@ -282,6 +282,9 @@ function rebuildArenaDecorations() {
     }
   }
 
+  grp.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
   G.scene.add(grp);
   G.arenaDecorGroup = grp;
 }
@@ -443,13 +446,10 @@ function buildArenaTorches() {
       grp.add(glow);
     }
 
-    const light = new THREE.PointLight(0xffb74d, 1.15, 9.2);
-    light.position.y = 0.6;
-    grp.add(light);
     let floorPool = null;
     if (SHARED.glowTex && SHARED.torchPoolGeo) {
       const pMat = new THREE.MeshBasicMaterial({
-        map: SHARED.glowTex, color: 0xffb74d, transparent: true, opacity: 0.24,
+        map: SHARED.glowTex, color: 0xffb74d, transparent: true, opacity: 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false,
       });
       floorPool = new THREE.Mesh(SHARED.torchPoolGeo, pMat);
@@ -458,7 +458,7 @@ function buildArenaTorches() {
       G.scene.add(floorPool);
     }
     G.scene.add(grp);
-    G.torches.push({ group: grp, flame, glow, light, floorPool, phase: i * 1.7 });
+    G.torches.push({ group: grp, flame, glow, light: null, floorPool, phase: i * 1.7 });
   }
 }
 
@@ -479,7 +479,7 @@ function updateArenaAtmosphere(dt, t) {
     for (const tr of G.torches) {
       const f = 0.88 + Math.sin(t * 11 + tr.phase) * 0.14 + Math.sin(t * 19 + tr.phase) * 0.06;
       tr.flame.scale.set(0.92 + f * 0.1, f, 0.92 + f * 0.1);
-      tr.light.intensity = 0.92 + f * 0.38;
+      if (tr.light) tr.light.intensity = 0.92 + f * 0.38;
       if (tr.glow) {
         const gs = 2.05 + f * 0.45;
         tr.glow.scale.set(gs, gs, 1);
@@ -487,7 +487,7 @@ function updateArenaAtmosphere(dt, t) {
       }
       if (tr.floorPool) {
         tr.floorPool.scale.setScalar(0.92 + f * 0.12);
-        tr.floorPool.material.opacity = (G.gfxUltra !== false ? 0.20 : 0.12) + f * 0.07;
+        tr.floorPool.material.opacity = (G.gfxUltra !== false ? 0.24 : 0.18) + f * 0.07;
       }
     }
   }
