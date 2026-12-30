@@ -466,7 +466,6 @@ function updateEnemies(dt, t) {
       if (G.isEndless) {
         const be = G.save.bestEndless || { room: 0, score: 0 };
         G.save.bestEndless = { room: Math.max(be.room || 0, G.run.room), score: Math.max(be.score || 0, G.run.score) };
-        persistSave();
         if (G.run.room % 5 === 0) {
           G.biomeIdx = (G.biomeIdx + 1) % BIOMES.length;
           if (typeof spawnFloatingText === 'function') {
@@ -475,7 +474,6 @@ function updateEnemies(dt, t) {
         }
         setPortalOpen(true);
       } else {
-        persistSave();
         if (G.run.room >= biome.rooms) {
           // Biomas nugalėtas!
           if (G.biomeIdx + 1 >= G.save.unlocked && G.biomeIdx + 1 < BIOMES.length) {

@@ -297,6 +297,7 @@ function advanceAfterDevil() {
 
 function onEnterPortal() {
   if (!G.portalOpen || G.mode !== 'PLAY') return;
+  persistSave();
   setPortalOpen(false);
   G.portalFlashAlpha = 0.72;
   G.stick.active = false;

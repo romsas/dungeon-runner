@@ -148,8 +148,13 @@ const _coinMeshPool = [];
 
 function _releaseCoinMesh(mesh) {
   if (!mesh) return;
-  G.scene.remove(mesh);
-  if (_coinMeshPool.length < 40) _coinMeshPool.push(mesh);
+  if (_coinMeshPool.length < 40) {
+    mesh.visible = false;
+    mesh.scale.setScalar(1);
+    _coinMeshPool.push(mesh);
+  } else {
+    G.scene.remove(mesh);
+  }
 }
 
 function spawnCoins(x, z, count) {
@@ -165,10 +170,13 @@ function spawnCoins(x, z, count) {
       mesh = new THREE.Mesh(SHARED.coinGeo, SHARED.coinMat);
       mesh.castShadow = false;
       mesh.receiveShadow = false;
+      G.scene.add(mesh);
+    } else {
+      mesh.visible = true;
+      mesh.scale.setScalar(1);
     }
     mesh.rotation.set(Math.PI / 2, 0, 0);
     mesh.position.set(x, 0.45, z);
-    G.scene.add(mesh);
     const val = baseVal + (rem > 0 ? (rem--, 1) : 0);
     const ang = Math.random() * Math.PI * 2;
     const spd = 1.8 + Math.random() * 2.2;
@@ -180,6 +188,10 @@ function spawnCoins(x, z, count) {
       vz: Math.sin(ang) * spd,
       val,
       age: 0,
+      sweepInit: false,
+      sweepDelay: 0,
+      sweeping: false,
+      sweepSpd: 0,
     });
   }
 }
@@ -187,13 +199,90 @@ function spawnCoins(x, z, count) {
 function clearCoins() {
   for (const c of G.coins3D) _releaseCoinMesh(c.mesh);
   G.coins3D.length = 0;
+  G._coinSweepCount = 0;
 }
 
 function updateCoins(dt) {
   const magnetR = (G.stats && G.stats.magnet) ? G.stats.magnet : 2.5;
+  const portalOpen = !!G.portalOpen;
+  if (portalOpen && G.coins3D.length > 0) {
+    // Priskiriam eilišką uždelsimą pagal atstumą — monetos atskrenda srautu viena po kitos!
+    let pending = null;
+    for (let i = 0; i < G.coins3D.length; i++) {
+      if (!G.coins3D[i].sweepInit) {
+        if (!pending) pending = [];
+        pending.push(G.coins3D[i]);
+      }
+    }
+    if (pending) {
+      pending.sort((a, b) =>
+        Math.hypot(a.x - G.playerPos.x, a.z - G.playerPos.z) -
+        Math.hypot(b.x - G.playerPos.x, b.z - G.playerPos.z)
+      );
+      let idx = G._coinSweepCount || 0;
+      for (let i = 0; i < pending.length; i++) {
+        pending[i].sweepInit = true;
+        pending[i].sweepDelay = Math.min(0.36, idx * 0.035);
+        idx++;
+      }
+      G._coinSweepCount = idx;
+    }
+  }
+
   for (let i = G.coins3D.length - 1; i >= 0; i--) {
     const c = G.coins3D[i];
     c.age += dt;
+
+    if (portalOpen && c.sweepInit) {
+      if (c.sweepDelay > 0) {
+        c.sweepDelay -= dt;
+      } else {
+        c.sweeping = true;
+      }
+    }
+
+    if (c.sweeping) {
+      c.vx = 0; c.vy = 0; c.vz = 0;
+      const dx = G.playerPos.x - c.x, dz = G.playerPos.z - c.z;
+      const d = Math.hypot(dx, dz);
+      c.sweepSpd = Math.min(26, (c.sweepSpd || 4.5) + 56 * dt);
+      const step = Math.min(d, c.sweepSpd * dt);
+      if (d > 0.001) {
+        c.x += (dx / d) * step;
+        c.z += (dz / d) * step;
+      }
+      c.y += (0.72 - c.y) * Math.min(1, 10 * dt);
+      c.mesh.rotation.z += 11 * dt;
+      c.mesh.scale.setScalar(d < 1.8 ? 0.55 + (d / 1.8) * 0.45 : 1.0);
+      c.mesh.position.set(c.x, c.y, c.z);
+
+      if (Math.hypot(G.playerPos.x - c.x, G.playerPos.z - c.z) < 0.78) {
+        _releaseCoinMesh(c.mesh);
+        G.coins3D.splice(i, 1);
+        G.run.goldEarned += c.val;
+        G.save.gold += c.val;
+        if (typeof SFX !== 'undefined') SFX.coin();
+        const existingTxt = (typeof FX !== 'undefined' && FX.texts)
+          ? FX.texts.find((t) => t.isCoinCombo && t.life > 0.15)
+          : null;
+        if (existingTxt) {
+          existingTxt.coinSum = (existingTxt.coinSum || 1) + c.val;
+          existingTxt.text = `+${existingTxt.coinSum} GOLD`;
+          existingTxt.wx = G.playerPos.x;
+          existingTxt.wz = G.playerPos.z;
+          existingTxt.wy = 1.45;
+          existingTxt.life = 0.65;
+        } else if (typeof FX !== 'undefined' && FX.texts) {
+          FX.texts.push({
+            wx: G.playerPos.x, wy: 1.45, wz: G.playerPos.z,
+            text: `+${c.val} GOLD`, color: '#ffd54f', scale: 0.92,
+            life: 0.65, maxLife: 0.65, isCoinCombo: true, coinSum: c.val,
+          });
+        }
+      }
+      continue;
+    }
+
     c.mesh.rotation.z += 5.2 * dt;
 
     if (c.y > 0.25 || c.vy > 0) {
@@ -208,14 +297,17 @@ function updateCoins(dt) {
       c.z = clamp(c.z, -ROOM_H / 2 + 0.5, ROOM_H / 2 - 0.5);
     }
 
-    // Magnetas (kai kambarys išvalytas, pritraukia iš viso kambario!)
+    // Magnetas aktyvios kovos metu
     const dx = G.playerPos.x - c.x, dz = G.playerPos.z - c.z;
     const d = Math.hypot(dx, dz);
-    const pullR = G.portalOpen ? 30 : magnetR;
-    if (c.age > 0.25 && d < pullR) {
-      const pullSpd = G.portalOpen ? 12 : 7.5;
-      c.x += (dx / (d || 1)) * pullSpd * dt;
-      c.z += (dz / (d || 1)) * pullSpd * dt;
+    if (!portalOpen && c.age > 0.25 && d < magnetR) {
+      c.vx = 0; c.vz = 0;
+      c.sweepSpd = Math.min(18, (c.sweepSpd || 4.0) + 28 * dt);
+      const step = Math.min(d, c.sweepSpd * dt);
+      if (d > 0.001) {
+        c.x += (dx / d) * step;
+        c.z += (dz / d) * step;
+      }
     }
 
     c.mesh.position.set(c.x, c.y + Math.sin(c.age * 5) * 0.05, c.z);
