@@ -252,10 +252,24 @@ function updateCoins(dt) {
 function spawnHealthHeart(x, z) {
   if (!SHARED.heartGeo || !SHARED.heartMat || !G.scene) return;
   if (!G.hearts3D) G.hearts3D = [];
+  let flyTo = null;
+  const isolated = (typeof isPointOnIsolatedIsland === 'function') && isPointOnIsolatedIsland(x, z);
+  if (isolated) {
+    let tx = 0;
+    let tz = clamp(z, -6.5, 6.5);
+    if (isPointOnIsolatedIsland(tx, tz)) {
+      tx = 0; tz = 0;
+      if (isPointOnIsolatedIsland(tx, tz)) {
+        tx = G.playerPos.x;
+        tz = G.playerPos.z;
+      }
+    }
+    flyTo = { x: tx, z: tz };
+  }
   const mesh = new THREE.Mesh(SHARED.heartGeo, SHARED.heartMat);
   mesh.position.set(x, 0.52, z);
   G.scene.add(mesh);
-  G.hearts3D.push({ mesh, x, z, age: 0 });
+  G.hearts3D.push({ mesh, x, z, startX: x, startZ: z, flyTo, flyT: 0, age: 0 });
 }
 
 function clearHealthHearts() {
@@ -270,7 +284,24 @@ function updateHealthHearts(dt) {
     const h = G.hearts3D[i];
     h.age += dt;
     h.mesh.rotation.y += 3.2 * dt;
-    h.mesh.position.y = 0.52 + Math.sin(h.age * 4.5) * 0.12;
+    if (h.flyTo) {
+      h.flyT = Math.min(1, h.flyT + dt / 0.65);
+      const u = h.flyT * h.flyT * (3 - 2 * h.flyT);
+      h.x = h.startX + (h.flyTo.x - h.startX) * u;
+      h.z = h.startZ + (h.flyTo.z - h.startZ) * u;
+      const arcY = Math.sin(u * Math.PI) * 1.45;
+      h.mesh.position.set(h.x, 0.52 + arcY, h.z);
+      if (h.flyT >= 1) h.flyTo = null;
+    } else if (G.portalOpen && h.age > 0.25) {
+      const dx = G.playerPos.x - h.x, dz = G.playerPos.z - h.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const step = Math.min(dist, 9.5 * dt);
+      h.x += (dx / dist) * step;
+      h.z += (dz / dist) * step;
+      h.mesh.position.set(h.x, 0.52 + Math.sin(h.age * 4.5) * 0.12, h.z);
+    } else {
+      h.mesh.position.y = 0.52 + Math.sin(h.age * 4.5) * 0.12;
+    }
     const d = Math.hypot(G.playerPos.x - h.x, G.playerPos.z - h.z);
     if (d < 0.95) {
       G.scene.remove(h.mesh);
